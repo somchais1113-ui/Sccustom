@@ -213,3 +213,22 @@ html[data-theme="dark"] .audit-row small,html[data-theme="dark"] .audit-history-
   .audit-history-panel{padding:17px 14px}
   .audit-history-panel .card-title-row{flex-wrap:wrap}
 }
+
+/* Explicitly adapt the inherited Print Studio tokens in dark appearance. */
+html[data-theme="dark"] .studio-shell{
+  --studio-ink:#f2eef0;--studio-muted:#b5b2bf;
+  --studio-border:#43444f;--studio-line:#3d3d48;
+  --studio-blue:#fa7a81;--studio-soft:#492c34;
+}
+html[data-theme="dark"] .studio-workspace .studio-setup,
+html[data-theme="dark"] .studio-workspace .studio-inspector{background:#22242b;color:#f2eef1}
+html[data-theme="dark"] .studio-workspace .studio-preview .studio-canvas .actual-art-card{background:#fff;color:#182a40}
+html[data-theme="dark"] .studio-workspace .studio-preview .studio-canvas :is(.actual-art-card h4,.actual-art-card strong,.section-mini,.artboard-frame,.frame-summary){color:#22314a}
+html[data-theme="dark"] .studio-workspace .studio-preview .studio-canvas :is(.measure-bottom,.section-mini span,.tiny-info){color:#51647a}
+html[data-theme="dark"] .studio-workspace .studio-preview .studio-canvas .artboard-frame{background:#fff}
+html[data-theme="dark"] .studio-inspector .text-link{color:#ff8b91}
+html[data-theme="dark"] .studio-inspector .studio-disclosure summary{background:#2a2b33;color:#f6e4e6}
+html[data-theme="dark"] .studio-setup .compose-modes{background:#32333b}
+html[data-theme="dark"] .studio-setup .compose-modes button{color:#dcd9e0}
+html[data-theme="dark"] .studio-setup .compose-modes button[aria-pressed="true"]{background:#542d36;color:#fff}
+html[data-theme="dark"] .studio-workspace .studio-preview .studio-preview-header h2{color:#fff}
