@@ -26,3 +26,7 @@ Adapted for this existing print-artwork workspace from the UI UX Pro Max guidanc
 ## Artwork document master (customer supplied)
 
 A4 portrait, separate outlined logo and title boxes, ruled Customer Name / Representative / P.O. / EXT. / Product / Size, Colour Process with ink swatches, deep red Actual Size band, then full-width horizontal product photos stacked vertically, one per selected colour. No quantity or order totals in artwork drafts or Customer Proof. Keep Production Specification separate. The PDF artwork reference uses physical mm at 100%; PNG is a raster reference, not a calibrated print. Do not use a card/grid dashboard layout in exported artwork documents.
+
+
+### Gemini HTML master v2 (2026-12-10)
+A4 portrait: 14 mm top margin, 15 mm side margins, 62 mm × 22 mm logo box, 4 mm header gap, Inter/Sarabun with system fallbacks, two columns (99 mm / 73 mm, 8 mm gap), 180 mm actual-size panel with 7 mm #9E1B24 band and 32 mm artwork body. Keep artwork centred at actual physical scale in PDF; no placeholder names, fixed artwork dimensions, quantities or order totals. Product name may span both columns to accommodate real long names. Preserve multiple ink groups, selected pen colours, and safety notes. PNG remains a raster review reference; Production Specification remains separate.

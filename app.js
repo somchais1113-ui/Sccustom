@@ -9,9 +9,9 @@ import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logo
 import {convertTextToOutlines} from './text-outline.js';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {downloadDraftProof} from './draft-proof.js?v=artwork-sheet-1';
+import {downloadDraftProof} from './draft-proof.js?v=artwork-sheet-2';
 import {artworkSheetPlan} from './artwork-sheet.js';
-import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
+import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-2';
 
 const STORE='sccustom-artwork-studio-v1';
 const app=document.querySelector('#app');
