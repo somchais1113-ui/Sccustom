@@ -17,6 +17,9 @@ const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false;
 const studioPanels=new Set();
+// UI-only export feedback; never affects production approval.
+const draftExportStates=new WeakMap();
+let draftExportBusy=false;
 function persist(){
   try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex}));localSaveState='saved';return true;}
   catch(err){localSaveState='failed';notify('พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณา Export Project JSON สำรอง',true);return false;}
@@ -37,6 +40,7 @@ function select(options,selected,attrs=''){
 const inkOptions=()=>INKS.map(i=>({value:i.id,label:i.name}));
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
 function icon(name,size=18){const paths={
+  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   pen:'<path d="m12 19-7 2 2-7L17.5 3.5a2 2 0 0 1 3 3L10 17"/><path d="m15 6 3 3"/>',
   bag:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',
@@ -69,7 +73,7 @@ function notify(message,bad=false){
 function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
-function header(){return `<header class="topbar"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span>SC<span class="emphasis">CUSTOM</span></span></a><div class="top-divider"></div><div class="app-title"><b>Smart Artwork Studio</b><small>ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม</small></div><nav class="topnav" aria-label="Primary"><button data-action="go-view" data-view="editor" class="${view==='editor'?'nav-active':''}">${icon('pen',16)} สร้าง Artwork</button><button data-action="go-view" data-view="dashboard" class="${view==='dashboard'?'nav-active':''}">${icon('file',16)} งานของฉัน</button><button data-action="go-view" data-view="library" class="${view==='library'?'nav-active':''}">${icon('bag',16)} คลังสินค้า / Admin</button><button data-action="go-view" data-view="reports" class="${view==='reports'?'nav-active':''}">${icon('chart',16)} รายงาน</button></nav><button type="button" class="language-trigger" data-action="language-open" aria-haspopup="dialog" aria-label="Select website language">🌐 <span>${currentLanguage().toUpperCase()}</span></button><div class="top-actions"><button class="icon-btn" aria-label="Help" data-action="go-view" data-view="help">${icon('help',20)}</button><span class="avatar">S</span><b>Sales01</b></div></header>`;}
+function header(){return `<header class="topbar"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span>SC<span class="emphasis">CUSTOM</span></span></a><div class="top-divider"></div><div class="app-title"><b>Smart Artwork Studio</b><small>ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม</small></div><nav class="topnav" aria-label="Primary"><button data-action="go-view" data-view="editor" class="${view==='editor'?'nav-active':''}"${view==='editor'?' aria-current="page"':''}>${icon('pen',16)} สร้าง Artwork</button><button data-action="go-view" data-view="dashboard" class="${view==='dashboard'?'nav-active':''}"${view==='dashboard'?' aria-current="page"':''}>${icon('file',16)} งานของฉัน</button><button data-action="go-view" data-view="library" class="${view==='library'?'nav-active':''}"${view==='library'?' aria-current="page"':''}>${icon('bag',16)} คลังสินค้า / Admin</button><button data-action="go-view" data-view="reports" class="${view==='reports'?'nav-active':''}"${view==='reports'?' aria-current="page"':''}>${icon('chart',16)} รายงาน</button></nav><button type="button" class="language-trigger" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',18)} <span>${currentLanguage().toUpperCase()}</span></button><div class="top-actions"><button class="icon-btn" aria-label="Help" data-action="go-view" data-view="help">${icon('help',20)}</button><span class="avatar">S</span><b>Sales01</b></div></header>`;}
 function brandLogoSmall(logo){return logo?`<img alt="" src="${e(logo.url)}">`:'<span class="brand-placeholder">ยังไม่ได้เลือกโลโก้</span>';}
 function brandSelector(j,{showVisual=true}={}){
   const logo=brandLogos.get(j.brandId);
@@ -256,7 +260,25 @@ function logoEditor(){
     </div>
   </main></div>`;
 }
-function proofStep(){const j=job(),issues=preflight(j),a=activeVariants(j);return `<div class="review-grid"><section class="panel approval-panel"><div class="card-title-row"><h3 id="review-heading" tabindex="-1">ตรวจแบบและส่งออก</h3>${pill(issues.some(x=>x.level==='block')?'Action Required':issues.length?'Warnings':'Ready',issues.some(x=>x.level==='block')?'danger':issues.length?'warning':'success')}</div><div class="checks"><div class="check-line pass">${icon('check',16)} ขนาดแบบ: ${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm / กรอบใน ${position(j).safe.width} × ${position(j).safe.height} mm</div><div class="check-line pass">${icon('check',16)} จำนวนสีพิมพ์ ${j.inkCount} สี (สูงสุด 3)</div><div class="check-line pass">${icon('check',16)} เลือกสีด้าม ${a.length} สี</div>${issues.map(i=>`<div class="check-line ${i.level==='block'?'block':'warn'}">${icon('alert',16)} ${e(i.text)}</div>`).join('')}</div><div class="approval-box"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> อ่านและรับทราบข้อควรระวังทั้งหมดก่อนการ Export</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ยืนยันว่าลูกค้าอนุมัติ Artwork Revision ${j.revision} แล้ว</label><small>ช่องนี้เป็นการบันทึกสถานะโดย Sales ไม่ใช่ลายเซ็นดิจิทัลหรือการอนุมัติจากโรงงาน</small></div><div class="check-last">${canExportProduction(j)?pill('สามารถส่งออกไฟล์สำหรับ Prepress Review','success'):pill('Production Export ยังถูกล็อก','danger')}</div></section><section class="panel output-panel"><h3>Export Documents & Production</h3><p>ดาวน์โหลดฉบับร่างไว้ตรวจแบบได้โดยไม่ต้องเลือกแบรนด์หรือระบุชื่อลูกค้า</p><div class="output-actions draft-output" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card" data-action="draft-export" data-format="pdf" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PDF ฉบับร่าง</b><small>A4 · สำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button><button type="button" class="action-card" data-action="draft-export" data-format="png" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PNG ฉบับร่าง</b><small>ภาพสำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button></div><p class="export-section-label">เอกสารทางการและไฟล์ผลิต</p><p>Customer Proof ต้องเลือกแบรนด์ ส่วนไฟล์ผลิตจะปลดล็อกเมื่อผ่านเงื่อนไข</p><div class="output-actions"><button data-action="proof" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Customer Proof PDF</b><small>เปิดเอกสาร A4 เพื่อ Print / Save as PDF</small></span>${icon('arrow',17)}</button><button data-action="prod-pdf" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Production Spec PDF</b><small>รายการสี ขนาด และข้อควรระวัง</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('layers',24)}<span><b>Production SVG 1:1</b><small>ไฟล์เวกเตอร์ตามหน่วย mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('download',24)}<span><b>Production ZIP / Separations</b><small>Artwork แยกกลุ่มสีหมึก (สำหรับ Prepress)</small></span>${icon('download',17)}</button></div>${documentBrandHint(j)}<div class="editor-warn">${icon('alert',17)} การพิมพ์ PDF ต้องเลือก 100% / Actual Size และปิด Fit to Page; ตรวจด้วยไม้บรรทัดและ Prepress ก่อนผลิต</div></section></div>`;}
+function draftExportMessage(j){
+  const state=draftExportStates.get(j),th=currentLanguage()==='th';
+  if(state?.phase==='busy')return th?'กำลังสร้าง '+state.format+'… กรุณารอสักครู่':'Preparing '+state.format+'… Please wait.';
+  if(draftExportBusy)return th?'กำลังสร้างไฟล์ของงานอื่น กรุณารอสักครู่':'Another job is exporting. Please wait.';
+  if(state?.phase==='success')return th?'สร้าง '+state.format+' แล้ว · ตรวจไฟล์ใน Downloads':state.format+' is ready · Check your Downloads.';
+  if(state?.phase==='error')return th?'สร้าง '+state.format+' ไม่สำเร็จ: '+state.error+' · กดดาวน์โหลดอีกครั้งเพื่อลองใหม่':state.format+' export failed. Check product images and artwork, then retry.';
+  if(!activeVariants(j).length)return th?'เลือกสีด้ามอย่างน้อย 1 สีเพื่อดาวน์โหลด':'Select at least one product colour to download.';
+  return th?'เลือก PDF หรือ PNG เพื่อดาวน์โหลดฉบับร่าง':'Choose PDF or PNG to download a draft.';
+}
+function refreshDraftExport(){
+  const region=document.querySelector('[data-draft-export-status]');
+  if(!region)return;
+  region.dataset.state=draftExportBusy?'busy':draftExportStates.get(job())?.phase||'idle';
+  region.textContent=draftExportMessage(job());
+  document.querySelectorAll('[data-action="draft-export"]').forEach(el=>{
+    el.setAttribute('aria-disabled',String(draftExportBusy||el.disabled));
+  });
+}
+function proofStep(){const j=job(),issues=preflight(j),a=activeVariants(j);return `<div class="review-grid"><section class="panel approval-panel"><div class="card-title-row"><h3 id="review-heading" tabindex="-1">ตรวจแบบและส่งออก</h3>${pill(issues.some(x=>x.level==='block')?'Action Required':issues.length?'Warnings':'Ready',issues.some(x=>x.level==='block')?'danger':issues.length?'warning':'success')}</div><div class="checks"><div class="check-line pass">${icon('check',16)} ขนาดแบบ: ${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm / กรอบใน ${position(j).safe.width} × ${position(j).safe.height} mm</div><div class="check-line pass">${icon('check',16)} จำนวนสีพิมพ์ ${j.inkCount} สี (สูงสุด 3)</div><div class="check-line pass">${icon('check',16)} เลือกสีด้าม ${a.length} สี</div>${issues.map(i=>`<div class="check-line ${i.level==='block'?'block':'warn'}">${icon('alert',16)} ${e(i.text)}</div>`).join('')}</div><div class="approval-box"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> อ่านและรับทราบข้อควรระวังทั้งหมดก่อนการ Export</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ยืนยันว่าลูกค้าอนุมัติ Artwork Revision ${j.revision} แล้ว</label><small>ช่องนี้เป็นการบันทึกสถานะโดย Sales ไม่ใช่ลายเซ็นดิจิทัลหรือการอนุมัติจากโรงงาน</small></div><div class="check-last">${canExportProduction(j)?pill('สามารถส่งออกไฟล์สำหรับ Prepress Review','success'):pill('Production Export ยังถูกล็อก','danger')}</div></section><section class="panel output-panel"><h3>Export Documents & Production</h3><p>ดาวน์โหลดฉบับร่างไว้ตรวจแบบได้โดยไม่ต้องเลือกแบรนด์หรือระบุชื่อลูกค้า</p><div class="output-actions draft-output" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PDF ฉบับร่าง</b><small>A4 · สำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button><button type="button" class="action-card" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PNG ฉบับร่าง</b><small>ภาพสำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p><p class="export-section-label">เอกสารทางการและไฟล์ผลิต</p><p>Customer Proof ต้องเลือกแบรนด์ ส่วนไฟล์ผลิตจะปลดล็อกเมื่อผ่านเงื่อนไข</p><div class="output-actions"><button data-action="proof" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Customer Proof PDF</b><small>เปิดเอกสาร A4 เพื่อ Print / Save as PDF</small></span>${icon('arrow',17)}</button><button data-action="prod-pdf" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Production Spec PDF</b><small>รายการสี ขนาด และข้อควรระวัง</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('layers',24)}<span><b>Production SVG 1:1</b><small>ไฟล์เวกเตอร์ตามหน่วย mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('download',24)}<span><b>Production ZIP / Separations</b><small>Artwork แยกกลุ่มสีหมึก (สำหรับ Prepress)</small></span>${icon('download',17)}</button></div>${documentBrandHint(j)}<div class="editor-warn">${icon('alert',17)} การพิมพ์ PDF ต้องเลือก 100% / Actual Size และปิด Fit to Page; ตรวจด้วยไม้บรรทัดและ Prepress ก่อนผลิต</div></section></div>`;}
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} ข้อมูลบันทึกในเบราว์เซอร์ (Local)</div><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป : '+['','ตั้งค่าสีด้าม','อัปโหลดและจัดวางโลโก้','ตรวจสอบและส่งออก'][step]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
 function editor(){if(step===3)return logoEditor();return `<div class="layout">${sidebar()}<main class="workspace">${jobTop()}${productStrip()}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:proofStep()}${bottomActions()}${templatePreview()}<div class="legal-inline">ระบบ Pilot: ตำแหน่งโลโก้ในภาพเป็นภาพจำลอง ต้องตรวจความถูกต้องของ Product Master, ตัวสินค้า และไฟล์เวกเตอร์ก่อนใช้ผลิตจริง</div></main></div>`;}
 function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
@@ -355,6 +377,9 @@ function render(){
   });
   app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():help()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
   applyUiLanguage(app);
+  if(languageDialogOpen){
+    for(const child of app.children||[]){if(!child.matches('[data-language-overlay]'))child.inert=true;}
+  }
 }
 function copyProject(j){downloadText(JSON.stringify({app:'SCCUSTOM',version:1,project:j},null,2),(j.id||'project')+'.json','application/json');}
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
@@ -456,10 +481,16 @@ app.addEventListener('click',async ev=>{
     if(action==='edit-variant'){j.editingVariant=j.editingVariant===btn.dataset.variant?null:btn.dataset.variant;render();return;}
     if(action==='reset-position'){j.offsetX=0;j.offsetY=0;afterCritical();return;}
     if(action==='draft-export'){
-      if(btn.disabled)return;
-      btn.disabled=true;
-      try{await downloadDraftProof(j,btn.dataset.format);notify('ดาวน์โหลดฉบับร่างแล้ว');}
-      finally{btn.disabled=false;}
+      if(btn.disabled||draftExportBusy||!['pdf','png'].includes(btn.dataset.format))return;
+      const format=btn.dataset.format.toUpperCase();
+      draftExportBusy=true;
+      draftExportStates.set(j,{phase:'busy',format});refreshDraftExport();
+      try{
+        await downloadDraftProof(j,btn.dataset.format);
+        draftExportStates.set(j,{phase:'success',format});
+      }catch(err){
+        draftExportStates.set(j,{phase:'error',format,error:err.message||'กรุณาตรวจรูปสินค้าและแบบ'});
+      }finally{draftExportBusy=false;refreshDraftExport();}
       return;
     }
     if(action==='proof'){openPdfPrint(j,'proof');return;}
@@ -546,8 +577,8 @@ app.addEventListener('change',async ev=>{
     if(t.matches('[data-offset]')){j[t.dataset.offset]=Number(t.value)||0;normalizePlacement(j);afterCritical();return;}
     if(t.matches('[data-focus-select]')){j.selectedVariant=t.value;changed(false);render();return;}
     if(t.matches('[data-ack]')){j.ackNotes=t.checked;changed(false);render();return;}
-    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);render();return;}j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';changed(false);render();return;}
-  }catch(err){console.error(err);notify(err.message||'อ่านไฟล์ไม่สำเร็จ',true);render();}
+    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){render();notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);return;}j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';changed(false);render();return;}
+  }catch(err){console.error(err);render();notify(err.message||'อ่านไฟล์ไม่สำเร็จ',true);}
 });
 function refreshStudioSave(){const saved=document.querySelector('[data-studio-save]');if(saved)saved.textContent=studioSaveLabel();}
 function updateLive(){
@@ -581,4 +612,15 @@ app.addEventListener('pointercancel',ev=>{if(!drag||drag.id!==ev.pointerId)retur
 await brandLogos.initialize(document.baseURI);
 render();
 
-app.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&languageDialogOpen){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();}});
+app.addEventListener('keydown',ev=>{
+  if(!languageDialogOpen)return;
+  if(ev.key==='Escape'){ev.preventDefault();languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
+  if(ev.key!=='Tab')return;
+  const buttons=Array.from(document.querySelectorAll('.language-dialog button:not([disabled])'));
+  if(!buttons.length)return;
+  const first=buttons[0],last=buttons[buttons.length-1],active=document.activeElement;
+  if(!buttons.includes(active)||(ev.shiftKey&&active===first)||(!ev.shiftKey&&active===last)){
+    ev.preventDefault();(ev.shiftKey?last:first).focus();
+  }
+});
+

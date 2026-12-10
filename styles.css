@@ -244,3 +244,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .draft-output .action-card{background:#f2f7ff;border-color:#b7cdec}
 .draft-output .action-card:hover:not(:disabled){background:#e7f0fc}
 .output-panel .export-section-label{margin:20px 0 4px;border-top:1px solid #d9e4f0;padding-top:13px;font-weight:800;color:#233e5a}
+
+
+/* UX polish: feedback is persistent, controls remain discoverable, and brand CI is unchanged. */
+.language-trigger{min-height:44px}
+.language-trigger svg{flex-shrink:0}
+.language-close{min-width:44px;min-height:44px}
+body:has(.language-overlay){overflow:hidden}
+.language-overlay{overscroll-behavior:contain}
+.draft-export-status{min-height:2.8em;padding:10px 12px;margin:10px 0;border:1px solid #d9e3ef;border-radius:9px;background:#f5f8fc;color:#365674;line-height:1.5;overflow-wrap:anywhere}
+.draft-export-status[data-state="busy"]{background:#edf5ff;color:#174b80;border-color:#adc9eb}
+.draft-export-status[data-state="success"]{background:#e5f5ee;color:#125c3f;border-color:#b4dcc9}
+.draft-export-status[data-state="error"]{background:#fff2ef;color:#a53b31;border-color:#efc5bc}
+.draft-output .action-card[aria-disabled="true"]{cursor:wait;opacity:.65}
+.draft-output .action-card:disabled{cursor:not-allowed}
+.draft-output .action-card span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){
+  .topbar{position:relative}
+  .studio-workspace .studio-field-heading button,.studio-status-link{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .toast,.language-trigger,.language-option,.draft-output .action-card{transition:none;animation:none}
+}

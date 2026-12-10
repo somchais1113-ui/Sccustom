@@ -32,7 +32,9 @@ test('dialog has a selected state, meaningful labels and no external services',(
     const html=languageDialog();
     assert.equal((html.match(/data-action="language-select"/g)||[]).length,14);
     assert.match(html,/role="dialog" aria-modal="true"/);
-    assert.match(html,/data-code="th" role="option" aria-selected="true"/);
+    assert.match(html,/data-code="th" aria-pressed="true"/);
+    assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1);
+    assert.match(html,/role="group" aria-label="Website languages"/);
     assert.match(html,/Select your language/);
     assert.doesNotMatch(html,/translate\.google|fetch\(/);
     assert.doesNotThrow(()=>applyUiLanguage(null));

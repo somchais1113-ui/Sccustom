@@ -223,7 +223,7 @@ export function translateLabel(source,code=current){
 }
 export function languageDialog(){
   const options=LANGUAGES.map(l=>
-    '<button type="button" class="language-option'+(l.code===current?' is-selected':'')+'" data-action="language-select" data-code="'+l.code+'" role="option" aria-selected="'+(l.code===current)+'" lang="'+l.code+'">'+
+    '<button type="button" class="language-option'+(l.code===current?' is-selected':'')+'" data-action="language-select" data-code="'+l.code+'" aria-pressed="'+(l.code===current)+'" lang="'+l.code+'">'+
       '<span class="language-abbr" aria-hidden="true">'+l.short+'</span>'+
       '<span class="language-native" dir="auto">'+l.native+'</span>'+
     '</button>').join('');
@@ -235,7 +235,7 @@ export function languageDialog(){
         '<h2 id="language-title">Select your language <span>· เลือกภาษา</span></h2></div>'+
         '<button type="button" class="language-close" data-action="language-close" aria-label="Close language selector">×</button>'+
       '</header>'+
-      '<div class="language-grid" role="listbox" aria-label="Website languages">'+options+'</div>'+
+      '<div class="language-grid" role="group" aria-label="Website languages">'+options+'</div>'+
       '<footer id="language-desc" class="language-footer">14 website languages · 14 ภาษาสำหรับหน้าเว็บ'+
         '<small>Technical terms, product names and production specifications may remain in English. / ศัพท์เทคนิคและสเปกการผลิตอาจคงภาษาอังกฤษ</small>'+
       '</footer>'+
@@ -263,3 +263,4 @@ export function applyUiLanguage(root){
     }
   }
 }
+
