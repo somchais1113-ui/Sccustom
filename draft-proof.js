@@ -1,6 +1,7 @@
 import {relFile} from './data.js';
 import {svgDataUri} from './vector.js';
 import {downloadBlob} from './exporter.js';
+import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
 import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
@@ -25,7 +26,7 @@ function contained(ctx,img,x,y,w,h){
   return [x+(w-iw)/2,y+(h-ih)/2,iw,ih];
 }
 
-export async function renderDraft(plan,format='pdf'){
+export async function renderDraft(plan,format='pdf',audit=null){
   const [brand,rows]=await Promise.all([
     plan.brand?loadImage(plan.brand.url):null,
     Promise.all(penRows(plan).map(async row=>{
@@ -89,12 +90,13 @@ export async function renderDraft(plan,format='pdf'){
   });
   // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
   const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'',!plan.barrel?'ตำแหน่งพิมพ์: '+plan.location:'ภาพจำลองสี/ตำแหน่ง',format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
-  text(notes.join(' · '),105,292,{size:2.55,color:'#494949',align:'center',max:194});
+  text(notes.join(' · '),105,291.7,{size:2.55,color:'#494949',align:'center',max:194});
+  if(audit)text('SCX Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT',105,295.2,{size:1.75,color:'#999',align:'center',max:194});
   return canvas;
 }
 
 // An A4 review sheet with a single RGB JPEG, not a vector production PDF. The full A4 canvas is placed without resizing.
-export function draftPdfBlob(jpeg,width,height){
+export function draftPdfBlob(jpeg,width,height,audit=null){
   const W=595.28,H=841.89,exact=width===SHEET_MM.width*SHEET_SCALE&&height===SHEET_MM.height*SHEET_SCALE;
   const margin=exact?0:28;
   const scale=Math.min((W-2*margin)/width,(H-2*margin)/height);
@@ -110,18 +112,22 @@ export function draftPdfBlob(jpeg,width,height){
   obj(3,()=>add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>'));
   obj(4,()=>{add('<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.byteLength+' >>\nstream\n');add(jpeg);add('\nendstream');});
   obj(5,()=>add('<< /Length '+placement.length+' >>\nstream\n'+placement+'endstream'));
+  if(audit)obj(6,()=>add('<< /Producer (SCCUSTOM Smart Artwork Studio) /Subject (Export '+audit.auditId+
+    ') /Keywords (UTC '+audit.exportedAtUtc+') >>'));
   const xref=length;
   add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
   offsets.slice(1).forEach(offset=>add(String(offset).padStart(10,'0')+' 00000 n \n'));
-  add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  add('trailer\n<< /Size '+offsets.length+' /Root 1 0 R'+(audit?' /Info 6 0 R':'')+' >>\nstartxref\n'+xref+'\n%%EOF\n');
   return new Blob(chunks,{type:'application/pdf'});
 }
 
 export async function downloadDraftProof(job,format){
   if(!['pdf','png'].includes(format))throw Error('ไฟล์ฉบับร่างรองรับ PDF หรือ PNG เท่านั้น');
-  const plan=draftProofPlan(job),canvas=await renderDraft(plan,format);
-  const blob=format==='png'?await toBlob(canvas,'image/png'):
-    draftPdfBlob(new Uint8Array(await (await toBlob(canvas,'image/jpeg',.94)).arrayBuffer()),canvas.width,canvas.height);
+  const audit=createExportAudit(job,'draft-'+format);
+  const plan=draftProofPlan(job),canvas=await renderDraft(plan,format,audit);
+  const blob=format==='png'?await embedPngExportAudit(await toBlob(canvas,'image/png'),audit):
+    draftPdfBlob(new Uint8Array(await (await toBlob(canvas,'image/jpeg',.94)).arrayBuffer()),canvas.width,canvas.height,audit);
   downloadBlob(blob,plan.name+'.'+format);
+  recordExportAudit(audit);
 }
 
