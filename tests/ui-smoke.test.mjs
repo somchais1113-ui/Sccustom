@@ -38,7 +38,13 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.equal(storage.get('sccustom-ui-language-v1'),'th');
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/class="studio-shell"/);
-  assert.match(app.innerHTML,/aria-current="step"/);
+  assert.match(app.innerHTML,/<div class="layout studio-layout"><aside class="sidebar">/);
+  assert.match(app.innerHTML,/<nav class="step-list" aria-labelledby="workflow-heading">/);
+  assert.match(app.innerHTML,/data-step="3" aria-current="step"/);
+  assert.equal((app.innerHTML.match(/aria-current="step"/g)||[]).length,1);
+  assert.equal((app.innerHTML.match(/id="template-brand"/g)||[]).length,1);
+  assert.doesNotMatch(app.innerHTML,/class="studio-steps"|class="studio-brand-tag"/);
+  assert.match(app.innerHTML,/class="studio-save"[\s\S]*?data-action="save"/);
   assert.match(app.innerHTML,/data-action="studio-view" data-value="product" aria-pressed="true"/);
   assert.doesNotMatch(app.innerHTML,/id="artboard-image"/);
   const key='sccustom-artwork-studio-v1';
