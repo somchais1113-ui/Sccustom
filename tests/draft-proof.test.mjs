@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newJob,escapeHtml} from '../data.js';
-import {actualFrame,penRows,customerProofMarkup,SHEET_MM} from '../artwork-sheet.js';
+import {actualFrame,penRows,customerProofMarkup,SHEET_MM,HEADER,META,ACTUAL_PANEL,PROOF_RED} from '../artwork-sheet.js';
 import {canExportProduction} from '../exporter.js';
 import {draftProofPlan,draftPdfBlob,DRAFT_NOTICE,SHEET_SCALE,renderDraft} from '../draft-proof.js';
 
@@ -80,4 +80,16 @@ test('draft rendering includes header, actual-size band and one product photo pe
     assert.ok(!labels.some(t=>t.includes('987654')));
     assert.equal(draws.filter(([img])=>img.url.includes('/assets/pen-')).length,6);
   }finally{globalThis.Image=oldImage;globalThis.document=oldDocument;}
+});
+
+
+test('Gemini master uses A4 margins and centres artwork without changing its physical dimensions',()=>{
+  assert.deepEqual(HEADER,{x:15,y:14,w:180,h:22,brand:62,gap:4});
+  assert.equal(META.x,15);assert.equal(ACTUAL_PANEL.w,180);assert.equal(PROOF_RED,'#9E1B24');
+  const plan=draftProofPlan(newJob()),f=actualFrame(plan),s=plan.size;
+  assert.equal(f.x+s.x+s.width/2,105);
+  assert.equal(f.y+s.y+s.height/2,ACTUAL_PANEL.y+ACTUAL_PANEL.bar+(ACTUAL_PANEL.h-ACTUAL_PANEL.bar)/2);
+  const html=customerProofMarkup({...plan,brand:{url:'https://example.test/logo.svg',name:'Brand'}},escapeHtml,x=>x);
+  assert.match(html,/#9E1B24/);assert.match(html,/grid-template-columns:62mm 1fr/);
+  assert.doesNotMatch(html,/ABBOTT|19\.3 × 5 mm/);
 });
