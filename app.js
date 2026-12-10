@@ -11,9 +11,25 @@ import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,save
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof} from './draft-proof.js?v=artwork-sheet-1';
 import {artworkSheetPlan} from './artwork-sheet.js';
+import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
 
 const STORE='sccustom-artwork-studio-v1';
+const THEME_KEY='sccustom-ui-theme-v1';
+let visualTheme='light';
+try{visualTheme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch(_error){/* Private browsing can block storage; keep a safe light default. */}
+function applyVisualTheme(){
+  if(typeof document!=='undefined'&&document.documentElement){
+    document.documentElement.dataset.theme=visualTheme;
+    document.documentElement.style.colorScheme=visualTheme;
+  }
+}
+function toggleVisualTheme(){
+  visualTheme=visualTheme==='dark'?'light':'dark';
+  try{localStorage.setItem(THEME_KEY,visualTheme);}catch(_error){/* Theme still works until reload. */}
+  applyVisualTheme();
+}
+
 const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false;
@@ -42,6 +58,8 @@ const inkOptions=()=>INKS.map(i=>({value:i.id,label:i.name}));
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
 function icon(name,size=18){const paths={
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  moon:'<path d="M20.8 15.3A8.5 8.5 0 0 1 8.7 3.2 8.5 8.5 0 1 0 20.8 15.3Z"/>',
+  sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   pen:'<path d="m12 19-7 2 2-7L17.5 3.5a2 2 0 0 1 3 3L10 17"/><path d="m15 6 3 3"/>',
   bag:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',
@@ -77,15 +95,20 @@ function currentInkNames(v){return variantInks(job(),v.id).map(id=>ink(id).short
 function header(){
   const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span class="rail-mark">SC</span><span class="rail-wordmark"><b>SCCUSTOM</b><small>SMART ARTWORK STUDIO</small></span></a></div>
+    <div class="rail-brand"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="DHAS / SCCUSTOM Smart Artwork Studio"><span class="rail-mark dhas-brand-mark"><img src="./assets/dhas-logo-web.svg" alt="DHAS" loading="eager" width="44" height="52"></span><span class="rail-wordmark"><b>SCCUSTOM</b><small>DHAS · ARTWORK STUDIO</small></span></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-meta"><span class="rail-meta-dot"></span><div><b>CREATIVE WORKSPACE</b><small>Artwork & production</small></div></div>
-    <div class="rail-footer">
-      <button class="rail-utility" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
-      <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>Language · ${currentLanguage().toUpperCase()}</span></button>
-      <div class="rail-user"><span class="avatar">S</span><div><b>Sales01</b><small>Workspace user</small></div></div>
+    <div class="rail-footer" aria-label="Workspace preferences">
+      <div class="rail-footer-heading">PREFERENCES</div>
+      <button type="button" class="rail-utility rail-theme" data-action="toggle-theme" aria-label="Switch to ${visualTheme==='dark'?'light':'dark'} mode" aria-pressed="${visualTheme==='dark'}">
+        ${icon(visualTheme==='dark'?'moon':'sun',19)} <span>${visualTheme==='dark'?'Dark mode':'Light mode'}</span>
+        <span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span>
+      </button>
+      <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
+      <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
+      <div class="rail-user"><span class="avatar">S</span><div><b>Sales01</b><small>Local workspace</small></div></div>
     </div>
   </header>`;
 }
@@ -338,7 +361,22 @@ function library(){const catalog=productCatalog();return `<main class="content-p
 <section class="panel library-data"><h3>รายการสินค้า (${catalog.length})</h3><div class="catalog-list">${catalog.map(p=>`<div class="catalog-row"><img src="${e(relFile(p.variants[0]?.photo||'assets/pen-sky.webp'))}" alt=""><div><b>${e(p.brand)} / ${e(p.model)}</b><small>${e(p.id)} · ${p.printWidthMm}×${p.printHeightMm} mm · ${p.variants.length} variant(s)</small></div><button data-action="use-catalog" data-product-id="${e(p.id)}" class="outline-btn small">เลือกทำงาน</button></div>`).join('')}</div><button class="outline-btn" data-action="catalog-export">Export Product Catalog JSON</button><button class="outline-btn" data-action="catalog-import">Import Catalog JSON</button><input id="catalog-import-file" type="file" accept="application/json,.json" hidden/></section></div>
 <div class="panel library-data"><h3>มาตรฐานไฟล์สินค้า</h3><p>ตัวอย่าง: <code>qtm_341224_skyblue_side_web_v001.webp</code> · จัดเก็บต้นฉบับตาม Brand / Model / master, web, specs</p><p class="small-footnote">ไฟล์ภาพที่เพิ่มผ่านหน้านี้เก็บอยู่ใน Local Browser สำหรับทดลองเท่านั้น ใช้ Export Catalog JSON สำรอง และอย่าใช้ URL ของ GitHub Pages เป็นช่องทางเก็บรูปที่เป็นความลับ</p></div></main>`;}
 
-function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong></div><div class="stat-card"><small>Draft Jobs</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Sales-side Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong></div><div class="stat-card"><small>Estimated Pieces</small><strong>${total.toLocaleString('en-US')}</strong></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section></main>`;}
+function auditTrailPanel(){
+  const events=readExportAuditHistory();
+  const newest=events.slice(0,8);
+  return `<section class="panel audit-history-panel" aria-labelledby="audit-history-title">
+    <div class="card-title-row"><div><h3 id="audit-history-title">Export Audit Log</h3>
+      <p class="audit-history-caption">บันทึกในเบราว์เซอร์นี้เท่านั้น · ไม่ใช่ Digital Signature หรือหลักฐานที่ป้องกันการแก้ไข</p></div>
+      <button type="button" class="outline-btn small" data-action="download-audit-log">${icon('download',16)} Export Log (.json)</button>
+    </div>
+    ${newest.length?`<div class="audit-list">${newest.map(record=>`<div class="audit-row">
+      <div><b>${e(record.jobId)}</b><small>Rev.${e(record.revision)} · ${e(record.format)}</small></div>
+      <div><span>${e(record.exportedAtBangkok.replace('T',' ').replace('+07:00',''))} ICT</span><small>${e(record.auditId)}</small></div>
+    </div>`).join('')}</div>`:'<p class="muted-sm">ยังไม่มีประวัติการส่งออกจากเบราว์เซอร์นี้</p>'}
+    <p class="small-footnote">ไฟล์ผลิต ZIP มี AUDIT-LOG.json พร้อมรายการไฟล์และ CRC32 · PDF/PNG/SVG ฝัง Export ID และ Timestamp</p>
+  </section>`;
+}
+function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong></div><div class="stat-card"><small>Draft Jobs</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Sales-side Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong></div><div class="stat-card"><small>Estimated Pieces</small><strong>${total.toLocaleString('en-US')}</strong></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
 function help(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">USER GUIDE / SAFE PRODUCTION</div><h1>คู่มือและข้อกำหนดการใช้งาน</h1><p>สิ่งที่ Sales ต้องตรวจสอบทุกครั้งก่อนส่ง Artwork ให้ลูกค้าหรือโรงงาน</p></div></div><div class="panel help-panel"><h3>Artwork & Printing Notes</h3>${NOTICES.map((t,i)=>`<div class="help-row"><span>${i+1}</span><p>${e(t)}</p></div>`).join('')}<h3>Workflow ที่แนะนำ</h3><p>เลือกสินค้า → เลือกสีด้าม → ตั้งค่า 1–3 สีสกรีน → อัปโหลดโลโก้ SVG → Auto Fit / ปรับตำแหน่ง → Customer Proof → อนุมัติ Revision → Export SVG/Separation ZIP → ให้ Prepress ตรวจงาน</p><h3>ข้อจำกัดของ Pilot นี้</h3><p>ไม่มี Login, Cloud Database, การแชร์งานข้ามเครื่อง, การเชื่อมต่อ ERP, ลายเซ็นดิจิทัล หรือ Preflight ระดับโรงงาน การบันทึก Draft อยู่ใน LocalStorage ของเครื่องและเบราว์เซอร์ที่เปิดใช้งานเท่านั้น</p><p>ไฟล์ SVG จากระบบเป็นเวกเตอร์จริงหน่วยมิลลิเมตรสำหรับงานที่อัปโหลดเป็น SVG Path และผ่านเงื่อนไขในระบบ แต่การอ้างอิงชื่อ Spot Colour ยังคงอยู่ใน Manifest/สเปก ไม่ใช่ Spot Separation ใน PDF แบบ Native; โรงงานต้องตรวจและกำหนด Spot Colours ใหม่ก่อนผลิต</p><p>การสร้าง PDF ใช้คำสั่ง Print / Save as PDF ของเบราว์เซอร์ ตั้ง Scale = 100%, ปิด Fit to Page และตรวจวัดขนาดบนไฟล์ที่ได้</p><button class="outline-btn" data-action="go-view" data-view="editor">${icon('back',16)} กลับไป Artwork Studio</button></div></main>`;}
 function draftText(t){
   const txt=String(t?.text||'');
@@ -414,6 +452,7 @@ app.addEventListener('submit',async ev=>{
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
 function render(){
+  applyVisualTheme();
   document.querySelectorAll('[data-studio-disclosure]').forEach(panel=>{
     if(panel.open)studioPanels.add(panel.dataset.studioDisclosure);
     else studioPanels.delete(panel.dataset.studioDisclosure);
@@ -424,13 +463,19 @@ function render(){
     for(const child of app.children||[]){if(!child.matches('[data-language-overlay]'))child.inert=true;}
   }
 }
-function copyProject(j){downloadText(JSON.stringify({app:'SCCUSTOM',version:1,project:j},null,2),(j.id||'project')+'.json','application/json');}
+function copyProject(j){
+  const audit=createExportAudit(j,'project-json');
+  downloadText(JSON.stringify({app:'SCCUSTOM',version:1,exportAudit:audit,project:j},null,2),
+    (j.id||'project')+'.json','application/json');
+  recordExportAudit(audit);
+}
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
 app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='toggle-theme'){toggleVisualTheme();render();return;}
     if(action==='language-open'){languageDialogOpen=true;render();document.querySelector('.language-close')?.focus();return;}
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
@@ -508,7 +553,17 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='outline-font'){const t=j.textArtwork||{};if(!t.text?.trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
     if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
-    if(action==='catalog-export'){downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,products:productCatalog().slice(1)},null,2),'SCCUSTOM-Product-Catalog.json','application/json');return;}
+    if(action==='download-audit-log'){
+      downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
+        'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
+      notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
+    }
+    if(action==='catalog-export'){
+      const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
+      downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:productCatalog().slice(1)},null,2),
+        'SCCUSTOM-Product-Catalog.json','application/json');
+      recordExportAudit(audit);return;
+    }
     if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}

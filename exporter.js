@@ -3,6 +3,7 @@ import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
 import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js';
+import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
 export function preflight(job){
   const issues=[];
@@ -53,7 +54,9 @@ export function exportSvg(job){
   if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
   const active=activeVariants(job);const variant=active.find(v=>v.id===job.selectedVariant)||active[0];
   if(!variant)throw Error('ยังไม่ได้เลือกสีด้าม');
-  downloadText(artworkSvg(job,variant.id),safeFilename(job.id)+'-'+variant.id+'-1to1.svg');
+  const audit=createExportAudit(job,'production-svg',{variantId:variant.id});
+  downloadText(embedSvgExportAudit(artworkSvg(job,variant.id),audit),safeFilename(job.id)+'-'+variant.id+'-1to1.svg');
+  recordExportAudit(audit);
 }
 export function exportProductionZip(job){
   if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
@@ -63,6 +66,7 @@ export function exportProductionZip(job){
     if(!groups.has(signature))groups.set(signature,{inks:keys,variants:[]});
     groups.get(signature).variants.push(v);
   }
+  const audit=createExportAudit(job,'production-zip');
   const entries=[];
   let num=0;
   const summary=[];
@@ -74,9 +78,14 @@ export function exportProductionZip(job){
     summary.push({group:groupId,barrelColours:group.variants.map(v=>v.en),inks:group.inks.map(id=>ink(id).name)});
   }
   const manifest={system:'SCCUSTOM Smart Artwork Studio',job:job.id,revision:job.revision,customer:job.customer,model:PRODUCT.model,process:PRODUCT.printProcess,printAreaMm:[position(job).safe.outerWidth,position(job).safe.outerHeight],safeLayout:{location:position(job).safe.locationId,profileRevision:position(job).safe.version,clearances:position(job).safe.margins,gapMm:position(job).gap},quantity:activeVariants(job).reduce((sum,v)=>sum+Number(job.variants[v.id].qty||0),0),approvalRecordedAt:job.approvedAt,inkGroups:summary,notes:NOTICES};
+  manifest.exportAuditId=audit.auditId;
+  manifest.exportedAtUtc=audit.exportedAtUtc;
+  manifest.exportedAtBangkok=audit.exportedAtBangkok;
   entries.push(['JOB-MANIFEST.json',JSON.stringify(manifest,null,2)]);
   entries.push(['IMPORTANT-READ-ME.txt','SCCUSTOM Artwork Export\n\nAll SVG artwork files have physical width '+position(job).safe.outerWidth+'mm and height '+position(job).safe.outerHeight+'mm.\nComposite and separation files contain only artwork, NOT product photos or guides.\nColours in SVG are RGB preview equivalents, NOT native named PDF spot separations.\nFactory/prepress MUST assign verified spot colours, verify overprint/trapping, check stroke weights, rasterization and actual mm output before block-making.\nOne ink-group can serve multiple pen barrel colours if manufacturing setup is approved.\nNever use Fit to Page.\nThis workflow records a sales-side approval check but is NOT a digital signature / final production authorization.\n']);
+  entries.push(['AUDIT-LOG.json',exportAuditPayload(audit,auditFileEntries(entries))]);
   downloadBlob(zipFile(entries),safeFilename(job.id)+'-production-rev'+job.revision+'.zip');
+  recordExportAudit(audit);
 }
 export function designReviewEntries(job){
   const first=activeVariants(job).find(v=>v.id===job.selectedVariant)||activeVariants(job)[0]||PRODUCT.variants[0];
@@ -96,7 +105,11 @@ export function designReviewEntries(job){
   ];
 }
 export function exportDesignReview(job){
-  downloadBlob(zipFile(designReviewEntries(job)),safeFilename(job.id)+'-design-review.zip');
+  const audit=createExportAudit(job,'design-review-zip');
+  const entries=designReviewEntries(job);
+  entries.push(['AUDIT-LOG.json',exportAuditPayload(audit,auditFileEntries(entries))]);
+  downloadBlob(zipFile(entries),safeFilename(job.id)+'-design-review.zip');
+  recordExportAudit(audit);
 }
 function brandHeader(job){
   const logo=brandLogos.get(job.brandId);
@@ -126,7 +139,14 @@ function printTemplate(job,mode){
 }
 export function openPdfPrint(job,mode){
   if(!brandLogos.get(job.brandId))throw Error(BRAND_LOGO_REQUIRED);
-  const html=mode==='proof'?customerProofMarkup(artworkSheetPlan(job),escapeHtml,relFile):printTemplate(job,mode);
+  const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
+  const source=mode==='proof'?customerProofMarkup(artworkSheetPlan(job),escapeHtml,relFile):printTemplate(job,mode);
+  // Place provenance outside product/artwork geometry and keep it faint when printed.
+  const printStyle='<style>.sc-export-audit{position:fixed;bottom:.8mm;left:8mm;right:8mm;'+
+    'font:5.3pt Arial,Tahoma,sans-serif;color:#999;text-align:center;pointer-events:none;z-index:1}'+
+    '@media screen{.sc-export-audit{display:none}}</style>';
+  const html=source.replace('</head>',printStyle+'</head>').replace('</body>',
+    '<div class="sc-export-audit">Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT</div></body>');
   const popup=window.open('','_blank');
   if(!popup)throw Error('เบราว์เซอร์บล็อกหน้าต่าง PDF กรุณาอนุญาต Pop-ups สำหรับเว็บไซต์นี้');
   popup.document.open();popup.document.write(html);popup.document.close();popup.focus();
@@ -142,6 +162,6 @@ export function openPdfPrint(job,mode){
   logo.addEventListener('load',report,{once:true});
   logo.addEventListener('error',report,{once:true});
   if(logo.complete)report();
-  button.addEventListener('click',()=>popup.print());
+  button.addEventListener('click',()=>{recordExportAudit(audit);popup.print();});
 }
 
