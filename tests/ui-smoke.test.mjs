@@ -15,7 +15,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await import('../app.js');
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
-  assert.match(app.innerHTML,/<a class="app-logo"[^>]*><span>SC<span class="emphasis">CUSTOM<\/span><\/span><\/a>/);
+  assert.match(app.innerHTML,/<a class="app-logo"[^>]*><span class="rail-mark">SC<\/span><span class="rail-wordmark"><b>SCCUSTOM<\/b>/);
   assert.match(app.innerHTML,/Quantum/);
   assert.match(app.innerHTML,/Colour Variants/);
   assert.match(app.innerHTML,/<select id="template-brand"[^>]+data-brand="1"/);
@@ -52,8 +52,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.equal(storage.get('sccustom-ui-language-v1'),'th');
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/class="studio-shell"/);
-  assert.match(app.innerHTML,/<div class="layout studio-layout"><aside class="sidebar">/);
-  assert.match(app.innerHTML,/<nav class="step-list" aria-labelledby="workflow-heading">/);
+  assert.match(app.innerHTML,/class="studio-workspace"[\s\S]*class="panel studio-preview"[\s\S]*class="panel studio-inspector"[\s\S]*class="panel studio-setup"/);
+  assert.match(app.innerHTML,/<div class="editor-page studio-page"><main class="studio-shell">/);
+  assert.match(app.innerHTML,/<nav class="workflow-tabs" aria-label="Artwork steps">/);
   assert.match(app.innerHTML,/data-step="3" aria-current="step"/);
   assert.equal((app.innerHTML.match(/aria-current="step"/g)||[]).length,1);
   assert.equal((app.innerHTML.match(/id="template-brand"/g)||[]).length,1);
