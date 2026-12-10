@@ -139,3 +139,51 @@ textarea{font:inherit}
   .compose-modes button:last-child{grid-column:1/-1}
   .compose-controls .two-inputs,.text-editor .two-inputs{grid-template-columns:minmax(0,1fr)}
 }
+
+/* More readable colors; keep existing layout, type sizes and workflow intact. */
+:root {
+  --muted:#475b72;
+  --border:#c9d6e4;
+  --read-ink:#172b41;
+  --read-secondary:#40566d;
+  --read-primary:#1558a2;
+  --read-primary-hover:#10467f;
+  --read-selected:#dcecff;
+  --read-focus:#1b62a8;
+  --read-success:#145d41;
+  --read-warning:#764510;
+  --read-danger:#982e38;
+}
+.topbar{background:#102c47}
+.topnav button{color:#e1ebf6}
+.topnav button.nav-active,.step.active,.studio-shell .studio-steps button[aria-current]{
+  background:var(--read-selected);color:#143e68;border-color:#91b7e4
+}
+.step.active .step-number,.studio-shell .studio-steps button[aria-current] span{
+  background:var(--read-primary);border-color:var(--read-primary);color:#fff
+}
+.step-number.done{background:var(--read-success);border-color:var(--read-success);color:#fff}
+.primary-btn{background:var(--read-primary);border-color:var(--read-primary);color:#fff}
+.primary-btn:hover{background:var(--read-primary-hover);border-color:var(--read-primary-hover);filter:none}
+.outline-btn{color:#254662;border-color:#9eb4ca}
+.outline-btn:hover{color:#143c67;background:#eaf3fd}
+.step-titles small,.sidebar-tip,.muted-sm,.small-footnote,.workspace-heading p,
+.job-code,.autosave,.product-strip small,.paper-name small,.variant-header,.ink-caption{
+  color:var(--read-secondary)
+}
+.variant-header{background:#e7eef7}
+.mode-choice.chosen{background:#e9f3ff;border-color:#8ab2e2}
+.mode-choice b{color:var(--read-ink)}
+.mode-choice small,.segments button,.tab-group button{color:var(--read-secondary)}
+.tab-group button.on,.segments button.active{background:#dcecff;color:#143e68}
+.pill-blue{background:#dcecff;color:#184477}
+.pill-success,.studio-shell .studio-flag.is-ok{background:#e2f4ea;color:var(--read-success)}
+.pill-warning,.editor-warn,.studio-shell .studio-flag.is-hold{background:#fff2d9;color:var(--read-warning)}
+.pill-danger{background:#ffe9eb;color:var(--read-danger)}
+.editor-warn{border-color:#d6ba87}
+.action-card:disabled,.export-item:disabled,.action-card.disabled{background:#f1f4f8;border-color:#c4d0df;color:#516579;opacity:1}
+.action-card:disabled b,.action-card:disabled small,.export-item:disabled b,.export-item:disabled small,
+.action-card.disabled b,.action-card.disabled small{color:#516579}
+input::placeholder,textarea::placeholder{color:#5c7086;opacity:1}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline-color:var(--read-focus)}
+.topbar :focus-visible{outline-color:#b4d7ff}
