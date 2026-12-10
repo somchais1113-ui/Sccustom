@@ -1,0 +1,22 @@
+name: SCCUSTOM quality checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/**", "improve/**", "fix/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run unit and UI smoke tests
+        run: npm test

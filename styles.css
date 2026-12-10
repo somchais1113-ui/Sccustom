@@ -187,3 +187,32 @@ textarea{font:inherit}
 input::placeholder,textarea::placeholder{color:#5c7086;opacity:1}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline-color:var(--read-focus)}
 .topbar :focus-visible{outline-color:#b4d7ff}
+
+/* V1.1.5 — upright wordmark and accessible language selector; existing UI layout retained. */
+.app-logo{font-style:normal;transform:none;letter-spacing:-.9px}
+.app-logo i{height:3px;transform:none;border-radius:2px;width:158px}
+.language-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-height:40px;padding:7px 12px;border:1px solid #ffffff54;border-radius:10px;background:#ffffff0d;color:#fff;font-weight:750;letter-spacing:.02em;white-space:nowrap}
+.language-trigger:hover{background:#ffffff22;border-color:#ffffff8c}
+.language-trigger:focus-visible{outline:3px solid #a9d5ff;outline-offset:3px}
+.language-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:clamp(14px,4vw,52px);isolation:isolate}
+.language-backdrop{position:fixed;inset:0;background:#081b37c9;backdrop-filter:blur(7px);cursor:default}
+.language-dialog{position:relative;z-index:1;width:min(100%,1080px);margin:auto 0;background:#fff;color:#0a2045;border:1px solid #d4e2f2;border-radius:10px;box-shadow:0 30px 75px #0006;padding:clamp(20px,3.5vw,44px) clamp(18px,4vw,48px);direction:ltr}
+.language-dialog-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:27px;border-bottom:1px solid #e4edf6}
+.language-kicker{margin:0 0 10px;font-size:.9rem;font-weight:850;letter-spacing:.12em;color:#b84a06}
+.language-dialog-header h2{margin:0;font-size:clamp(1.65rem,3.2vw,2.45rem);line-height:1.25;letter-spacing:-.035em;color:#0c2045}
+.language-dialog-header h2 span{font-size:.67em;letter-spacing:0;color:#476caa;white-space:nowrap}
+.language-close{flex:0 0 auto;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:1px solid #dfe9f6;background:#fff;color:#173c70;font-size:2rem;line-height:1}
+.language-close:hover{background:#f0f6ff}
+.language-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;padding:16px 0 20px}
+.language-option{display:flex;align-items:center;gap:18px;min-width:0;text-align:left;min-height:72px;padding:10px 14px;border:0;border-bottom:1px solid #e9eff7;background:transparent;color:#10264e;font-size:clamp(1rem,1.55vw,1.3rem);font-weight:500}
+.language-option:hover{background:#f4f8ff}
+.language-option.is-selected{background:#fff0e5;color:#bc5105;box-shadow:inset 4px 0 #ca5500;font-weight:700}
+.language-abbr{display:inline-grid;place-items:center;flex:0 0 50px;min-height:38px;border:1px solid #cfddf2;border-radius:8px;background:#f5f8fc;color:#1e406f;font-size:.9rem;font-weight:850}
+.language-option.is-selected .language-abbr{background:#fff;color:#a94606;border-color:#e9b08b}
+.language-native{overflow-wrap:anywhere;min-width:0;line-height:1.4}
+.language-footer{border-top:1px solid #e4edf6;padding-top:19px;color:#275592;font-size:.95rem}
+.language-footer small{display:block;margin-top:6px;font-size:.875rem;color:#5979a5;line-height:1.45}
+.language-option:focus-visible,.language-close:focus-visible{outline:3px solid #1c67c4;outline-offset:2px;position:relative;z-index:2}
+@media(max-width:1100px){.language-trigger{padding:7px 10px}}
+@media(max-width:850px){.language-trigger{order:2;margin-left:auto}.language-overlay{padding:12px}.language-dialog{padding:25px 20px}.language-option{font-size:1rem;min-height:65px;gap:10px;padding:8px}.language-grid{gap:0 16px}}
+@media(max-width:560px){.app-logo i{width:122px}.language-dialog-header{padding-bottom:18px}.language-dialog-header h2 span{display:block;margin-top:5px;font-size:.76em}.language-close{width:42px;height:42px}.language-grid{grid-template-columns:1fr;padding:8px 0 18px}.language-option{min-height:52px}.language-footer{font-size:.875rem}.language-footer small{font-size:.875rem}}

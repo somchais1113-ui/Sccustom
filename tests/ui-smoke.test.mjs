@@ -22,6 +22,18 @@ test('initial UI renders and text-editor step is interactive with event bindings
   const click=async(action,dataset={})=>{
     const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
   };
+  // Language selector must be reachable without changing the current artwork job.
+  const beforeLocaleChange=storage.get('sccustom-artwork-studio-v1');
+  await click('language-open');
+  assert.match(app.innerHTML,/Select your language/);
+  assert.match(app.innerHTML,/data-code="ar"/);
+  await click('language-select',{code:'en'});
+  assert.equal(storage.get('sccustom-ui-language-v1'),'en');
+  assert.match(app.innerHTML,/data-action="language-open"/);
+  assert.equal(storage.get('sccustom-artwork-studio-v1'),beforeLocaleChange);
+  await click('language-open');
+  await click('language-select',{code:'th'});
+  assert.equal(storage.get('sccustom-ui-language-v1'),'th');
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/class="studio-shell"/);
   assert.match(app.innerHTML,/aria-current="step"/);

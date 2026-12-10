@@ -1,3 +1,10 @@
+# SCCUSTOM v1.1.5 — Release notes
+
+- Added a responsive 14-language selection modal with local UI phrase packs. Core navigation, workflow and major Print Studio actions are localized; deeper technical strings use English fallback where applicable. No third-party translation API.
+- Language preference persists on the same browser without changing saved jobs, artwork files, customer content or physical printing specifications.
+- The SCCUSTOM header wordmark is upright; orange underline is straight. Existing editor layout and production gates remain unchanged.
+- Added a dedicated automated quality-check workflow for pull requests and source pushes.
+
 # SCCUSTOM v1.1.4 — Release notes
 
 - Step 3 has a focused Print Studio layout with job context, product-first preview, setup, inspector and a single primary review action.

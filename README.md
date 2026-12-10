@@ -1,6 +1,13 @@
-# SCCUSTOM — Smart Artwork Studio v1.1.4 (GitHub Pages)
+# SCCUSTOM — Smart Artwork Studio v1.1.5 (GitHub Pages)
 
 **GitHub Pages-ready static website.** This is an upgrade of SCCUSTOM v1.0, retaining its existing design, brand-logo selector, 6-color mixed-pen variants, existing jobs, 1:1 SVG output and A4 proof layouts.
+
+## v1.1.5 — Language selector + upright logo
+
+- เพิ่มตัวเลือกภาษา UI 14 ภาษา (Thai, English, Arabic, Chinese, Dutch, French, German, Italian, Japanese, Korean, Burmese, Russian, Spanish, Vietnamese) เปลี่ยนผ่านปุ่มภาษาใน Header โดยไม่ต้องใช้ API แปลภายนอก
+- แปลเมนู ขั้นตอนทำงาน และคำสั่งหลักใน Print Studio; ฟอร์มเชิงเทคนิคและข้อความรองบางส่วนใช้ English fallback เพื่อหลีกเลี่ยงการแปลศัพท์สเปกคลาดเคลื่อน ไม่ได้แปลข้อมูลลูกค้า ไฟล์งาน หรือ PDF/SVG Production
+- จำภาษาที่เลือกไว้ใน Browser และรักษารูปแบบ / สัดส่วน SCCUSTOM Logo แต่ตั้งตัวอักษรให้ตรง ไม่เอียง
+- เพิ่ม Quality Checks สำหรับ Pull Request ก่อน Merge; ไม่เปลี่ยน Project JSON หรือ Production Preflight
 
 ## v1.1.4 — Print Studio
 
