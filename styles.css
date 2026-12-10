@@ -211,8 +211,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .language-option.is-selected .language-abbr{background:#fff;color:#a94606;border-color:#e9b08b}
 .language-native{overflow-wrap:anywhere;min-width:0;line-height:1.4}
 .language-footer{border-top:1px solid #e4edf6;padding-top:19px;color:#275592;font-size:.95rem}
-.language-footer small{display:block;margin-top:6px;font-size:.84rem;color:#5979a5;line-height:1.45}
+.language-footer small{display:block;margin-top:6px;font-size:.875rem;color:#5979a5;line-height:1.45}
 .language-option:focus-visible,.language-close:focus-visible{outline:3px solid #1c67c4;outline-offset:2px;position:relative;z-index:2}
 @media(max-width:1100px){.language-trigger{padding:7px 10px}}
 @media(max-width:850px){.language-trigger{order:2;margin-left:auto}.language-overlay{padding:12px}.language-dialog{padding:25px 20px}.language-option{font-size:1rem;min-height:65px;gap:10px;padding:8px}.language-grid{gap:0 16px}}
-@media(max-width:560px){.app-logo i{width:122px}.language-dialog-header{padding-bottom:18px}.language-dialog-header h2 span{display:block;margin-top:5px;font-size:.76em}.language-close{width:42px;height:42px}.language-grid{grid-template-columns:1fr;padding:8px 0 18px}.language-option{min-height:52px}.language-footer{font-size:.84rem}.language-footer small{font-size:.78rem}}
+@media(max-width:560px){.app-logo i{width:122px}.language-dialog-header{padding-bottom:18px}.language-dialog-header h2 span{display:block;margin-top:5px;font-size:.76em}.language-close{width:42px;height:42px}.language-grid{grid-template-columns:1fr;padding:8px 0 18px}.language-option{min-height:52px}.language-footer{font-size:.84rem}.language-footer small{font-size:.875rem}}
