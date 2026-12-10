@@ -11,6 +11,7 @@ import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,save
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof} from './draft-proof.js?v=artwork-sheet-1';
 import {artworkSheetPlan} from './artwork-sheet.js';
+import {readExportAuditHistory} from './export-audit.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -360,7 +361,22 @@ function library(){const catalog=productCatalog();return `<main class="content-p
 <section class="panel library-data"><h3>รายการสินค้า (${catalog.length})</h3><div class="catalog-list">${catalog.map(p=>`<div class="catalog-row"><img src="${e(relFile(p.variants[0]?.photo||'assets/pen-sky.webp'))}" alt=""><div><b>${e(p.brand)} / ${e(p.model)}</b><small>${e(p.id)} · ${p.printWidthMm}×${p.printHeightMm} mm · ${p.variants.length} variant(s)</small></div><button data-action="use-catalog" data-product-id="${e(p.id)}" class="outline-btn small">เลือกทำงาน</button></div>`).join('')}</div><button class="outline-btn" data-action="catalog-export">Export Product Catalog JSON</button><button class="outline-btn" data-action="catalog-import">Import Catalog JSON</button><input id="catalog-import-file" type="file" accept="application/json,.json" hidden/></section></div>
 <div class="panel library-data"><h3>มาตรฐานไฟล์สินค้า</h3><p>ตัวอย่าง: <code>qtm_341224_skyblue_side_web_v001.webp</code> · จัดเก็บต้นฉบับตาม Brand / Model / master, web, specs</p><p class="small-footnote">ไฟล์ภาพที่เพิ่มผ่านหน้านี้เก็บอยู่ใน Local Browser สำหรับทดลองเท่านั้น ใช้ Export Catalog JSON สำรอง และอย่าใช้ URL ของ GitHub Pages เป็นช่องทางเก็บรูปที่เป็นความลับ</p></div></main>`;}
 
-function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong></div><div class="stat-card"><small>Draft Jobs</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Sales-side Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong></div><div class="stat-card"><small>Estimated Pieces</small><strong>${total.toLocaleString('en-US')}</strong></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section></main>`;}
+function auditTrailPanel(){
+  const events=readExportAuditHistory();
+  const newest=events.slice(0,8);
+  return `<section class="panel audit-history-panel" aria-labelledby="audit-history-title">
+    <div class="card-title-row"><div><h3 id="audit-history-title">Export Audit Log</h3>
+      <p class="audit-history-caption">บันทึกในเบราว์เซอร์นี้เท่านั้น · ไม่ใช่ Digital Signature หรือหลักฐานที่ป้องกันการแก้ไข</p></div>
+      <button type="button" class="outline-btn small" data-action="download-audit-log">${icon('download',16)} Export Log (.json)</button>
+    </div>
+    ${newest.length?`<div class="audit-list">${newest.map(record=>`<div class="audit-row">
+      <div><b>${e(record.jobId)}</b><small>Rev.${e(record.revision)} · ${e(record.format)}</small></div>
+      <div><span>${e(record.exportedAtBangkok.replace('T',' ').replace('+07:00',''))} ICT</span><small>${e(record.auditId)}</small></div>
+    </div>`).join('')}</div>`:'<p class="muted-sm">ยังไม่มีประวัติการส่งออกจากเบราว์เซอร์นี้</p>'}
+    <p class="small-footnote">ไฟล์ผลิต ZIP มี AUDIT-LOG.json พร้อมรายการไฟล์และ CRC32 · PDF/PNG/SVG ฝัง Export ID และ Timestamp</p>
+  </section>`;
+}
+function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong></div><div class="stat-card"><small>Draft Jobs</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Sales-side Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong></div><div class="stat-card"><small>Estimated Pieces</small><strong>${total.toLocaleString('en-US')}</strong></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
 function help(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">USER GUIDE / SAFE PRODUCTION</div><h1>คู่มือและข้อกำหนดการใช้งาน</h1><p>สิ่งที่ Sales ต้องตรวจสอบทุกครั้งก่อนส่ง Artwork ให้ลูกค้าหรือโรงงาน</p></div></div><div class="panel help-panel"><h3>Artwork & Printing Notes</h3>${NOTICES.map((t,i)=>`<div class="help-row"><span>${i+1}</span><p>${e(t)}</p></div>`).join('')}<h3>Workflow ที่แนะนำ</h3><p>เลือกสินค้า → เลือกสีด้าม → ตั้งค่า 1–3 สีสกรีน → อัปโหลดโลโก้ SVG → Auto Fit / ปรับตำแหน่ง → Customer Proof → อนุมัติ Revision → Export SVG/Separation ZIP → ให้ Prepress ตรวจงาน</p><h3>ข้อจำกัดของ Pilot นี้</h3><p>ไม่มี Login, Cloud Database, การแชร์งานข้ามเครื่อง, การเชื่อมต่อ ERP, ลายเซ็นดิจิทัล หรือ Preflight ระดับโรงงาน การบันทึก Draft อยู่ใน LocalStorage ของเครื่องและเบราว์เซอร์ที่เปิดใช้งานเท่านั้น</p><p>ไฟล์ SVG จากระบบเป็นเวกเตอร์จริงหน่วยมิลลิเมตรสำหรับงานที่อัปโหลดเป็น SVG Path และผ่านเงื่อนไขในระบบ แต่การอ้างอิงชื่อ Spot Colour ยังคงอยู่ใน Manifest/สเปก ไม่ใช่ Spot Separation ใน PDF แบบ Native; โรงงานต้องตรวจและกำหนด Spot Colours ใหม่ก่อนผลิต</p><p>การสร้าง PDF ใช้คำสั่ง Print / Save as PDF ของเบราว์เซอร์ ตั้ง Scale = 100%, ปิด Fit to Page และตรวจวัดขนาดบนไฟล์ที่ได้</p><button class="outline-btn" data-action="go-view" data-view="editor">${icon('back',16)} กลับไป Artwork Studio</button></div></main>`;}
 function draftText(t){
   const txt=String(t?.text||'');
@@ -532,6 +548,11 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='outline-font'){const t=j.textArtwork||{};if(!t.text?.trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
     if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
+    if(action==='download-audit-log'){
+      downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2)+'\\n',
+        'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
+      notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
+    }
     if(action==='catalog-export'){downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,products:productCatalog().slice(1)},null,2),'SCCUSTOM-Product-Catalog.json','application/json');return;}
     if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
