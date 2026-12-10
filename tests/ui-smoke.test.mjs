@@ -91,6 +91,10 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('studio-review');
   assert.equal(focused,'review-heading');
   assert.match(app.innerHTML,/id="review-heading"/);
+  assert.match(app.innerHTML,/data-action="draft-export" data-format="pdf"(?! disabled)/);
+  assert.match(app.innerHTML,/data-action="draft-export" data-format="png"(?! disabled)/);
+  assert.match(app.innerHTML,/data-action="proof" disabled/);
+
   assert.doesNotMatch(app.innerHTML,/class="studio-shell"/);
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
