@@ -161,7 +161,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('go-view',{view:'dashboard'});
   assert.match(app.innerHTML,/Google Drive ส่วนบุคคล/);
   assert.match(app.innerHTML,/data-action="backup-current-job"/);
-  assert.match(app.innerHTML,/ไม่ได้ซิงก์อัตโนมัติ/);
+  assert.match(app.innerHTML,/ไม่ซิงก์อัตโนมัติ/);
   assert.match(app.innerHTML,/Import Project JSON/);
 });
 
