@@ -15,7 +15,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await import('../app.js');
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
-  assert.match(app.innerHTML,/<a class="app-logo"[^>]*><span class="rail-mark">SC<\/span><span class="rail-wordmark"><b>SCCUSTOM<\/b>/);
+  assert.match(app.innerHTML,/class="rail-mark dhas-brand-mark"><img src="\.\/assets\/dhas-logo-web.svg" alt="DHAS"/);
+  assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="false"/);
+  assert.match(app.innerHTML,/<div class="rail-footer" aria-label="Workspace preferences">/);
   assert.match(app.innerHTML,/Quantum/);
   assert.match(app.innerHTML,/Colour Variants/);
   assert.match(app.innerHTML,/<select id="template-brand"[^>]+data-brand="1"/);
@@ -27,6 +29,15 @@ test('initial UI renders and text-editor step is interactive with event bindings
   const click=async(action,dataset={})=>{
     const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
   };
+  // Appearance change is visual only and must preserve the stored production job.
+  const beforeAppearance=storage.get('sccustom-artwork-studio-v1');
+  await click('toggle-theme');
+  assert.equal(storage.get('sccustom-ui-theme-v1'),'dark');
+  assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="true"/);
+  assert.equal(storage.get('sccustom-artwork-studio-v1'),beforeAppearance);
+  await click('toggle-theme');
+  assert.equal(storage.get('sccustom-ui-theme-v1'),'light');
+  assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="false"/);
   // Language selector must be reachable without changing the current artwork job.
   const beforeLocaleChange=storage.get('sccustom-artwork-studio-v1');
   await click('language-open');
