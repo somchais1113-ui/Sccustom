@@ -287,3 +287,16 @@ body:has(.language-overlay){overflow:hidden}
 .review-sheet-pens{display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;margin:7px 12px}
 .review-sheet-pens .pen-preview{max-height:40px}
 .review-sheet-note{text-align:center;color:#536273;font-size:8px}
+
+/* Gemini artwork master — proportionate preview, not a physical-size print. */
+.review-sheet-mini{padding:6.67% 7.14%;gap:2.35%;font-family:Inter,Sarabun,Tahoma,sans-serif;aspect-ratio:210/297}
+.review-sheet-head{grid-template-columns:62fr 114fr;gap:2.22%;min-height:0;height:8.17%;flex-shrink:0}
+.review-sheet-head img{height:100%;max-height:30px;object-fit:contain}
+.review-sheet-fields{grid-template-columns:99fr 73fr;column-gap:4.44%;row-gap:4px}
+.review-sheet-colour{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.review-sheet-colour>b{flex-basis:100%}
+.review-sheet-actual{margin-top:0;flex-shrink:0}
+.review-sheet-actual>b{background:#9E1B24;font-weight:600}
+.review-sheet-actual>div{min-height:0;aspect-ratio:180/32;display:grid;place-content:center}
+.review-sheet-pens{margin:0 4%;min-height:0;overflow:hidden}
+.review-sheet-pens .pen-preview{max-height:100%;min-height:0;flex-shrink:1}
