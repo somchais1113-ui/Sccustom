@@ -11,7 +11,7 @@ import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,save
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof} from './draft-proof.js?v=artwork-sheet-1';
 import {artworkSheetPlan} from './artwork-sheet.js';
-import {readExportAuditHistory} from './export-audit.js';
+import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -463,7 +463,12 @@ function render(){
     for(const child of app.children||[]){if(!child.matches('[data-language-overlay]'))child.inert=true;}
   }
 }
-function copyProject(j){downloadText(JSON.stringify({app:'SCCUSTOM',version:1,project:j},null,2),(j.id||'project')+'.json','application/json');}
+function copyProject(j){
+  const audit=createExportAudit(j,'project-json');
+  downloadText(JSON.stringify({app:'SCCUSTOM',version:1,exportAudit:audit,project:j},null,2),
+    (j.id||'project')+'.json','application/json');
+  recordExportAudit(audit);
+}
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
 app.addEventListener('click',async ev=>{
@@ -553,7 +558,12 @@ app.addEventListener('click',async ev=>{
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
       notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
     }
-    if(action==='catalog-export'){downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,products:productCatalog().slice(1)},null,2),'SCCUSTOM-Product-Catalog.json','application/json');return;}
+    if(action==='catalog-export'){
+      const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
+      downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:productCatalog().slice(1)},null,2),
+        'SCCUSTOM-Product-Catalog.json','application/json');
+      recordExportAudit(audit);return;
+    }
     if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
