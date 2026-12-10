@@ -5,8 +5,11 @@ test('initial UI renders and text-editor step is interactive with event bindings
   const listeners={};const app={innerHTML:'',addEventListener(type,callback){listeners[type]=callback;}};
   const storage=new Map();
   let focused='', scrolled='', opened=false;
+  let exportMessage={dataset:{},textContent:''},downloadCount=0;
+  const exportButtons=[{disabled:false,setAttribute(k,v){this[k]=v;}},{disabled:false,setAttribute(k,v){this[k]=v;}}];
+  const modalButtons=[{focus(){globalThis.document.activeElement=this;}},{focus(){globalThis.document.activeElement=this;}}];
   const resolvePanel={tagName:'DETAILS',set open(v){opened=v;},querySelector:()=>({focus(){focused='studio-profile';}}),scrollIntoView(){scrolled='studio-profile';}};
-  globalThis.document={baseURI:'https://example.github.io/sccustom/',querySelector:(sel)=>sel==='#app'?app:sel==='#review-heading'?{focus(){focused='review-heading';}}:null,querySelectorAll:()=>[],getElementById:id=>id==='studio-profile'?resolvePanel:null};
+  globalThis.document={baseURI:'https://example.github.io/sccustom/',querySelector:(sel)=>sel==='#app'?app:sel==='[data-draft-export-status]'?exportMessage:sel==='[data-action="language-open"]'?{focus(){focused='language-open';}}:sel==='#review-heading'?{focus(){focused='review-heading';}}:null,querySelectorAll:sel=>sel==='[data-action="draft-export"]'?exportButtons:sel==='.language-dialog button:not([disabled])'?modalButtons:[],getElementById:id=>id==='studio-profile'?resolvePanel:null};
   globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window={};
   await import('../app.js');
@@ -29,6 +32,17 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('language-open');
   assert.match(app.innerHTML,/Select your language/);
   assert.match(app.innerHTML,/data-code="ar"/);
+  assert.match(app.innerHTML,/aria-expanded="true"/);
+  assert.match(app.innerHTML,/role="group" aria-label="Website languages"/);
+  document.activeElement=modalButtons[0];
+  listeners.keydown({key:'Tab',shiftKey:true,preventDefault(){}});
+  assert.equal(document.activeElement,modalButtons[1]);
+  listeners.keydown({key:'Tab',shiftKey:false,preventDefault(){}});
+  assert.equal(document.activeElement,modalButtons[0]);
+  listeners.keydown({key:'Escape',preventDefault(){}});
+  assert.equal(focused,'language-open');
+  assert.match(app.innerHTML,/aria-expanded="false"/);
+  await click('language-open');
   await click('language-select',{code:'en'});
   assert.equal(storage.get('sccustom-ui-language-v1'),'en');
   assert.match(app.innerHTML,/data-action="language-open"/);
@@ -95,6 +109,34 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-action="draft-export" data-format="png"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);
 
+  assert.match(app.innerHTML,/id="draft-export-status"[^>]+role="status"/);
+  // A pending export blocks duplicate format requests; failed exports remain visible across renders.
+  const images=[];
+  globalThis.Image=class {set src(value){images.push(this);}};
+  const pending=click('draft-export',{format:'png'});
+  assert.equal(exportMessage.dataset.state,'busy');
+  assert.ok(exportButtons.every(b=>b['aria-disabled']==='true'));
+  const count=images.length;
+  await click('draft-export',{format:'pdf'});
+  assert.equal(images.length,count);
+  images.forEach(image=>image.onerror());
+  await pending;
+  assert.equal(exportMessage.dataset.state,'error');
+  assert.match(exportMessage.textContent,/ลองใหม่/);
+  assert.ok(exportButtons.every(b=>b['aria-disabled']==='false'));
+  await click('goto-step',{step:'3'});
+  await click('goto-step',{step:'4'});
+  assert.match(app.innerHTML,/data-state="error"/);
+  // Retry with mocked successful image and canvas encoding.
+  globalThis.Image=class {naturalWidth=200;naturalHeight=100;set src(value){queueMicrotask(()=>this.onload());}};
+  document.createElement=tag=>tag==='canvas'?{width:0,height:0,getContext:()=>({fillRect(){},drawImage(){},fillText(){}}),toBlob(cb){cb(new Blob(['test'],{type:'image/png'}));}}:{click(){downloadCount++;},remove(){}};
+  document.body={appendChild(){}};
+  const originalTimeout=globalThis.setTimeout;
+  globalThis.setTimeout=(fn,ms)=>ms===30000?0:originalTimeout(fn,ms);
+  try{await click('draft-export',{format:'png'});}finally{globalThis.setTimeout=originalTimeout;}
+  assert.equal(downloadCount,1);
+  assert.equal(exportMessage.dataset.state,'success');
+  assert.match(exportMessage.textContent,/Downloads/);
   assert.doesNotMatch(app.innerHTML,/class="studio-shell"/);
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
@@ -106,3 +148,4 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/Google Drive Workspace/);
   assert.match(app.innerHTML,/Import Project JSON/);
 });
+
