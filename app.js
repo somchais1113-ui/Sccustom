@@ -1,3 +1,5 @@
+import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
+import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
@@ -126,6 +128,7 @@ function productStep(){
   <label>Representative<input data-field="representative" value="${e(j.representative)}" placeholder="ชื่อผู้ประสานงาน"/></label>
   <label>P.O. Number<input data-field="po" value="${e(j.po)}" placeholder="PO / เลขที่ใบสั่งซื้อ"/></label>
   <label>EXT. / Reference<input data-field="ext" value="${e(j.ext)}" placeholder="Reference"/></label></div>
+  ${trackerEndpoint(TEAM_TRACKER_ENDPOINT)?'<p class="small-footnote">เมื่อกดบันทึกร่าง ระบบส่งเฉพาะเลขงาน รุ่นสินค้า และชื่อ Representative เข้าทะเบียนทีม ไม่ส่งชื่อลูกค้าหรือไฟล์</p>':''}
   ${byBrand.length?'':`<div class="editor-warn">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</div><button class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
   <div class="prod-confirm"><div><strong>Print Area ตาม Product Master</strong><p>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm · Pen Length ${PRODUCT.lengthMm} mm</p></div>${pill(PRODUCT.verified?'ยืนยันสเปกแล้ว':'ต้องตรวจสอบสเปกโรงงาน',PRODUCT.verified?'success':'warning')}</div></section>`;
 }
@@ -378,7 +381,20 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='prev-step'){step=Math.max(1,step-1);render();return;}
     if(action==='next-step'){step=step===4?3:step+1;render();return;}
-    if(action==='save'){const ok=persist();refreshStudioSave();if(ok)notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
+    if(action==='save'){
+      const ok=persist();refreshStudioSave();
+      if(!ok)return;
+      if(!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
+      if(!trackerRecord(j,PRODUCT)){notify('บันทึกในเครื่องแล้ว · ระบุ Representative และรุ่นสินค้าก่อนบันทึกเข้าทะเบียนทีม');return;}
+      btn.disabled=true;
+      notify('บันทึกในเครื่องแล้ว · กำลังส่งทะเบียนทีม');
+      try{
+        const recorded=await submitTrackerDraft(j,PRODUCT,TEAM_TRACKER_ENDPOINT);
+        notify(recorded?'บันทึกในเครื่องและทะเบียนทีมแล้ว':'บันทึกในเครื่องแล้ว แต่ยังยืนยันทะเบียนทีมไม่ได้ กดบันทึกอีกครั้งเพื่อลองใหม่',!recorded);
+      }catch{notify('บันทึกในเครื่องแล้ว แต่ยังยืนยันทะเบียนทีมไม่ได้ กดบันทึกอีกครั้งเพื่อลองใหม่',true);}
+      finally{btn.disabled=false;}
+      return;
+    }
     if(action==='studio-view'){
       if(!['product','area'].includes(btn.dataset.value)||studioMode===btn.dataset.value)return;
       studioMode=btn.dataset.value;render();
