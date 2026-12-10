@@ -141,7 +141,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-state="error"/);
   // Retry with mocked successful image and canvas encoding.
   globalThis.Image=class {naturalWidth=200;naturalHeight=100;set src(value){queueMicrotask(()=>this.onload());}};
-  document.createElement=tag=>tag==='canvas'?{width:0,height:0,getContext:()=>({fillRect(){},drawImage(){},fillText(){}}),toBlob(cb){cb(new Blob(['test'],{type:'image/png'}));}}:{click(){downloadCount++;},remove(){}};
+  document.createElement=tag=>tag==='canvas'?{width:0,height:0,getContext:()=>({fillRect(){},drawImage(){},fillText(){}}),toBlob(cb){cb(new Blob([Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aYQAAAAASUVORK5CYII=','base64'))],{type:'image/png'}));}}:{click(){downloadCount++;},remove(){}};
   document.body={appendChild(){}};
   const originalTimeout=globalThis.setTimeout;
   globalThis.setTimeout=(fn,ms)=>ms===30000?0:originalTimeout(fn,ms);
