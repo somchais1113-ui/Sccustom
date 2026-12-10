@@ -51,7 +51,7 @@ test('configured logo is selected for both A4 documents without affecting the up
   assert.match(app.innerHTML,/<option value="elfen">Elfen<\/option>/);
   assert.match(app.innerHTML,/<option value="elephant" disabled>/);
   assert.match(app.innerHTML,/<option value="" disabled selected>/);
-  assert.ok(app.innerHTML.indexOf('class="brand-current')<app.innerHTML.indexOf('id="template-brand"'));
+  assert.ok(app.innerHTML.indexOf('class="workflow-brand-first')<app.innerHTML.indexOf('class="workflow-tabs"'));
 
   for(const [id, name, asset] of [['elfen','Elfen','test.svg'],['quantum','Quantum','test-quantum.svg']]){
     await change(id);
@@ -60,8 +60,8 @@ test('configured logo is selected for both A4 documents without affecting the up
     assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
     assert.ok(app.innerHTML.includes(`<option value="${id}" selected>${name}</option>`));
     const expectedUrl=`https://example.github.io/Sccustom/assets/brand-logos/${asset}`;
-    assert.match(app.innerHTML,/<div class="brand-current has-logo">/);
-    assert.ok(app.innerHTML.includes(`<img src="${expectedUrl}" alt=""><strong>${name}</strong>`));
+    assert.match(app.innerHTML,/<div class="brand-first-selected">/);
+    assert.ok(app.innerHTML.includes(`<img src="${expectedUrl}" alt=""><span>${name}</span>`));
     assert.ok(app.innerHTML.includes(`<div class="paper-brand"><img alt="" src="${expectedUrl}">`));
     assert.doesNotMatch(app.innerHTML,/data-action="proof" disabled/);
     for(const action of ['proof','prod-pdf']){
