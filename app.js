@@ -554,7 +554,7 @@ app.addEventListener('click',async ev=>{
     if(action==='outline-font'){const t=j.textArtwork||{};if(!t.text?.trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
     if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
     if(action==='download-audit-log'){
-      downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2)+'\\n',
+      downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
       notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
     }
