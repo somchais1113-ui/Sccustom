@@ -66,6 +66,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/class="studio-workspace"[\s\S]*class="panel studio-preview"[\s\S]*class="panel studio-inspector"[\s\S]*class="panel studio-setup"/);
   assert.match(app.innerHTML,/<div class="editor-page studio-page"><main class="studio-shell">/);
   assert.match(app.innerHTML,/<nav class="workflow-tabs" aria-label="Artwork steps">/);
+  assert.ok(app.innerHTML.indexOf('class="workflow-brand-first')<app.innerHTML.indexOf('class="workflow-tabs'));
+  assert.match(app.innerHTML,/data-action="focus-brand"/);
   assert.match(app.innerHTML,/data-step="3" aria-current="step"/);
   assert.equal((app.innerHTML.match(/aria-current="step"/g)||[]).length,1);
   assert.equal((app.innerHTML.match(/id="template-brand"/g)||[]).length,1);
@@ -157,7 +159,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/Master Art/);
   assert.match(app.innerHTML,/Add New Product|เพิ่ม Product Master/);
   await click('go-view',{view:'dashboard'});
-  assert.match(app.innerHTML,/Google Drive Workspace/);
+  assert.match(app.innerHTML,/Google Drive ส่วนบุคคล/);
+  assert.match(app.innerHTML,/data-action="backup-current-job"/);
+  assert.match(app.innerHTML,/ไม่ได้ซิงก์อัตโนมัติ/);
   assert.match(app.innerHTML,/Import Project JSON/);
 });
 
