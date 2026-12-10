@@ -96,7 +96,7 @@ function documentBrandHint(j){
   const message=j.brandId==='custom'?'งานเดิมใช้โลโก้หัวเอกสารที่อัปโหลดเอง กรุณาเลือกโลโก้กลางใหม่':prior?`โลโก้ ${prior.name} ของงานนี้ยังไม่พร้อมใช้ กรุณาเลือกโลโก้ที่ตั้งค่าแล้ว`:BRAND_LOGO_REQUIRED;
   return `<p class="brand-doc-hint">${e(message)}</p>`;
 }
-function sidebar(){const j=job(),steps=[['เลือกสินค้า',PRODUCT.brand+' / '+PRODUCT.model],['ตั้งค่าสีและรูปแบบ','คละสี 6 ด้าม / สีสกรีน'],['อัปโหลดและจัดวางโลโก้','ขนาดและตำแหน่งงานพิมพ์'],['ตรวจสอบและส่งออก','Proof / ไฟล์ผลิต']];return `<aside class="sidebar"><div class="side-head"><h3>ขั้นตอนการสร้าง Artwork</h3><p>Guided production workflow</p></div><div class="step-list">${steps.map(([t,sub],i)=>`<button class="step ${step===i+1?'active':''}" data-action="goto-step" data-step="${i+1}"><span class="step-number ${i+1<step?'done':''}">${i+1<step?icon('check',15):i+1}</span><span class="step-titles"><strong>${e(t)}</strong><small>${e(sub)}</small></span></button>`).join('')}</div>${brandSelector(j)}<div class="tip-card"><div class="tip-card-title">${icon('info',18)} ข้อควรระวัง</div><p>${NOTICES[0]}</p><p>${NOTICES[1]}</p><p>งานพิมพ์รองรับสูงสุด 3 สี</p><button class="text-link" data-action="go-view" data-view="help">ดูข้อกำหนดทั้งหมด ${icon('arrow',14)}</button></div></aside>`;}
+function sidebar(){const j=job(),steps=[['เลือกสินค้า',PRODUCT.brand+' / '+PRODUCT.model],['ตั้งค่าสีและรูปแบบ','สีด้าม / สีสกรีน'],['อัปโหลดและจัดวางโลโก้','ขนาดและตำแหน่งงานพิมพ์'],['ตรวจสอบและส่งออก','Proof / ไฟล์ผลิต']];return `<aside class="sidebar"><div class="side-head"><h3 id="workflow-heading">ขั้นตอนการสร้าง Artwork</h3><p>Guided production workflow</p></div><nav class="step-list" aria-labelledby="workflow-heading">${steps.map(([t,sub],i)=>`<button class="step ${step===i+1?'active':''}" data-action="goto-step" data-step="${i+1}"${step===i+1?' aria-current="step"':''}><span aria-hidden="true" class="step-number ${i+1<step?'done':''}">${i+1<step?icon('check',15):i+1}</span><span class="step-titles"><strong>${e(t)}</strong><small>${e(sub)}</small></span></button>`).join('')}</nav>${brandSelector(j)}<div class="tip-card"><div class="tip-card-title">${icon('info',18)} ข้อควรระวัง</div><p>${NOTICES[0]}</p><p>${NOTICES[1]}</p><p>งานพิมพ์รองรับสูงสุด 3 สี</p><button class="text-link" data-action="go-view" data-view="help">ดูข้อกำหนดทั้งหมด ${icon('arrow',14)}</button></div></aside>`;}
 function jobTop(){const j=job();return `<div class="workspace-heading"><div><div class="eyebrow">SCCUSTOM / ARTWORK WORKSPACE</div><h1>${step===1?'เลือกสินค้าและข้อมูลงาน':step===2?'ตั้งค่าสีและรูปแบบสินค้า':step===3?'อัปโหลดและจัดวางโลโก้':'ตรวจสอบ Artwork และส่งออก'}</h1><p>${step===1?'กำหนดข้อมูลลูกค้าและสินค้าเพื่อเริ่มสร้างแบบ':step===2?'กำหนดสีด้าม จำนวน และสีสกรีนสำหรับงานนี้':step===3?'จัดวางโลโก้ให้อยู่ภายในพื้นที่พิมพ์จริง': 'ตรวจแบบและสร้างเอกสารจาก Template เดียวกัน'}</p></div><div class="heading-actions"><span class="job-code">Job: ${e(j.id)}</span>${pill(j.status,j.customerApproved?'success':'warning')}<button class="outline-btn" data-action="save">${icon('save',16)} บันทึกร่าง</button></div></div>`;}
 function productStrip(){return `<div class="product-strip"><img src="${relFile(PRODUCT.variants[0]?.photo||'assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(PRODUCT.model)}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.lengthMm} mm</strong></div><div><small>กระบวนการพิมพ์</small><strong>Silkscreen</strong><span>1–3 Colours</span></div></div>`;}
 function pen(v,small=false){const j=job();return `<div class="pen-preview ${small?'mini':''}" role="img" aria-label="ภาพจำลองปากกาสี ${e(v.name)} กับโลโก้ที่วาง"><img class="pen-photo" src="${relFile(v.photo)}" alt="">${position(j).safe.locationId==='barrel'?`<img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="">`:''}</div>`;}
@@ -157,7 +157,6 @@ function textEditorControls(j){
   </div>`;
 }
 function studioIdentity(j){
-  const brand=brandLogos.get(j.brandId);
   const customer=j.customer?.trim();
   return `<section class="studio-identity" aria-label="ข้อมูลงาน">
     <div class="studio-identity-main">
@@ -166,17 +165,12 @@ function studioIdentity(j){
       <p>${e(customer||'ยังไม่ระบุชื่อลูกค้า')} <span aria-hidden="true">·</span> ${e(j.id)} <span aria-hidden="true">·</span> ${e(PRODUCT.brand)} ${e(PRODUCT.model)}</p>
     </div>
     <div class="studio-identity-meta">
-      <div class="studio-brand-tag">${brand?`<img src="${e(brand.url)}" alt=""><div><small>แบรนด์บนเอกสาร</small><strong>${e(brand.name)}</strong></div>`:'<span>ยังไม่เลือกแบรนด์เอกสาร</span>'}</div>
       <div class="studio-save"><span class="studio-save-state" data-studio-save>${studioSaveLabel()}</span>
         <button type="button" class="outline-btn" data-action="save">${icon('save',17)} บันทึกร่าง</button></div>
     </div>
   </section>`;
 }
 function studioSaveLabel(){return localSaveState==='saved'?'บันทึกในเครื่องแล้ว':localSaveState==='failed'?'บันทึกในเครื่องไม่สำเร็จ':'ยังไม่ได้บันทึก';}
-function studioSteps(){
-  return `<nav class="studio-steps" aria-label="ขั้นตอนจัดทำแบบ">${['เลือกสินค้า','ตั้งค่าสีด้าม','จัดแบบพิมพ์','ตรวจแบบและส่งออก'].map((label,i)=>
-      `<button type="button" data-action="goto-step" data-step="${i+1}"${i===2?' aria-current="step"':''}><span>${i+1}</span>${label}</button>`).join('')}</nav>`;
-}
 function studioSetup(j,mode,variants,focused){
   return `<section class="panel studio-setup" aria-labelledby="studio-setup-title">
     <h2 id="studio-setup-title">ตั้งค่างาน</h2>
@@ -196,7 +190,6 @@ function studioSetup(j,mode,variants,focused){
         ${[['logo','โลโก้'],['text','ข้อความ'],['both','โลโก้ + ข้อความ']].map(([id,label])=>`<button data-action="artwork-mode" data-value="${id}" aria-pressed="${mode===id}" class="${mode===id?'active':''}">${label}</button>`).join('')}
       </div>
     </div>
-    ${brandSelector(j,{showVisual:false})}
   </section>`;
 }
 function studioPreview(j,focused){
@@ -249,9 +242,8 @@ function studioStatusMarkup(j){
 function logoEditor(){
   const j=job(),mode=artworkMode(j),variants=activeVariants(j);
   const focused=variants.find(v=>v.id===j.selectedVariant)||variants[0]||PRODUCT.variants[0];
-  return `<main class="studio-shell">
+  return `<div class="layout studio-layout">${sidebar()}<main class="studio-shell">
     ${studioIdentity(j)}
-    ${studioSteps()}
     <div class="studio-workspace">
       ${studioPreview(j,focused)}
       ${studioSetup(j,mode,variants,focused)}
@@ -261,7 +253,7 @@ function logoEditor(){
       <div class="studio-status" data-studio-status aria-live="polite">${studioStatusMarkup(j)}</div>
       <button type="button" class="primary-btn" data-action="studio-review">ตรวจแบบก่อนส่ง ${icon('arrow',18)}</button>
     </div>
-  </main>`;
+  </main></div>`;
 }
 function proofStep(){const j=job(),issues=preflight(j),a=activeVariants(j);return `<div class="review-grid"><section class="panel approval-panel"><div class="card-title-row"><h3 id="review-heading" tabindex="-1">ตรวจแบบและส่งออก</h3>${pill(issues.some(x=>x.level==='block')?'Action Required':issues.length?'Warnings':'Ready',issues.some(x=>x.level==='block')?'danger':issues.length?'warning':'success')}</div><div class="checks"><div class="check-line pass">${icon('check',16)} ขนาดแบบ: ${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm / กรอบใน ${position(j).safe.width} × ${position(j).safe.height} mm</div><div class="check-line pass">${icon('check',16)} จำนวนสีพิมพ์ ${j.inkCount} สี (สูงสุด 3)</div><div class="check-line pass">${icon('check',16)} เลือกสีด้าม ${a.length} สี</div>${issues.map(i=>`<div class="check-line ${i.level==='block'?'block':'warn'}">${icon('alert',16)} ${e(i.text)}</div>`).join('')}</div><div class="approval-box"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> อ่านและรับทราบข้อควรระวังทั้งหมดก่อนการ Export</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ยืนยันว่าลูกค้าอนุมัติ Artwork Revision ${j.revision} แล้ว</label><small>ช่องนี้เป็นการบันทึกสถานะโดย Sales ไม่ใช่ลายเซ็นดิจิทัลหรือการอนุมัติจากโรงงาน</small></div><div class="check-last">${canExportProduction(j)?pill('สามารถส่งออกไฟล์สำหรับ Prepress Review','success'):pill('Production Export ยังถูกล็อก','danger')}</div></section><section class="panel output-panel"><h3>Export Documents & Production</h3><p>Customer Proof ส่งได้ก่อนการอนุมัติ ส่วนไฟล์ผลิตจะปลดล็อกเมื่อผ่านเงื่อนไข</p><div class="output-actions"><button data-action="proof" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Customer Proof PDF</b><small>เปิดเอกสาร A4 เพื่อ Print / Save as PDF</small></span>${icon('arrow',17)}</button><button data-action="prod-pdf" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Production Spec PDF</b><small>รายการสี ขนาด และข้อควรระวัง</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('layers',24)}<span><b>Production SVG 1:1</b><small>ไฟล์เวกเตอร์ตามหน่วย mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('download',24)}<span><b>Production ZIP / Separations</b><small>Artwork แยกกลุ่มสีหมึก (สำหรับ Prepress)</small></span>${icon('download',17)}</button></div>${documentBrandHint(j)}<div class="editor-warn">${icon('alert',17)} การพิมพ์ PDF ต้องเลือก 100% / Actual Size และปิด Fit to Page; ตรวจด้วยไม้บรรทัดและ Prepress ก่อนผลิต</div></section></div>`;}
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} ข้อมูลบันทึกในเบราว์เซอร์ (Local)</div><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป : '+['','ตั้งค่าสีด้าม','อัปโหลดและจัดวางโลโก้','ตรวจสอบและส่งออก'][step]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}

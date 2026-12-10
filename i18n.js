@@ -141,6 +141,7 @@ Object.assign(extras,{
   'ช่องไฟตัวอักษร (% ของขนาดฟอนต์)':'Letter spacing (% of font size)',
   'เลือกฟอนต์และน้ำหนัก':'Choose font and weight',
   'แปลงข้อความเป็นเส้นเวกเตอร์':'Convert text to vector outlines',
+  'สีด้าม / สีสกรีน':'Barrel colors / Print inks',
   'จัดแบบพิมพ์':'Prepare print layout',
   'แบรนด์บนเอกสาร':'Document brand',
   'ยังไม่เลือกแบรนด์เอกสาร':'No document brand selected',

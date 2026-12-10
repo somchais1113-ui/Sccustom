@@ -156,10 +156,10 @@ textarea{font:inherit}
 }
 .topbar{background:#102c47}
 .topnav button{color:#e1ebf6}
-.topnav button.nav-active,.step.active,.studio-shell .studio-steps button[aria-current]{
+.topnav button.nav-active,.step.active{
   background:var(--read-selected);color:#143e68;border-color:#91b7e4
 }
-.step.active .step-number,.studio-shell .studio-steps button[aria-current] span{
+.step.active .step-number{
   background:var(--read-primary);border-color:var(--read-primary);color:#fff
 }
 .step-number.done{background:var(--read-success);border-color:var(--read-success);color:#fff}
