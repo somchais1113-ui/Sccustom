@@ -37,6 +37,8 @@ test('configured logo is selected for both A4 documents without affecting the up
   let html='';
   globalThis.window={open:()=>({document:{open(){},write(s){html=s;},close(){},querySelector(){return logo;},getElementById:id=>id==='proof-print'?printButton:status},focus(){}})};
   await import(pathToFileURL(join(dir,'app.js')));
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
+
   assert.match(app.innerHTML,/งานเดิมใช้โลโก้หัวเอกสารที่อัปโหลดเอง/);
   assert.match(app.innerHTML,/เปิดไฟล์โลโก้ไม่ได้/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);

@@ -118,3 +118,71 @@
 }
 /* Render sidebar links and disclosures without jumping under the existing topbar. */
 .studio-shell [tabindex="-1"],.studio-disclosure{scroll-margin-top:108px}
+
+/* Shared workflow hierarchy: start, colors, studio, review */
+.topbar{background:#fff;border-bottom:1px solid #dfe7f0;box-shadow:0 1px 0 #142e4608;color:#132b43}
+.topbar .app-logo,.topbar .app-title b,.topbar .topnav button,.topbar .icon-btn{color:#16324d}
+.topbar .topnav button.nav-active{background:#e9f3ff;color:#114d84}
+.topbar .topnav button:hover{background:#eff5fa;color:#114d84}
+.topbar .app-title small{color:#526981}
+.topbar .top-divider{background:#dbe4ee}
+.topbar .icon-btn{background:#eff5fa;border-color:#e0e9f3}
+.workflow-page{max-width:1450px;padding-bottom:24px}
+.workflow-identity{align-items:center}
+.workflow-identity .studio-kicker{color:#18598b;letter-spacing:0}
+.workflow-job{display:flex;align-items:center;gap:10px;white-space:nowrap;flex-shrink:0}
+.workflow-job .job-code{background:#edf3fa;color:#435971;border:1px solid #dce6f2}
+.workflow-product-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.workflow-product-form,.workflow-product-hero{padding:clamp(16px,2.2vw,28px);border-radius:17px;min-width:0}
+.workflow-product-form h2,.workflow-product-hero h2{margin:0 0 13px;line-height:1.22}
+.workflow-product-hero{background:linear-gradient(150deg,#102b45,#18466a);color:#fff;display:grid;grid-template-rows:auto 1fr auto;min-height:295px;overflow:hidden}
+.workflow-product-hero h2{margin:9px 0 0;font-size:clamp(1.4rem,3vw,2.2rem)}
+.workflow-product-hero h2 span{color:#afdef8;font-weight:550}
+.workflow-product-hero img{display:block;width:100%;max-height:180px;object-fit:contain;align-self:center;border-radius:12px;margin-block:14px}
+.workflow-tag{display:inline-block;font-size:.875rem;font-weight:650;color:#d5ebfb}
+.workflow-specs{display:flex;flex-wrap:wrap;gap:8px 18px;color:#d2e7f7;font-size:.875rem}
+.workflow-specs strong{color:#fff}
+.workflow-disclosure{margin-top:16px;border-top:1px solid #dfe7f0}
+.workflow-disclosure>summary{cursor:pointer;color:#214568;font-weight:700;padding:12px 0;min-height:44px}
+.workflow-disclosure>summary span{font-size:.875rem;color:#526981;font-weight:500;margin-left:8px}
+.workflow-disclosure .form-grid{padding-bottom:4px}
+.workflow-colors{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px;align-items:start}
+.workflow-colors .preview-body{grid-template-columns:minmax(0,1fr)}
+.workflow-colors .technical-rail{display:none}
+.workflow-colors .actual-large .actual-art-card{display:block}
+.workflow-colors .tab-group button{font-size:.875rem}
+.workflow-actions{position:sticky;bottom:0;z-index:4;background:#fbfdff;box-shadow:0 -5px 18px #213d5d14;border:1px solid #dce6ef;border-radius:13px;margin:16px 0 0;padding:10px 12px;gap:10px}
+.workflow-actions .primary-btn,.workflow-actions .outline-btn{min-height:44px}
+.workflow-actions .autosave,.workflow-action-hint{color:#526981;font-size:.875rem}
+.workflow-page .output-panel .brand-settings{margin:12px 0}
+.workflow-page .proof-priority{background:#ebf4ff;border-color:#a4c7ec}
+.workflow-page .proof-priority:disabled{opacity:1;background:#f5f7fa;border-color:#d9e3ef;color:#4d6076}
+.workflow-template>.template-preview{margin:0}
+@media(max-width:1000px){.workflow-colors{grid-template-columns:1fr}}
+@media(max-width:640px){
+ .workflow-product-grid{grid-template-columns:1fr;gap:12px}
+ .workflow-product-hero{min-height:0}
+ .workflow-product-hero img{max-height:108px;margin-block:8px}
+ .workflow-identity{gap:8px}
+ .workflow-job .outline-btn{padding-inline:7px;min-height:42px}
+ .workflow-job .outline-btn svg{display:none}
+ .workflow-identity h1{font-size:1.6rem}
+ .workflow-action-hint,.workflow-actions .autosave{display:none}
+ .workflow-actions .primary-btn{margin-inline-start:auto}
+ .topbar .topnav button{font-size:.875rem}
+}
+.topbar .app-logo .emphasis{color:#16324d}
+@media(max-width:640px){
+ .topbar .topnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .topbar .topnav button{padding:7px 2px;min-height:38px;white-space:nowrap}
+ .topbar .topnav button svg{display:none}
+ .workflow-identity{flex-direction:row;align-items:flex-start;margin-bottom:12px}
+ .workflow-job{padding-top:4px}
+ .workflow-identity p{font-size:.875rem}
+ .studio-shell .studio-steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin-bottom:12px}
+ .studio-shell .studio-steps button{flex-direction:column;gap:3px;font-size:.82rem;line-height:1.15;padding:6px 1px;text-align:center;min-height:49px}
+ .studio-shell .studio-steps button span{height:20px;min-width:20px;font-size:.75rem}
+ .workflow-product-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .workflow-product-form .form-grid label{min-width:0}
+ .workflow-product-form .form-grid select{padding-inline:8px}
+}

@@ -12,16 +12,23 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await import('../app.js');
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.match(app.innerHTML,/Quantum/);
+  assert.match(app.innerHTML,/ขั้นที่ 1 จาก 4/);
+  assert.match(app.innerHTML,/data-product-brand/);
+  assert.doesNotMatch(app.innerHTML,/template-brand|data-action="proof"/);
+  const click=async(action,dataset={})=>{
+    const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
+  };
+  await click('next-step');
   assert.match(app.innerHTML,/Colour Variants/);
+  assert.match(app.innerHTML,/ขั้นที่ 2 จาก 4/);
+  assert.doesNotMatch(app.innerHTML,/template-brand|data-action="proof"/);
+  await click('goto-step',{step:'4'});
   assert.match(app.innerHTML,/<select id="template-brand"[^>]+data-brand="1"/);
   assert.match(app.innerHTML,/<option value="elfen" disabled>/);
   assert.match(app.innerHTML,/<option value="" disabled selected>เลือกแบรนด์/);
   assert.doesNotMatch(app.innerHTML,/name="brand"|role="radiogroup"/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);
   assert.doesNotMatch(app.innerHTML,/trigger-brand|brand-file/);
-  const click=async(action,dataset={})=>{
-    const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
-  };
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/class="studio-shell"/);
   assert.match(app.innerHTML,/aria-current="step"/);
