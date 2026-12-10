@@ -14,6 +14,21 @@ import {artworkSheetPlan} from './artwork-sheet.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
 
 const STORE='sccustom-artwork-studio-v1';
+const THEME_KEY='sccustom-ui-theme-v1';
+let visualTheme='light';
+try{visualTheme=localStorage.getItem(THEME_KEY)==='dark'?'dark':'light';}catch(_error){/* Private browsing can block storage; keep a safe light default. */}
+function applyVisualTheme(){
+  if(typeof document!=='undefined'&&document.documentElement){
+    document.documentElement.dataset.theme=visualTheme;
+    document.documentElement.style.colorScheme=visualTheme;
+  }
+}
+function toggleVisualTheme(){
+  visualTheme=visualTheme==='dark'?'light':'dark';
+  try{localStorage.setItem(THEME_KEY,visualTheme);}catch(_error){/* Theme still works until reload. */}
+  applyVisualTheme();
+}
+
 const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false;
@@ -77,15 +92,20 @@ function currentInkNames(v){return variantInks(job(),v.id).map(id=>ink(id).short
 function header(){
   const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span class="rail-mark">SC</span><span class="rail-wordmark"><b>SCCUSTOM</b><small>SMART ARTWORK STUDIO</small></span></a></div>
+    <div class="rail-brand"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="DHAS / SCCUSTOM Smart Artwork Studio"><span class="rail-mark dhas-brand-mark"><img src="./assets/dhas-logo-web.svg" alt="DHAS" loading="eager" width="44" height="52"></span><span class="rail-wordmark"><b>SCCUSTOM</b><small>DHAS · ARTWORK STUDIO</small></span></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-meta"><span class="rail-meta-dot"></span><div><b>CREATIVE WORKSPACE</b><small>Artwork & production</small></div></div>
-    <div class="rail-footer">
-      <button class="rail-utility" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
-      <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>Language · ${currentLanguage().toUpperCase()}</span></button>
-      <div class="rail-user"><span class="avatar">S</span><div><b>Sales01</b><small>Workspace user</small></div></div>
+    <div class="rail-footer" aria-label="Workspace preferences">
+      <div class="rail-footer-heading">PREFERENCES</div>
+      <button type="button" class="rail-utility rail-theme" data-action="toggle-theme" aria-label="Switch to ${visualTheme==='dark'?'light':'dark'} mode" aria-pressed="${visualTheme==='dark'}">
+        ${icon(visualTheme==='dark'?'moon':'sun',19)} <span>${visualTheme==='dark'?'Dark mode':'Light mode'}</span>
+        <span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span>
+      </button>
+      <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
+      <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
+      <div class="rail-user"><span class="avatar">S</span><div><b>Sales01</b><small>Local workspace</small></div></div>
     </div>
   </header>`;
 }
@@ -414,6 +434,7 @@ app.addEventListener('submit',async ev=>{
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
 function render(){
+  applyVisualTheme();
   document.querySelectorAll('[data-studio-disclosure]').forEach(panel=>{
     if(panel.open)studioPanels.add(panel.dataset.studioDisclosure);
     else studioPanels.delete(panel.dataset.studioDisclosure);
@@ -431,6 +452,7 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='toggle-theme'){toggleVisualTheme();render();return;}
     if(action==='language-open'){languageDialogOpen=true;render();document.querySelector('.language-close')?.focus();return;}
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
