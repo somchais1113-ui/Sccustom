@@ -139,7 +139,12 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.ok(exportButtons.every(b=>b['aria-disabled']==='false'));
   await click('goto-step',{step:'3'});
   await click('goto-step',{step:'4'});
-  assert.match(app.innerHTML,/data-action="focus-brand"/);
+  assert.doesNotMatch(app.innerHTML,/data-action="focus-brand"|template-next-step|template-brand-status/);
+  // Keep the actual proof preview, but only one export area and no repetitive warnings.
+  assert.match(app.innerHTML,/class="template-preview panel"/);
+  assert.match(app.innerHTML,/Live Template Preview/);
+  assert.equal((app.innerHTML.match(/data-action="proof"/g)||[]).length,1);
+  assert.equal((app.innerHTML.match(/data-action="prod-pdf"/g)||[]).length,1);
   assert.match(app.innerHTML,/data-state="error"/);
   // Retry with mocked successful image and canvas encoding.
   globalThis.Image=class {naturalWidth=200;naturalHeight=100;set src(value){queueMicrotask(()=>this.onload());}};

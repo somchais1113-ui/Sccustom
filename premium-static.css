@@ -1,0 +1,168 @@
+/* SCCUSTOM 2.3 · Premium Static UI
+   No entrance, slide, scale or bounce. The app redraws its DOM on navigation, so
+   transform-based entrance animations look like shaking and are intentionally disabled.
+   This stylesheet affects only the app chrome, never printed pages or artwork geometry. */
+:root {
+  --app-rail:246px;
+  --premium-crimson:#dc1227;
+  --premium-deep-red:#760d21;
+  font-size:16px;
+}
+body { -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+
+/* Static navigation and stable visual feedback: color only, no movement. */
+.editor-page,.content-page,.workflow-tab,.topbar .topnav button.nav-active svg {
+  animation:none!important;
+}
+.workflow-tab,.topbar .topnav button,.topbar .topnav button svg,
+.primary-btn,.export-buttons .export-item,.step,.theme-track {
+  animation:none!important;
+  transition-property:color,background-color,border-color,box-shadow!important;
+  transition-duration:.15s!important;
+  transition-timing-function:ease!important;
+}
+.topbar .topnav button,.topbar .topnav button:hover,
+.topbar .topnav button svg,.topbar .topnav button:hover svg,
+.primary-btn,.primary-btn:hover:not(:disabled),
+.export-buttons .export-item,.export-buttons .export-item:not(:disabled):hover {
+  transform:none!important;
+}
+.workflow-tab:focus-visible { outline:2px solid #d91c34;outline-offset:2px; }
+
+/* DHAS premium crimson applied to the *entire sidebar*, not just the active item. */
+.topbar,html[data-theme="dark"] .topbar {
+  background:linear-gradient(164deg,
+    #9a1026 0%,
+    #6f1226 22%,
+    #481926 43%,
+    #291720 69%,
+    #1b151d 100%)!important;
+  border-right:1px solid #843144;
+  box-shadow:12px 0 34px rgba(50,10,27,.13);
+}
+.topbar:before {
+  background:radial-gradient(ellipse at 6% 0%,rgba(237,27,36,.23),transparent 54%)!important;
+  pointer-events:none;
+}
+.topbar .topnav { gap:7px; }
+.topbar .topnav button {
+  min-height:53px;
+  padding:11px 14px;
+  border-radius:12px;
+  font-size:1rem;
+  font-weight:700;
+  letter-spacing:0;
+  color:#f0dce3;
+  background:transparent;
+  border:1px solid transparent;
+}
+.topbar .topnav button svg { width:21px;height:21px;color:#f3dce5; }
+.topbar .topnav button:not(.nav-active):hover {
+  background:rgba(255,255,255,.11);
+  border-color:rgba(255,255,255,.13);
+  color:#fff;
+}
+.topbar .topnav button.nav-active,
+html[data-theme="dark"] .topbar .topnav button.nav-active {
+  background:linear-gradient(105deg,#f32839 0%,#d70e2b 48%,#9e1027 100%)!important;
+  border:1px solid rgba(255,215,221,.48)!important;
+  box-shadow:0 5px 17px rgba(41,6,16,.16),inset 0 1px 0 rgba(255,255,255,.15)!important;
+  color:#fff!important;
+}
+.topbar .topnav button.nav-active svg,
+.topbar .topnav button.nav-active span {color:#fff!important}
+.topbar .topnav button.nav-active:before {
+  width:3px;height:22px;top:calc(50% - 11px);left:0;
+  background:#fff;box-shadow:none;
+}
+.rail-section-label {color:#efb7c2;font-size:.73rem;font-weight:800;letter-spacing:.13em}
+.rail-brand {padding-bottom:31px}
+.rail-wordmark b {font-size:1.17rem}
+.rail-wordmark small {color:#e3b0bb;font-size:.61rem}
+.rail-meta {background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.17)}
+.rail-meta b {font-size:.77rem}
+.rail-meta small {font-size:.77rem;color:#e1b6c1}
+.topbar .rail-footer {background:rgba(20,10,19,.23);border-color:rgba(255,255,255,.11)}
+.topbar .rail-footer .rail-utility,.topbar .rail-footer .language-trigger {font-size:.88rem}
+.topbar .rail-footer .rail-user b {font-size:.9rem}
+
+/* Readability: bigger labels, clear hierarchy, no geometric/layout animation. */
+.brand-first-head strong { font-size:1.05rem;line-height:1.35 }
+.brand-first-head small { font-size:.84rem;line-height:1.5 }
+.workflow-brand-first .brand-settings select.brand-select {
+  font-size:1rem; min-height:49px; font-weight:750;
+}
+.workflow-tab {
+  min-height:74px;
+  transition-property:background-color,border-color,color!important;
+}
+.workflow-tab .workflow-tab-label strong {
+  font-size:1rem;
+  line-height:1.33;
+  letter-spacing:0;
+  overflow-wrap:anywhere;
+}
+.workflow-tab .workflow-tab-label small {
+  font-size:.77rem;
+  letter-spacing:.08em;
+}
+.workflow-tab .workflow-index { width:38px;height:38px;flex-basis:38px;font-size:.83rem;box-shadow:none!important }
+.workflow-tab.is-current,.workflow-tab.is-completed { box-shadow:none!important }
+.workspace-heading h1,.studio-identity h1,.page-hero h1 { letter-spacing:-.035em }
+.template-preview .template-header>span:first-child {font-size:1.16rem}
+.template-preview .template-header small {font-size:.84rem}
+.template-preview .paper-name {font-size:.95rem}
+.template-preview .paper-name small {font-size:.86rem}
+.export-buttons .export-item {min-height:101px}
+.export-buttons .export-item b {font-size:1.04rem;line-height:1.32}
+.export-buttons .export-item small {font-size:.89rem;line-height:1.5}
+.output-panel h3,.approval-panel h3 {font-size:1.16rem}
+.output-panel>p,.approval-panel .check-line,.approval-panel .approval-box label {
+  font-size:.94rem;line-height:1.65;
+}
+.output-panel .action-card b,.approval-panel .check-last {font-size:1rem}
+.output-panel .action-card small {font-size:.86rem;line-height:1.5}
+.panel .card-title-row h3 {font-size:1.14rem}
+.workspace .legal-inline,.content-page .small-footnote {font-size:.84rem}
+
+/* Conservative responsive type: bigger than before, but never cramped. */
+@media(max-width:1420px) and (min-width:1161px){
+  :root { --app-rail:228px; }
+  .topbar .topnav button {font-size:.96rem}
+  .workflow-tab .workflow-tab-label strong {font-size:.88rem}
+}
+@media(max-width:1160px) and (min-width:901px){
+  :root { --app-rail:80px; }
+  .topbar .topnav button {min-height:52px;padding:10px}
+}
+@media(max-width:900px){
+  :root { --app-rail:0px; }
+  .topbar,html[data-theme="dark"] .topbar {
+    background:linear-gradient(115deg,#8d1126,#4c1625 70%,#2d1720)!important;
+    border-right:0;border-bottom:1px solid #8d3e4e;
+  }
+  .topbar .topnav {
+    background:linear-gradient(115deg,#421623 0%,#23151d 100%)!important;
+    border-top:1px solid #884055;
+  }
+  .topbar .topnav button {min-height:50px;padding:3px;font-size:.77rem}
+  .topbar .topnav button span {font-size:.76rem!important}
+  .topbar .topnav button.nav-active:before {display:none}
+  .workflow-tab .workflow-tab-label strong {font-size:.91rem}
+}
+@media(max-width:700px){
+  .workflow-tab {min-height:78px;padding:8px 3px}
+  .workflow-tab .workflow-tab-label strong {font-size:clamp(.75rem,2.6vw,.87rem);line-height:1.3}
+  .workflow-tab .workflow-index {width:30px;height:30px;flex-basis:30px;font-size:.74rem}
+  .workflow-tab .workflow-tab-label small {display:none}
+  .brand-first-head strong {font-size:1rem}
+  .brand-first-head small {font-size:.79rem}
+  .template-preview .template-header>span:first-child {font-size:1rem}
+  .export-buttons .export-item b {font-size:.96rem}
+  .export-buttons .export-item small {font-size:.83rem}
+  .output-panel .action-card small {font-size:.82rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .editor-page,.content-page,.workflow-tab,.topbar .topnav button,
+  .topbar .topnav button svg,.primary-btn,.export-buttons .export-item {animation:none!important;transition:none!important}
+}

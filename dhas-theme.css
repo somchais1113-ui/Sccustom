@@ -33,8 +33,8 @@ body{background:var(--ui-bg);color:var(--ui-text)}
 .rail-wordmark b{color:#fff;font-weight:900;font-size:1.13rem;letter-spacing:-.035em}
 .rail-wordmark small{color:#caa6ab;font-size:.56rem;letter-spacing:.08em}
 .rail-section-label{color:#ab8188}
-.topbar .topnav button{color:#c3b7bd;transition:background .24s ease,color .24s ease,transform .24s ease,border-color .24s ease}
-.topbar .topnav button:hover{background:#ffffff13;color:#fff;transform:translateX(3px)}
+.topbar .topnav button{color:#c3b7bd;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.topbar .topnav button:hover{background:#ffffff13;color:#fff}
 .topbar .topnav button.nav-active{background:linear-gradient(92deg,#8b03058e,#651e2f5c);border-color:#a6444a80;color:#fff;box-shadow:inset 0 0 0 1px #f6b3b312,0 8px 22px #0002}
 .topbar .topnav button.nav-active:before{background:var(--dhas-red);height:24px;top:calc(50% - 12px);box-shadow:0 0 12px #ed1b2488}
 .topbar .topnav button.nav-active svg{color:#fff}
@@ -92,17 +92,6 @@ body{background:var(--ui-bg);color:var(--ui-text)}
 .studio-inspector h2:after{background:var(--dhas-red)}
 .studio-swatches button[aria-pressed="true"]{background:#fff2f2;border-color:var(--dhas-red)}
 .workflow-tab,.rail-user,.panel,.stat-card,.page-hero,.studio-identity,.workspace-heading{min-width:0}
-.editor-page,.content-page{animation:dhas-workspace-in .3s cubic-bezier(.2,.7,.2,1) both}
-.workflow-tab{animation:dhas-tab-enter .28s ease-out both}
-.workflow-tab:nth-child(2){animation-delay:35ms}
-.workflow-tab:nth-child(3){animation-delay:70ms}
-.workflow-tab:nth-child(4){animation-delay:105ms}
-.topbar .topnav button svg{transition:transform .22s ease}
-.topbar .topnav button:hover svg{transform:translateX(2px)}
-.topbar .topnav button.nav-active svg{animation:dhas-pop .24s ease-out}
-@keyframes dhas-workspace-in{from{opacity:.2;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-@keyframes dhas-tab-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-@keyframes dhas-pop{from{transform:scale(.84)}to{transform:scale(1)}}
 
 /* Theme tokens: all controls remain readable, while print previews and sheets stay white. */
 html[data-theme="dark"]{

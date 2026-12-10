@@ -41,8 +41,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible,
 .workspace-heading p,.studio-identity p{font-size:.9rem;color:#748095;margin:0}
 .eyebrow,.studio-kicker{font-size:.72rem;color:#4a6cd0;letter-spacing:.16em;font-weight:850}
 .heading-actions{align-items:center}.job-code{border-radius:9px;background:#fff;border-color:#dfe6f1}.studio-save-state{font-size:.78rem;color:#72849b}
-.primary-btn{background:#3264ea;color:#fff;border:1px solid #3264ea;border-radius:11px;font-weight:750;min-height:44px;box-shadow:0 7px 20px #3264ea25;transition:background .16s,transform .16s}
-.primary-btn:hover:not(:disabled){background:#204bd0;filter:none;transform:translateY(-1px)}
+.primary-btn{background:#3264ea;color:#fff;border:1px solid #3264ea;border-radius:11px;font-weight:750;min-height:44px;box-shadow:0 7px 20px #3264ea25;transition:background-color .16s,color .16s}
+.primary-btn:hover:not(:disabled){background:#204bd0;filter:none}
 .outline-btn{border:1px solid #dbe4f0;background:#fff;border-radius:11px;color:#2c4568;box-shadow:none}
 .outline-btn:hover{border-color:#b3c7eb;background:#f4f8ff}
 .panel,.product-strip{background:#fff;border:1px solid #e0e7f1;border-radius:19px;box-shadow:0 12px 36px #1b31570c}

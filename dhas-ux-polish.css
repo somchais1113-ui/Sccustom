@@ -73,12 +73,12 @@
   position:relative;display:flex;align-items:center;gap:15px;min-height:98px;
   border-radius:14px;border:1px solid transparent;
   padding:16px 18px;text-align:left;
-  transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease;
+  transition:box-shadow .16s ease,border-color .16s ease;
   background:#fff;color:#17263e;
   box-shadow:0 5px 14px #2b304009;
 }
 .export-buttons .export-item::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 5px 5px 0;background:var(--export-color,#d33446)}
-.export-buttons .export-item:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 12px 25px #2b304019}
+.export-buttons .export-item:not(:disabled):hover{box-shadow:0 12px 25px #2b304019}
 .export-buttons .export-item b{font-size:.96rem;font-weight:850;color:#24263b;line-height:1.35}
 .export-buttons .export-item small{display:block;margin-top:4px;line-height:1.5;color:#637088;font-size:.77rem}
 .export-buttons .export-item svg{margin-left:auto;flex-shrink:0;color:var(--export-color,#ad1825)}
