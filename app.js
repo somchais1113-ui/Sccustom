@@ -1,4 +1,5 @@
 import {studioStatus} from './studio-status.js';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
@@ -11,7 +12,7 @@ import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip
 const STORE='sccustom-artwork-studio-v1';
 const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
-let studioMode='product',localSaveState='idle';
+let studioMode='product',localSaveState='idle',languageDialogOpen=false;
 const studioPanels=new Set();
 function persist(){
   try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex}));localSaveState='saved';return true;}
@@ -65,7 +66,7 @@ function notify(message,bad=false){
 function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
-function header(){return `<header class="topbar"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span>SC<span class="emphasis">CUSTOM</span></span><i></i></a><div class="top-divider"></div><div class="app-title"><b>Smart Artwork Studio</b><small>ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม</small></div><nav class="topnav" aria-label="Primary"><button data-action="go-view" data-view="editor" class="${view==='editor'?'nav-active':''}">${icon('pen',16)} สร้าง Artwork</button><button data-action="go-view" data-view="dashboard" class="${view==='dashboard'?'nav-active':''}">${icon('file',16)} งานของฉัน</button><button data-action="go-view" data-view="library" class="${view==='library'?'nav-active':''}">${icon('bag',16)} คลังสินค้า / Admin</button><button data-action="go-view" data-view="reports" class="${view==='reports'?'nav-active':''}">${icon('chart',16)} รายงาน</button></nav><div class="top-actions"><button class="icon-btn" aria-label="Help" data-action="go-view" data-view="help">${icon('help',20)}</button><span class="avatar">S</span><b>Sales01</b></div></header>`;}
+function header(){return `<header class="topbar"><a class="app-logo" href="#" data-action="go-view" data-view="editor" title="SCCUSTOM Smart Artwork Studio"><span>SC<span class="emphasis">CUSTOM</span></span><i></i></a><div class="top-divider"></div><div class="app-title"><b>Smart Artwork Studio</b><small>ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม</small></div><nav class="topnav" aria-label="Primary"><button data-action="go-view" data-view="editor" class="${view==='editor'?'nav-active':''}">${icon('pen',16)} สร้าง Artwork</button><button data-action="go-view" data-view="dashboard" class="${view==='dashboard'?'nav-active':''}">${icon('file',16)} งานของฉัน</button><button data-action="go-view" data-view="library" class="${view==='library'?'nav-active':''}">${icon('bag',16)} คลังสินค้า / Admin</button><button data-action="go-view" data-view="reports" class="${view==='reports'?'nav-active':''}">${icon('chart',16)} รายงาน</button></nav><button type="button" class="language-trigger" data-action="language-open" aria-haspopup="dialog" aria-label="Select website language">🌐 <span>${currentLanguage().toUpperCase()}</span></button><div class="top-actions"><button class="icon-btn" aria-label="Help" data-action="go-view" data-view="help">${icon('help',20)}</button><span class="avatar">S</span><b>Sales01</b></div></header>`;}
 function brandLogoSmall(logo){return logo?`<img alt="" src="${e(logo.url)}">`:'<span class="brand-placeholder">ยังไม่ได้เลือกโลโก้</span>';}
 function brandSelector(j,{showVisual=true}={}){
   const logo=brandLogos.get(j.brandId);
@@ -356,7 +357,9 @@ function render(){
     if(panel.open)studioPanels.add(panel.dataset.studioDisclosure);
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():help()}<div id="toast" role="status" aria-live="polite" class="toast"></div>`;}
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():help()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
+  applyUiLanguage(app);
+}
 function copyProject(j){downloadText(JSON.stringify({app:'SCCUSTOM',version:1,project:j},null,2),(j.id||'project')+'.json','application/json');}
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
@@ -364,6 +367,9 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='language-open'){languageDialogOpen=true;render();document.querySelector('.language-close')?.focus();return;}
+    if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
+    if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='go-view'){view=btn.dataset.view;render();return;}
     if(action==='goto-step'){
       step=Number(btn.dataset.step);render();
@@ -558,3 +564,5 @@ app.addEventListener('pointerup',ev=>{if(!drag||drag.id!==ev.pointerId)return;dr
 app.addEventListener('pointercancel',ev=>{if(!drag||drag.id!==ev.pointerId)return;job().offsetX=drag.ox;job().offsetY=drag.oy;drag.area.classList.remove('is-dragging');drag=null;updateLive();});
 await brandLogos.initialize(document.baseURI);
 render();
+
+app.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&languageDialogOpen){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();}});
