@@ -266,3 +266,24 @@ body:has(.language-overlay){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   .toast,.language-trigger,.language-option,.draft-output .action-card{transition:none;animation:none}
 }
+
+
+/* Review document thumbnail follows the approved customer artwork sheet. */
+.review-sheet-mini{width:100%;max-width:420px;min-width:0;aspect-ratio:210/297;display:flex;flex-direction:column;gap:9px;padding:12px;background:#fff;color:#111;border:1px solid #cbd3dd;box-shadow:0 2px 8px #102c4711;container-type:inline-size;font-family:Arial,Tahoma,sans-serif;font-size:clamp(8px,2.5cqw,12px)}
+.review-sheet-head{display:grid;grid-template-columns:1fr 1.9fr;gap:5px;min-height:38px}
+.review-sheet-head>div,.review-sheet-head>strong{display:grid;place-items:center;border:1px solid #111;padding:4px;text-align:center;line-height:1.15}
+.review-sheet-head img{width:100%;height:30px;object-fit:contain}
+.review-sheet-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 5px}
+.review-sheet-fields>div,.review-sheet-product>div{display:flex;gap:3px;align-items:baseline;min-width:0}
+.review-sheet-fields span{flex:1;min-width:0;border-bottom:1px solid #111;overflow-wrap:anywhere;line-height:1.15}
+.review-sheet-product{grid-column:1/-1;display:block!important}
+.review-sheet-colour{display:flex;align-items:center;flex-wrap:wrap;gap:4px;line-height:1.2}
+.review-sheet-colour>span{display:inline-flex;align-items:center;gap:3px}
+.review-sheet-colour i{width:15px;height:7px;border:1px solid #888}
+.review-sheet-actual{border:1px solid #111;text-align:center;line-height:1.2;margin-top:5px}
+.review-sheet-actual>b{display:block;background:#a41624;color:#fff;padding:4px}
+.review-sheet-actual>div{min-height:45px;display:grid;place-content:center;gap:3px}
+.review-sheet-actual img{width:65px;max-height:25px}
+.review-sheet-pens{display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;margin:7px 12px}
+.review-sheet-pens .pen-preview{max-height:40px}
+.review-sheet-note{text-align:center;color:#536273;font-size:8px}

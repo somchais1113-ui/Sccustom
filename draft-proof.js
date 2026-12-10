@@ -1,27 +1,12 @@
-import {PRODUCT,activeVariants,ink,position,relFile,safeFilename,variantInks} from './data.js';
-import {artworkSvg,svgDataUri} from './vector.js';
+import {relFile} from './data.js';
+import {svgDataUri} from './vector.js';
 import {downloadBlob} from './exporter.js';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
+export const draftProofPlan=artworkSheetPlan;
+export const SHEET_SCALE=12; // pixels per millimetre; full A4 PDF placement restores physical dimensions.
 
-export function draftProofPlan(job){
-  const variants=activeVariants(job);
-  if(!variants.length)throw Error('เลือกสีด้ามอย่างน้อย 1 สีก่อนดาวน์โหลดฉบับร่าง');
-  const layout=position(job);
-  const rows=variants.map(v=>({
-    id:v.id,color:v.name,qty:Number(job.variants[v.id].qty)||0,photo:v.photo,
-    inks:variantInks(job,v.id).map(id=>ink(id).short).join(' + '),
-    artwork:layout.parts.length?artworkSvg(job,v.id):null,
-  }));
-  return {
-    name:safeFilename(job.id)+'-R'+safeFilename(job.revision)+'-DRAFT',
-    id:job.id,revision:job.revision,product:PRODUCT.name,location:layout.safe.locationLabel,
-    barrel:layout.safe.locationId==='barrel',sample:layout.parts.some(p=>p.asset.sourceType==='demo'),
-    complete:layout.parts.length===(layout.mode==='both'?2:1),
-    rows,focus:rows.find(r=>r.id===job.selectedVariant)||rows[0],
-    total:rows.reduce((sum,r)=>sum+r.qty,0),
-  };
-}
 function loadImage(src){
   return new Promise((resolve,reject)=>{
     const image=new Image();
@@ -40,50 +25,80 @@ function contained(ctx,img,x,y,w,h){
   return [x+(w-iw)/2,y+(h-ih)/2,iw,ih];
 }
 
-async function renderDraft(plan){
-  const rows=await Promise.all(plan.rows.map(async row=>{
-    const [photo,art]=await Promise.all([loadImage(relFile(row.photo)),row.artwork?loadImage(svgDataUri(row.artwork)):null]);
-    return {...row,photo,art};
-  }));
-  const focus=rows.find(row=>row.id===plan.focus.id),canvas=document.createElement('canvas');
-  const w=1440,columns=rows.length>1?2:1,band=174,card=(w-132)/columns;
-  const h=492+Math.ceil(rows.length/columns)*band;
-  canvas.width=w;canvas.height=h;
+export async function renderDraft(plan,format='pdf'){
+  const [brand,rows]=await Promise.all([
+    plan.brand?loadImage(plan.brand.url):null,
+    Promise.all(penRows(plan).map(async row=>{
+      const [photo,art]=await Promise.all([loadImage(relFile(row.photo)),row.artwork?loadImage(svgDataUri(row.artwork.replace(/width="[^"]+" height="[^"]+" viewBox=/,`width="${plan.size.frameWidth*SHEET_SCALE*2}" height="${plan.size.frameHeight*SHEET_SCALE*2}" viewBox=`))):null]);
+      return {...row,photo,art};
+    }))
+  ]);
+  const focus=rows.find(row=>row.id===plan.focus.id),canvas=document.createElement('canvas'),k=SHEET_SCALE;
+  canvas.width=SHEET_MM.width*k;canvas.height=SHEET_MM.height*k;
   const ctx=canvas.getContext('2d');
   if(!ctx)throw Error('เบราว์เซอร์ไม่สามารถสร้างภาพฉบับร่างได้');
-  const block=(x,y,width,height,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,width,height);};
-  const line=(value,x,y,{size=27,color='#253f59',weight=400,max=w-112}={})=>{
-    ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial, Tahoma, sans-serif';
-    ctx.fillText(String(value),x,y,max);
+  const block=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x*k,y*k,w*k,h*k);};
+  const rule=(x,y,w,h=.24,color='#171717')=>block(x,y,w,h,color);
+  const box=(x,y,w,h)=>{rule(x,y,w);rule(x,y+h,w);rule(x,y,.24,h);rule(x+w,y,.24,h);};
+  const text=(value,x,y,{size=3.4,color='#111',weight=400,max=190,align='left'}={})=>{
+    ctx.fillStyle=color;ctx.font=weight+' '+size*k+'px Arial, Tahoma, sans-serif';
+    ctx.textAlign=align;ctx.fillText(String(value),x*k,y*k,max*k);ctx.textAlign='left';
   };
-  block(0,0,w,h,'#fff');block(0,0,w,16,'#123b61');
-  line('SCCUSTOM / ARTWORK REVIEW',56,67,{size:24,weight:700});
-  line(DRAFT_NOTICE,56,134,{size:47,weight:700,color:'#815013'});
-  line(plan.product+'   |   '+plan.id+' / Rev. '+plan.revision,56,185,{size:31,weight:700});
-  line(plan.location+'   |   '+rows.length+' สี   |   รวม '+plan.total.toLocaleString('en-US')+' ด้าม',56,226);
-  block(56,250,w-112,151,'#eef3f8');
-  line('ภาพขยายแบบ · '+focus.color,75,285,{weight:700});
-  if(focus.art)contained(ctx,focus.art,92,298,w-184,78);
-  else line('ยังไม่มีแบบให้แสดง',76,354);
-  const note=plan.sample?'มีอาร์ตเวิร์กตัวอย่าง':!plan.complete?'ยังใส่อาร์ตเวิร์กไม่ครบ':'';
-  const placement=plan.barrel?'ตำแหน่งบนด้ามเป็นภาพจำลอง':'รูปสินค้าไม่แสดงตำแหน่งนี้ ให้ดูภาพขยายด้านบน';
-  line([placement,note,'ไม่ใช่ขนาดจริงหรือสีจริง'].filter(Boolean).join('  •  '),56,445,{size:26,color:'#52667b'});
-  rows.forEach((row,i)=>{
-    const x=56+i%columns*(card+20),y=466+Math.floor(i/columns)*band;
-    block(x,y,card,152,'#f4f7fa');
-    line(row.color+'  ·  '+row.qty.toLocaleString('en-US')+' ด้าม',x+18,y+33,{weight:700,max:card-36});
-    line(row.inks,x+18,y+61,{size:20,max:card-36});
-    const [px,py,pw,ph]=contained(ctx,row.photo,x+26,y+68,card-52,76);
+  const picture=(img,x,y,w,h)=>contained(ctx,img,x*k,y*k,w*k,h*k);
+  block(0,0,210,297,'#fff');
+  // Separate outlined logo and title, matching the supplied example.
+  box(8,8,65,27);box(78,8,124,27);
+  if(brand)picture(brand,12,12,57,19);
+  else text('SCCUSTOM',40.5,24.5,{size:8.6,weight:800,align:'center',max:57});
+  text('ARTWORK FOR '+String(plan.process||'SILKSCREEN').toUpperCase(),140,24.5,{size:7,weight:800,align:'center',max:116});
+  const field=(label,value,x,y,labelW,w)=>{
+    text(label,x,y,{size:4.1,weight:700,max:labelW-1});
+    text(value,x+labelW+1,y-.35,{size:3.6,max:w-labelW-2});
+    rule(x+labelW,y+.55,w-labelW,.18);
+  };
+  field('Customer Name :',plan.customer,8,45,38,94);
+  field('Representative :',plan.representative,106,45,38,96);
+  field('P.O.#',plan.po,8,53,14,94);field('EXT.#',plan.ext,106,53,16,96);
+  field('Product :',plan.product,8,61,20,194);
+  field('Size :',plan.complete||plan.size.width?mmLabel(plan.size.width)+' × '+mmLabel(plan.size.height)+' mm':'—',8,69,14,94);
+  text('Colour Process :',8,78,{size:4.9,weight:700});
+  const process=plan.process==='Silkscreen'?'Silk Screen':plan.process;
+  const groups=plan.inkGroups,groupH=Math.min(7,15/Math.max(1,groups.length));
+  groups.forEach((group,i)=>{
+    const y=85+i*groupH, label=groups.length===1?process+' '+plan.inkCount+' Colour'+(plan.inkCount===1?'':'s'):group.colors.join(', ');
+    text(label,8,y,{size:Math.min(4.4,groupH*.8),max:57});
+    const cell=131/Math.max(1,group.inks.length);
+    group.inks.forEach((c,j)=>{const x=66+j*cell;const h=Math.min(3.8,groupH*.75);block(x,y-h,10,h,c.hex);box(x,y-h,10,h);text(c.name,x+12,y,{size:Math.min(3.5,groupH*.7),max:cell-13});});
+  });
+  const p=ACTUAL_PANEL;
+  box(p.x,p.y,p.w,p.h);block(p.x,p.y,p.w,p.bar,'#a41624');
+  text(format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
+  if(focus.art&&plan.size.width>0&&plan.size.height>0){
+    const f=actualFrame(plan),s=plan.size,x=f.x+s.x,y=f.y+s.y;
+    if(focus.inks.some(c=>c.hex.toLowerCase()==='#ffffff'))block(x-.5,y-.5,s.width+1,s.height+1,'#d1d5db');
+    ctx.drawImage(focus.art,f.x*k,f.y*k,f.w*k,f.h*k);
+    const top=y-2;
+    rule(x,top-5,.18,5);rule(x+s.width,top-5,.18,5);
+    text(mmLabel(s.width)+' mm',x+s.width/2,top-1.5,{size:3,align:'center',max:Math.max(s.width,14)});
+    rule(x+s.width+3,y,12,.18);rule(x+s.width+3,y+s.height,12,.18);
+    text(mmLabel(s.height)+' mm',x+s.width+3,y+s.height/2+1,{size:2.8,max:18});
+  }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
+  rows.forEach(row=>{
+    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,row.h-1);
     if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
   });
+  // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
+  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'',!plan.barrel?'ตำแหน่งพิมพ์: '+plan.location:'ภาพจำลองสี/ตำแหน่ง',format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
+  text(notes.join(' · '),105,292,{size:2.55,color:'#494949',align:'center',max:194});
   return canvas;
 }
 
-// An A4 review sheet with a single RGB JPEG, not a vector/scale-accurate production PDF.
+// An A4 review sheet with a single RGB JPEG, not a vector production PDF. The full A4 canvas is placed without resizing.
 export function draftPdfBlob(jpeg,width,height){
-  const W=595.28,H=841.89,margin=28;
+  const W=595.28,H=841.89,exact=width===SHEET_MM.width*SHEET_SCALE&&height===SHEET_MM.height*SHEET_SCALE;
+  const margin=exact?0:28;
   const scale=Math.min((W-2*margin)/width,(H-2*margin)/height);
-  const iw=(width*scale).toFixed(3),ih=(height*scale).toFixed(3);
+  const iw=exact?W.toFixed(3):(width*scale).toFixed(3),ih=exact?H.toFixed(3):(height*scale).toFixed(3);
   const placement='q '+iw+' 0 0 '+ih+' '+((W-iw)/2).toFixed(3)+' '+(H-margin-ih).toFixed(3)+' cm /Im0 Do Q\n';
   const encoder=new TextEncoder(),chunks=[],offsets=[0];
   let length=0;
@@ -104,8 +119,9 @@ export function draftPdfBlob(jpeg,width,height){
 
 export async function downloadDraftProof(job,format){
   if(!['pdf','png'].includes(format))throw Error('ไฟล์ฉบับร่างรองรับ PDF หรือ PNG เท่านั้น');
-  const plan=draftProofPlan(job),canvas=await renderDraft(plan);
+  const plan=draftProofPlan(job),canvas=await renderDraft(plan,format);
   const blob=format==='png'?await toBlob(canvas,'image/png'):
     draftPdfBlob(new Uint8Array(await (await toBlob(canvas,'image/jpeg',.94)).arrayBuffer()),canvas.width,canvas.height);
   downloadBlob(blob,plan.name+'.'+format);
 }
+
