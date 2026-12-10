@@ -21,3 +21,8 @@ Adapted for this existing print-artwork workspace from the UI UX Pro Max guidanc
 3. Check desktop/tablet/mobile layouts, including 375, 768, 1024 and 1440 CSS px; verify text reflow and keyboard navigation.
 4. Exercise the affected workflow including error and retry paths. Verify true file downloads in a browser when available.
 5. Use a feature branch and pull request; merge only after required checks and release authorization.
+
+
+## Artwork document master (customer supplied)
+
+A4 portrait, separate outlined logo and title boxes, ruled Customer Name / Representative / P.O. / EXT. / Product / Size, Colour Process with ink swatches, deep red Actual Size band, then full-width horizontal product photos stacked vertically, one per selected colour. No quantity or order totals in artwork drafts or Customer Proof. Keep Production Specification separate. The PDF artwork reference uses physical mm at 100%; PNG is a raster reference, not a calibrated print. Do not use a card/grid dashboard layout in exported artwork documents.
