@@ -2,6 +2,7 @@ import {artworkParts, artInkCount, layoutFingerprint} from './print-layout.js';
 import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
+import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js';
 
 export function preflight(job){
   const issues=[];
@@ -124,7 +125,8 @@ function printTemplate(job,mode){
 <div class="foot"><span>SCCUSTOM • Smart Artwork Studio</span><span>${escapeHtml(job.id)} · Rev.${job.revision} · ${proof?'Customer proof':'Production spec'} · Page 1/1</span></div></main></body></html>`;
 }
 export function openPdfPrint(job,mode){
-  const html=printTemplate(job,mode);
+  if(!brandLogos.get(job.brandId))throw Error(BRAND_LOGO_REQUIRED);
+  const html=mode==='proof'?customerProofMarkup(artworkSheetPlan(job),escapeHtml,relFile):printTemplate(job,mode);
   const popup=window.open('','_blank');
   if(!popup)throw Error('เบราว์เซอร์บล็อกหน้าต่าง PDF กรุณาอนุญาต Pop-ups สำหรับเว็บไซต์นี้');
   popup.document.open();popup.document.write(html);popup.document.close();popup.focus();
@@ -142,3 +144,4 @@ export function openPdfPrint(job,mode){
   if(logo.complete)report();
   button.addEventListener('click',()=>popup.print());
 }
+
