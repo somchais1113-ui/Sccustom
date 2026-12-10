@@ -66,3 +66,42 @@ export function auditFileEntries(entries){
     return {name,bytes:bytes.length,crc32:((crc^0xffffffff)>>>0).toString(16).padStart(8,'0')};
   });
 }
+
+function putU32(out,offset,value){
+  out[offset]=(value>>>24)&255;out[offset+1]=(value>>>16)&255;
+  out[offset+2]=(value>>>8)&255;out[offset+3]=value&255;
+}
+const CRC_TABLE=Array.from({length:256},(_,n)=>{let v=n;for(let k=0;k<8;k++)v=(v&1)?0xEDB88320^(v>>>1):v>>>1;return v>>>0;});
+function checksum(bytes){
+  let crc=0xffffffff;for(const byte of bytes)crc=CRC_TABLE[(crc^byte)&255]^(crc>>>8);
+  return (crc^0xffffffff)>>>0;
+}
+// Store provenance in PNG tEXt metadata without changing pixel count or print dimensions.
+export async function embedPngExportAudit(blob,event){
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  const signature=[137,80,78,71,13,10,26,10];
+  if(!signature.every((v,i)=>bytes[i]===v))throw Error('Invalid PNG export: cannot embed provenance');
+  let i=8;
+  while(i+12<=bytes.length){
+    const length=((bytes[i]<<24)|(bytes[i+1]<<16)|(bytes[i+2]<<8)|bytes[i+3])>>>0;
+    const type=String.fromCharCode(...bytes.slice(i+4,i+8));
+    if(type==='IEND'){
+      const content=new TextEncoder().encode('SCCUSTOM-AUDIT\\0'+JSON.stringify(event));
+      // Convert the separator into NUL for PNG tEXt keyword/text field format.
+      const separator='SCCUSTOM-AUDIT'.length;
+      if(content[separator]===92){ // literal slash before 0
+        const real=new Uint8Array(content.length-1);
+        real.set(content.subarray(0,separator));real[separator]=0;
+        real.set(content.subarray(separator+2),separator+1);
+        const chunk=new Uint8Array(real.length+12);
+        putU32(chunk,0,real.length);chunk.set([116,69,88,116],4);chunk.set(real,8);
+        putU32(chunk,chunk.length-4,checksum(chunk.subarray(4,chunk.length-4)));
+        return new Blob([bytes.subarray(0,i),chunk,bytes.subarray(i)],{type:'image/png'});
+      }
+      throw Error('PNG audit encoding failed');
+    }
+    if(length>bytes.length-i-12)break;
+    i+=12+length;
+  }
+  throw Error('Incomplete PNG export: IEND not found');
+}
