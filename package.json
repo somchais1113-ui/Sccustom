@@ -6,6 +6,6 @@
   "description": "Static Sales Artwork Studio for GitHub Pages with optional on-demand fontkit + Google Drive OAuth",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check app.js && node --check team-tracker.js && node --check i18n.js && node --check vector.js && node --check exporter.js && node --check data.js && node --check text-outline.js && node --check drive-sync.js && node --check brand-logos.js && node --check config/brand-logos.js && node --check config/print-profiles.js && node --check print-layout.js && node --check compose-ui.js && node --check studio-status.js"
+    "check": "node --check app.js && node --check draft-proof.js && node --check team-tracker.js && node --check i18n.js && node --check vector.js && node --check exporter.js && node --check data.js && node --check text-outline.js && node --check drive-sync.js && node --check brand-logos.js && node --check config/brand-logos.js && node --check config/print-profiles.js && node --check print-layout.js && node --check compose-ui.js && node --check studio-status.js"
   }
 }
