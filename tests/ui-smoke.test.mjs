@@ -81,7 +81,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await chooseSide('standard',false);
   assert.doesNotMatch(app.innerHTML,/id="print-side-photo"/);
   await chooseSide('standard');
-  assert.match(app.innerHTML,/id="print-side-photo"/);
+  assert.doesNotMatch(app.innerHTML,/id="print-side-photo"/);
   assert.equal(JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0].printSide,'standard');
   await chooseSide('opposite');
   assert.doesNotMatch(app.innerHTML,/id="print-side-photo"/);
@@ -101,7 +101,15 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-action="studio-view" data-value="product" aria-pressed="true"/);
   assert.doesNotMatch(app.innerHTML,/id="artboard-image"/);
   const key='sccustom-artwork-studio-v1';
-  assert.match(app.innerHTML,/data-pen-side="opposite"[\s\S]*data-pen-side="standard"[\s\S]*ภาพไกด์ · ยังไม่มีรูปฝั่งนี้/);
+  const oppositePreview=app.innerHTML.match(/data-pen-side="opposite"[\s\S]*?<\/figure>/)?.[0];
+  const originalPreview=app.innerHTML.match(/data-pen-side="standard"[\s\S]*?<\/figure>/)?.[0];
+  assert.ok(oppositePreview && originalPreview);
+  assert.match(oppositePreview,/class="pen-mark"/);
+  assert.match(originalPreview,/class="pen-photo pen-photo-flipped"/);
+  assert.doesNotMatch(originalPreview,/class="pen-mark"/);
+  await chooseSide('standard');
+  assert.match(app.innerHTML.match(/data-pen-side="standard"[\s\S]*?<\/figure>/)?.[0],/class="pen-mark"/);
+  await chooseSide('opposite');
   const beforeView=storage.get(key);
   await click('studio-view',{value:'area'});
   assert.match(app.innerHTML,/id="artboard-image"/);

@@ -14,25 +14,22 @@ const vector=(job,colors=['#000000'])=>{
   return job;
 };
 
-test('print sides switch between the supplied photo, an explicitly missing-side guide, and an attached raster',()=>{
+test('both print sides share the base photo and only the second side flips in proof',()=>{
   const j=newJob(),v=PRODUCT.variants[0];
   assert.equal(printSide(j),'opposite');
-  assert.equal(stickerPhoto(j,PRODUCT,v),v.photo);
-  j.stickerHandling='remove';
-  assert.equal(stickerPhotoState(j,PRODUCT,v),'pending');
+  assert.equal(artworkSheetPlan(j).focus.flipPhoto,false);
   j.printSide='standard';
-  assert.equal(layoutFor(j,PRODUCT).safe.verified,false);
   assert.equal(layoutFor(j,PRODUCT).safe.locationId,'barrel-standard');
-  assert.equal(stickerPhoto(j,PRODUCT,v),'assets/pen-side-placeholder.svg');
-  assert.equal(stickerPhotoSummary(j,PRODUCT,[v]),'side-missing');
   assert.ok(preflight(j).some(i=>i.code==='profile'&&i.level==='block'));
-  j.sidePhotos={productId:PRODUCT.id,photos:{[v.id]:'data:image/webp;base64,dGVzdA=='}};
-  assert.equal(stickerPhoto(j,PRODUCT,v),j.sidePhotos.photos[v.id]);
-  assert.equal(stickerPhotoSummary(j,PRODUCT,[v]),'side-unpatched');
-  assert.equal(stickerPhotoSummary(j,PRODUCT,PRODUCT.variants),'side-missing');
-  assert.equal(artworkSheetPlan(j).barrel,false);
-  j.sidePhotos.photos[v.id]='javascript:alert(1)';
-  assert.equal(stickerPhoto(j,PRODUCT,v),'assets/pen-side-placeholder.svg');
+  const plan=artworkSheetPlan(j);
+  assert.equal(plan.barrel,true);
+  assert.equal(plan.focus.flipPhoto,true);
+  assert.equal(plan.rows.find(row=>row.id===v.id).photo,v.photo);
+  assert.match(customerProofMarkup({...plan,brand:{name:'Test',url:'test.svg'}},escapeHtml,x=>x),/transform:scaleY\(-1\)[\s\S]*ภาพจำลองพลิกด้าม/);
+  j.stickerHandling='remove';
+  assert.equal(stickerPhoto(j,PRODUCT,v),v.photo);
+  assert.equal(stickerPhotoState(j,PRODUCT,v),'pending');
+  assert.equal(stickerPhotoSummary(j,PRODUCT,[v]),'pending');
 });
 
 test('custom swatch stores an exact spot reference without claiming a physical match',()=>{
