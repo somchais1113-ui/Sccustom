@@ -37,6 +37,9 @@ test('configured logo is selected for both A4 documents without affecting the up
   let html='';
   globalThis.window={open:()=>({document:{open(){},write(s){html=s;},close(){},querySelector(){return logo;},getElementById:id=>id==='proof-print'?printButton:status},focus(){}})};
   await import(pathToFileURL(join(dir,'app.js')));
+  // Early workflow steps must no longer render the duplicate export template.
+  assert.doesNotMatch(app.innerHTML,/class="template-preview panel"/);
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
   assert.match(app.innerHTML,/งานเดิมใช้โลโก้หัวเอกสารที่อัปโหลดเอง/);
   assert.match(app.innerHTML,/เปิดไฟล์โลโก้ไม่ได้/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);
@@ -62,7 +65,7 @@ test('configured logo is selected for both A4 documents without affecting the up
     const expectedUrl=`https://example.github.io/Sccustom/assets/brand-logos/${asset}`;
     assert.match(app.innerHTML,/<div class="brand-first-selected">/);
     assert.ok(app.innerHTML.includes(`<img src="${expectedUrl}" alt=""><span>${name}</span>`));
-    assert.ok(app.innerHTML.includes(`<div class="paper-brand"><img alt="" src="${expectedUrl}">`));
+    assert.ok(app.innerHTML.includes(`<div class="review-sheet-head"><div><img alt="" src="${expectedUrl}">`));
     assert.doesNotMatch(app.innerHTML,/data-action="proof" disabled/);
     for(const action of ['proof','prod-pdf']){
       await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action}})}});
