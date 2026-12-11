@@ -9,7 +9,7 @@ test('configured logo is selected for both A4 documents without affecting the up
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
-  for(const n of ['package.json','app.js','data.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js']){
+  for(const n of ['package.json','app.js','data.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js']){
     await cp(join(root,n),join(dir,n),{recursive:true});
   }
   const config=join(dir,'config','brand-logos.js');

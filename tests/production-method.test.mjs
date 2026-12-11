@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PRODUCT,newJob,activateJobProduct,setProductionMethod,productionMethod,productCatalog,escapeHtml} from '../data.js';
+import {artworkSheetPlan,customerProofMarkup} from '../artwork-sheet.js';
+import {canExportProduction,preflight} from '../exporter.js';
+
+test('method belongs to a job, not the catalog or a new order; preview and Proof change together',()=>{
+  const legacy=newJob(), job=newJob();
+  assert.equal(productionMethod(legacy),'Silkscreen');
+  assert.equal(setProductionMethod(job,'Unrecognized'),false);
+  assert.equal(setProductionMethod(job,'Engraving'),true);
+  assert.equal(PRODUCT.printProcess,'Engraving');
+  assert.equal(productCatalog()[0].printProcess,'Silkscreen');
+  assert.equal(productionMethod(newJob()),'Silkscreen');
+  const plan=artworkSheetPlan(job);
+  assert.equal(plan.inkCount,0);
+  assert.deepEqual(plan.inkGroups,[]);
+  assert.ok(plan.rows.every(row=>row.inks.length===0));
+  const proof=customerProofMarkup({...plan,brand:{name:'Example',url:'https://example.test/logo.svg'}},escapeHtml,x=>x);
+  assert.match(proof,/ARTWORK FOR ENGRAVING/);
+  assert.match(proof,/Engraving · No ink · Preview only/);
+  assert.ok(preflight(job).some(x=>x.code==='profile'&&x.level==='block'));
+  assert.ok(preflight(job).every(x=>x.code!=='inks'));
+  assert.equal(canExportProduction(job),false);
+  activateJobProduct(legacy);
+  assert.equal(artworkSheetPlan(legacy).process,'Silkscreen');
+  const saved=JSON.parse(JSON.stringify(job));
+  activateJobProduct(saved);
+  assert.equal(PRODUCT.printProcess,'Engraving');
+  assert.equal(setProductionMethod(saved,'Silkscreen'),true);
+  assert.equal(artworkSheetPlan(saved).inkCount,legacy.inkCount);
+});

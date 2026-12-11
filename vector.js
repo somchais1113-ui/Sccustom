@@ -1,4 +1,4 @@
-import {PRODUCT,ink,position,escapeHtml,variantInks} from './data.js';
+import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving} from './data.js';
 
 const VECTOR_TAGS=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line']);
 const SHAPE_TAGS=new Set(['path','rect','circle','ellipse','polygon','polyline','line']);
@@ -92,14 +92,15 @@ function partSvg(part,job,inks,layer){
 export function artworkSvg(job,variantId,layer=-1,opts={}){
   const p=position(job);
   const w=p.safe.outerWidth,h=p.safe.outerHeight;
-  const inks=variantInks(job,variantId).map(ink);
+  const engraving=isEngraving(job);
+  const inks=engraving?[{hex:'#505a67'}]:variantInks(job,variantId).map(ink);
   const content=p.parts.map(part=>partSvg(part,job,inks,layer)).join('');
   const {x,y,width,height}=p.safe;
   const guides=opts.guides?`<g data-layout-guides="true">
     <rect x="0.025" y="0.025" width="${Math.max(0,w-.05)}" height="${Math.max(0,h-.05)}" fill="none" stroke="#64748b" stroke-width=".05"/>
     <rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none" stroke="#087bb7" stroke-width=".07" stroke-dasharray=".35 .2"/>
     </g>`:'';
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><title>${escapeHtml(job.id)} / ${escapeHtml(variantId)} / ${layer>=0?'Separation '+(layer+1):'Composite'}</title><desc>Actual size 1:1 (mm). Spot color names documented in accompanying job file. Verify size, ink and separations before manufacturing.</desc>${content}${guides}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><title>${escapeHtml(job.id)} / ${escapeHtml(variantId)} / ${layer>=0?'Separation '+(layer+1):'Composite'}</title><desc>${engraving?'Engraving appearance preview only. Confirm factory dimensions and substrate before manufacture.':'Actual size 1:1 (mm). Spot color names documented in accompanying job file. Verify size, ink and separations before manufacturing.'}</desc>${content}${guides}</svg>`;
 }
 export function svgDataUri(s){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
 export function fileFromInput(file){
