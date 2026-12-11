@@ -24,7 +24,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/<option value="elfen" disabled>/);
   assert.match(app.innerHTML,/<option value="" disabled selected>เลือกแบรนด์/);
   assert.doesNotMatch(app.innerHTML,/name="brand"|role="radiogroup"/);
-  assert.match(app.innerHTML,/data-action="proof" disabled/);
+  assert.doesNotMatch(app.innerHTML,/data-action="proof"/);
+  assert.match(app.innerHTML,/data-action="open-preview"/);
   assert.doesNotMatch(app.innerHTML,/trigger-brand|brand-file/);
   const click=async(action,dataset={})=>{
     const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
@@ -71,7 +72,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.equal((app.innerHTML.match(/aria-current="step"/g)||[]).length,1);
   assert.equal((app.innerHTML.match(/id="template-brand"/g)||[]).length,1);
   assert.doesNotMatch(app.innerHTML,/class="studio-steps"|class="studio-brand-tag"/);
-  assert.match(app.innerHTML,/class="studio-save"[\s\S]*?data-action="save"/);
+  assert.match(app.innerHTML,/class="ribbon-context"[\s\S]*?data-action="save"/);
   assert.match(app.innerHTML,/data-action="studio-view" data-value="product" aria-pressed="true"/);
   assert.doesNotMatch(app.innerHTML,/id="artboard-image"/);
   const key='sccustom-artwork-studio-v1';
@@ -142,7 +143,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/data-action="focus-brand"|template-next-step|template-brand-status/);
   // Keep the actual proof preview, but only one export area and no repetitive warnings.
   assert.match(app.innerHTML,/class="template-preview panel"/);
-  assert.match(app.innerHTML,/Live Template Preview/);
+  assert.match(app.innerHTML,/Artwork Document Preview/);
   assert.equal((app.innerHTML.match(/data-action="proof"/g)||[]).length,1);
   assert.equal((app.innerHTML.match(/data-action="prod-pdf"/g)||[]).length,1);
   assert.match(app.innerHTML,/data-state="error"/);
