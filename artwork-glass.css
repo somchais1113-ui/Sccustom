@@ -387,3 +387,10 @@ html[data-theme="dark"] .review-stage .compact-approval{background:#35313d}
 html[data-theme="dark"] .review-stage .review-note{color:#d4c8d6}
 @media(max-width:1050px){.review-stage{grid-template-columns:minmax(0,1fr)}.review-stage>.template-preview{max-width:none;margin:0;order:0}.review-stage>.review-grid{order:1}}
 @media(max-width:420px){.review-stage .output-panel .export-card-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Expand the rendered pen mockups with the document, retaining image aspect ratio. */
+.review-stage>.template-preview .review-sheet-mini{padding:clamp(12px,2.2vw,25px)}
+.review-stage>.template-preview .review-sheet-pens .pen-preview{max-height:none;flex:none}
+.review-stage>.template-preview .review-sheet-head img{height:clamp(30px,4vw,53px)}
+.topbar .rail-footer .rail-admin{color:#f7d0a8}
+@media(max-width:1160px){.topbar .rail-footer .rail-admin svg:last-child{display:none}}
