@@ -1,3 +1,3 @@
-# Mitsubishi — MIT
+# Mitsubishi
 
-Place each verified product under `MIT-MODEL/` with `master/`, `web/` and `specs/` subfolders. The website Product Admin in v1.1 is local-only.
+คัดลอก [แม่แบบ](../_template/) มาวางในโฟลเดอร์นี้ ตั้งชื่อสินค้าเป็น `รหัสสินค้า_Mitsubishi_ชื่อสินค้า` แล้วใส่รูปต้นฉบับใน `master/` รูป WebP ใน `web/` และสเปกใน `specs/` ดู [มาตรฐานการจัดโฟลเดอร์](../README.md) และ [ที่วางรูปพร้อมขึ้นเว็บ](../../assets/products/mitsubishi/)
