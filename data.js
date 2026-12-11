@@ -58,7 +58,7 @@ export function newJob(){
   return {
     id:'ART-'+new Date().getFullYear()+'-'+Math.floor(Date.now()%1000000).toString().padStart(6,'0'),
     createdAt:new Date().toISOString(), modifiedAt:new Date().toISOString(), revision:1,
-    customer:'',representative:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
+    customer:'',representative:'',departmentCode:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
     inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
     variants:Object.fromEntries(PRODUCT.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},

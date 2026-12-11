@@ -155,17 +155,17 @@ test('Gmail exception is exact and preserves verified-token requirements',()=>{
     assert.equal(request(makeContext({claimOverrides:{...ownerClaims,...patch},user:[email,'','Admin','active']})).error.code,'UNAUTHENTICATED');
   }
 });
-test('missing owner property fails closed and an organization Admin row does not override it',()=>{
+test('missing owner property fails closed and company Admin requires an active registered account',()=>{
   assert.equal(request(makeContext({owner:''})).error.code,'NOT_CONFIGURED');
-  assert.equal(request(makeContext({user:['designer@dhas.com','','Admin','active']})).error.code,'FORBIDDEN');
+  assert.equal(request(makeContext({user:['designer@dhas.com','','Admin','active']})).data.role,'Admin');
 });
 
-test('member administration is owner-only, even with a forged browser role',()=>{
+test('member administration rejects non-admins and supports verified company admins',()=>{
   const ctx=makeContext({memberWrites:true});
   assert.equal(request(ctx,'members.list').error.code,'FORBIDDEN');
   assert.equal(request(ctx,'members.save',{role:'Admin'}).error.code,'FORBIDDEN');
   const denied=makeContext({claimOverrides:{email:'designer@dhas.com'},user:['designer@dhas.com','D','Admin','active'],memberWrites:true});
-  assert.equal(request(denied,'members.list').error.code,'FORBIDDEN');
+  assert.equal(request(denied,'members.list').ok,true);
 });
 test('owner can list but cannot mutate unless member writes explicitly enabled',()=>{
   const ctx=makeContext({claimOverrides:ownerClaims,user:ownerRow});
@@ -185,7 +185,7 @@ test('owner adds, changes roles and disables a member without deleting history',
 test('member writes prevent owner lockout, privilege elevation, non-company accounts and spreadsheet injection',()=>{
   const ctx=makeContext({claimOverrides:ownerClaims,user:ownerRow,memberWrites:true});
   const member={mode:'add',email:'new@dhas.com',displayName:'New Member',role:'Sales',status:'active'};
-  for(const patch of [{email:ownerEmail,mode:'update'},{role:'Admin'},{email:'new@gmail.com'},{email:'new@dhasXcom'},{displayName:'=IMPORTXML("x","y")'},{status:'unknown'}])
+  for(const patch of [{email:ownerEmail,mode:'update'},{email:'new@gmail.com'},{email:'new@dhasXcom'},{displayName:'=IMPORTXML("x","y")'},{status:'unknown'}])
     assert.equal(request(ctx,'members.save',{...member,...patch}).error.code,'BAD_REQUEST');
   assert.equal(request(ctx,'members.list').data.members.length,1);
 });
@@ -215,4 +215,21 @@ test('nested Apps Script sandbox only accepts messages from the verified descend
   event(inner,{type:'response',id:sent.message.id,result:{ok:true,data:'verified'}});
   assert.equal(await request,'verified');
   connection.close();
+});
+
+
+test('only Owner can appoint and modify Admin; delegated Admin manages other roles without lockout',()=>{
+  const adminRow=['delegate@dhas.com','Delegate','Admin','active'];
+  const owner=makeContext({claimOverrides:ownerClaims,user:ownerRow,memberWrites:true});
+  const member={mode:'add',email:'delegate@dhas.com',displayName:'Delegate',role:'Admin',status:'active'};
+  assert.equal(request(owner,'members.save',member).ok,true);
+  assert.equal(request(owner,'members.list').data.members[1].role,'Admin');
+  const admin=makeContext({claimOverrides:{email:adminRow[0]},users:[ownerRow,adminRow],memberWrites:true});
+  assert.equal(request(admin,'auth.me').data.owner,false);
+  assert.equal(request(admin,'members.list').data.members[0].protected,true);
+  assert.equal(request(admin,'members.list').data.members[1].protected,true);
+  assert.equal(request(admin,'members.save',{...member,mode:'update',role:'Sales'}).error.code,'FORBIDDEN');
+  assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com'}).error.code,'FORBIDDEN');
+  assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com',role:'Sales'}).ok,true);
+  assert.equal(request(owner,'members.save',{...member,mode:'update',role:'Designer'}).ok,true);
 });
