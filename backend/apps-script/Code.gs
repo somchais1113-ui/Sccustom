@@ -112,10 +112,10 @@ function hubActor_(ss, identity) {
   var user = matched[0];
   var role = String(user && user.role || '').trim();
   if (matched.length !== 1 || String(user.status || '').trim().toLowerCase() !== 'active' ||
-      HUB_ROLES.indexOf(role) === -1 || (role === 'Admin') !== identity.owner) {
+      HUB_ROLES.indexOf(role) === -1 || (identity.owner && role !== 'Admin')) {
     throw hubError_('FORBIDDEN', 'Account is not an active approved Hub user');
   }
-  return {email:identity.email,role:role,displayName:user.display_name || ''};
+  return {email:identity.email,role:role,owner:identity.owner,displayName:user.display_name || ''};
 }
 
 function hubSafeText_(v, max) {
@@ -210,9 +210,9 @@ function hubHealth_(ss, config, actor) {
 }
 
 
-/** Only the exact verified owner Admin may list or mutate the USERS allowlist. */
+/** Registered Admins manage members; only Owner may appoint or modify Admins. */
 function hubRequireAdmin_(actor, config) {
-  if (actor.role !== 'Admin' || actor.email !== config.ownerEmail) {
+  if (actor.role !== 'Admin') {
     throw hubError_('FORBIDDEN','Admin access required');
   }
 }
@@ -222,7 +222,7 @@ function hubMemberWritesEnabled_() {
 function hubMemberList_(ss, actor, config) {
   hubRequireAdmin_(actor,config);
   return {writeEnabled:hubMemberWritesEnabled_(),members:hubTable_(ss,'USERS').filter(function(u){return !!u.email;}).map(function(u){
-    return {email:u.email,displayName:u.display_name,role:u.role,status:u.status,protected:String(u.email).trim().toLowerCase()===config.ownerEmail};
+    return {email:u.email,displayName:u.display_name,role:u.role,status:u.status,owner:String(u.email).trim().toLowerCase()===config.ownerEmail,protected:String(u.email).trim().toLowerCase()===config.ownerEmail || (!actor.owner && String(u.role).trim()==='Admin')};
   })};
 }
 function hubMemberSave_(ss, actor, config, payload) {
@@ -233,9 +233,9 @@ function hubMemberSave_(ss, actor, config, payload) {
   var role=hubSafeText_(payload.role,20);
   var status=hubSafeText_(payload.status,20);
   var mode=hubSafeText_(payload.mode,10);
-  // Formula-safe values, immutable owner, exact company domain. No additional Admin roles.
+  // Formula-safe values, immutable owner, exact company domain; Owner controls Admin.
   if(!/^[a-z0-9][a-z0-9._+-]*@dhas\.com$/.test(email) || email===config.ownerEmail ||
-      /^[=+@'-]/.test(name) || !name || !['Manager','Designer','Sales'].includes(role) ||
+      /^[=+@'-]/.test(name) || !name || !HUB_ROLES.includes(role) ||
       !['active','disabled'].includes(status) || !['add','update'].includes(mode)){
     throw hubError_('BAD_REQUEST','Invalid member details or role');
   }
@@ -243,7 +243,7 @@ function hubMemberSave_(ss, actor, config, payload) {
   if(!lock.tryLock(10000)) throw hubError_('BUSY','Please retry member management');
   try {
     // Re-read the authoritative table inside the lock; never derive permissions from the client.
-    var current=hubActor_(ss,{email:actor.email,owner:true});
+    var current=hubActor_(ss,{email:actor.email,owner:actor.email===config.ownerEmail});
     hubRequireAdmin_(current,config);
     var sheet=ss.getSheetByName('USERS');
     var expected=['email','display_name','role','status','created_at','updated_at'];
@@ -255,6 +255,7 @@ function hubMemberSave_(ss, actor, config, payload) {
     var matches=[];
     for(var i=1;i<range.length;i++)if(String(range[i][0]).trim().toLowerCase()===email)matches.push(i);
     if(matches.length>1)throw hubError_('BAD_SCHEMA','Duplicate member email');
+    if(!current.owner && (role==='Admin' || (matches.length===1 && String(range[matches[0]][2]).trim()==='Admin'))) throw hubError_('FORBIDDEN','Only Owner may assign or edit Admin roles');
     if(mode==='add' && matches.length)throw hubError_('CONFLICT','Member already exists');
     if(mode==='update' && matches.length!==1)throw hubError_('NOT_FOUND','Member not found');
     if(mode==='add' && sheet.getLastRow()>=HUB_MAX_ROWS)throw hubError_('LIMIT','Member table is full');
