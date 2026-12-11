@@ -494,3 +494,12 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
 .product-spec-grid .product-sticker {grid-column:1/-1}
 .product-spec-grid .product-sticker dd {min-width:0;margin-left:0}
 .product-spec-grid .product-sticker select {width:100%;min-width:0;min-height:44px;padding:9px 12px;border:1px solid var(--op-border);border-radius:9px;background:var(--op-surface);color:var(--op-ink);font:inherit;font-weight:600}
+
+
+/* Clone preview status is intentionally compact and separate from print geometry. */
+.sticker-preview-status{margin:6px 0 0;font-size:.72rem;line-height:1.4;color:#557368}
+.sticker-preview-status[data-state="pending"]{color:#8a5b23}
+.sticker-preview-status[data-state="unavailable"]{color:#a45c19}
+[data-theme="dark"] .sticker-preview-status{color:#9bcbb7}
+[data-theme="dark"] .sticker-preview-status[data-state="pending"],[data-theme="dark"] .sticker-preview-status[data-state="unavailable"]{color:#ffcb93}
+.sticker-preview-status[hidden]{display:none}
