@@ -62,3 +62,14 @@ test('new stylesheet is linked after all previous theme styles',()=>{
   assert.match(css,/html\[data-theme="dark"\] \.editor-page \.workflow-ribbon/);
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
+test('compact review retains approval checks and grants preview the larger column',()=>{
+  assert.match(proof,/review-metrics/);
+  assert.match(proof,/compact-checks/);
+  assert.match(proof,/data-ack="1"/);
+  assert.match(proof,/data-approved="1"/);
+  assert.match(proof,/preflight\(j\)/);
+  assert.match(css,/grid-template-columns:minmax\(0,1fr\) clamp\(320px,32%,420px\)/);
+  assert.match(app,/data-action="admin-portal"/);
+  assert.match(app,/window\.location\.assign\('\.\/admin\.html'\)/);
+});
