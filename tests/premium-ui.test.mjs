@@ -18,8 +18,9 @@ test('page transitions and old navigation bounce are removed rather than just de
 
 test('workflow keeps the last-step live document preview without duplicate export areas or repeated brand advice',()=>{
   const app=read('app.js');
-  assert.match(app,/step===4\?reviewSheetThumbnail\(j,brand\)/);
-  assert.match(app,/const quickExports=step===4\?'':/);
+  assert.match(app,/reviewSheetThumbnail\(j,brand\)/);
+  assert.doesNotMatch(app,/const quickExports=|class="paper-mini"/);
   assert.doesNotMatch(app,/template-next-step|template-brand-status|data-action="focus-brand"/);
-  assert.match(app,/\$\{templatePreview\(\)\}/);
+  assert.match(app,/review-stage/);
+  assert.match(app,/\$\{templatePreview\(\)\}\$\{proofStep\(\)\}/);
 });
