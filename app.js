@@ -111,7 +111,7 @@ async function verifyHubRole(){
   const token=restoreHubCredential(), current=++roleCheckEpoch;
   verifiedHubRole='';if(!token)return;
   let client;try{
-    const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-nested01')]);
+    const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
     const actor=await client.request('auth.me',token);
     if(current===roleCheckEpoch&&actor?.email===googleProfile()?.email){verifiedHubRole=actor.role;if(view==='profile')render();}
