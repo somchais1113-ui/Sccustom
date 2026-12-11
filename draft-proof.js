@@ -62,7 +62,8 @@ export async function renderDraft(plan,format='pdf',audit=null){
   field('P.O.#',plan.po,8,53,14,94);field('EXT.#',plan.ext,106,53,16,96);
   field('Product :',plan.product,8,61,20,194);
   field('Size :',plan.complete||plan.size.width?mmLabel(plan.size.width)+' × '+mmLabel(plan.size.height)+' mm':'—',8,69,14,94);
-  text('Colour Process :',8,78,{size:4.9,weight:700});
+  text(plan.engraving?'Production Method :':'Colour Process :',8,78,{size:4.9,weight:700});
+  if(plan.engraving)text('Engraving · No ink · Preview only / Factory specification pending',8,85,{size:4.0,max:188});
   const process=plan.process==='Silkscreen'?'Silk Screen':plan.process;
   const groups=plan.inkGroups,groupH=Math.min(7,15/Math.max(1,groups.length));
   groups.forEach((group,i)=>{

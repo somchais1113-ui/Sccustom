@@ -14,6 +14,22 @@ export const PRODUCT = {
     {id:'black',name:'ดำ',en:'Black',swatch:'#344050',photo:'assets/pen-black.webp'}
   ]
 };
+export const PRODUCTION_METHODS=Object.freeze(['Silkscreen','Engraving']);
+export function productionMethod(job,product=PRODUCT){
+  const value=job?.productionMethod??job?.productSpec?.printProcess??product.printProcess;
+  return PRODUCTION_METHODS.includes(value)?value:'Silkscreen';
+}
+export const isEngraving=(job)=>productionMethod(job)==='Engraving';
+export function setProductionMethod(job,value){
+  if(!PRODUCTION_METHODS.includes(value)||productionMethod(job)===value)return false;
+  job.productionMethod=value;
+  job.ackNotes=false;
+  job.approvalLayoutKey=null;
+  job.printLocationId='barrel';
+  job.designReview=undefined;
+  activateJobProduct(job);
+  return true;
+}
 export const INKS = [
   {id:'black',name:'PANTONE BLACK C',short:'BLACK C',hex:'#181b21'},
   {id:'white',name:'WHITE',short:'WHITE',hex:'#ffffff'},
@@ -35,7 +51,7 @@ export function newJob(){
   return {
     id:'ART-'+new Date().getFullYear()+'-'+Math.floor(Date.now()%1000000).toString().padStart(6,'0'),
     createdAt:new Date().toISOString(), modifiedAt:new Date().toISOString(), revision:1,
-    customer:'',representative:'',po:'',ext:'',productId:PRODUCT.id,productSpec:structuredClone(PRODUCT),brandId:null,
+    customer:'',representative:'',po:'',ext:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
     inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
     variants:Object.fromEntries(PRODUCT.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},
@@ -76,9 +92,9 @@ export function useProduct(p){
   for(const key of Object.keys(PRODUCT))delete PRODUCT[key];
   Object.assign(PRODUCT,structuredClone(p));
 }
-export function activateJobProduct(j){useProduct(j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT);}
+export function activateJobProduct(j){const p=j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT;useProduct({...p,printProcess:productionMethod(j,p)});}
 export function applyProductToJob(j,p){
-  useProduct(p);j.productId=p.id;j.productSpec=structuredClone(p);
+  j.productId=p.id;j.productSpec=structuredClone(p);activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;
   j.status='Draft';j.revision++;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId='barrel';j.gapMm=undefined;
