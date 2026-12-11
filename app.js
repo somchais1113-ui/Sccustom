@@ -212,7 +212,7 @@ function workflowRibbon(){
         <span class="ribbon-job">${icon('file',16)} <b>${e(j.id)}</b></span>
         <span class="ribbon-status">${pill(j.status,j.customerApproved?'success':'warning')}</span>
         <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
-        <button type="button" class="outline-btn ribbon-save" data-action="save">${icon('save',17)} <span>บันทึกร่าง</span></button>
+        <button type="button" class="outline-btn ribbon-save" data-action="save" aria-label="บันทึกร่าง">${icon('save',17)} <span>บันทึกร่าง</span></button>
         <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
       </div>
     </div>

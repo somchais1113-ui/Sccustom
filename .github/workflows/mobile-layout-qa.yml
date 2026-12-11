@@ -1,0 +1,89 @@
+name: Mobile layout browser verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile-layout.css'
+      - '.github/workflows/mobile-layout-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium and WebKit test engines
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mobile-qa" --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/mobile-qa/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Check mobile viewport geometry
+        env:
+          QA_NODE_MODULES: ${{ runner.temp }}/mobile-qa/node_modules
+        run: |
+          python3 -m http.server 8472 --bind 127.0.0.1 &
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const {chromium, webkit, devices} = require(process.env.QA_NODE_MODULES + '/playwright');
+          const appUrl = 'http://127.0.0.1:8472/';
+          const sizes = [
+            {width:320,height:720}, {width:360,height:800}, {width:390,height:844},
+            {width:402,height:874}, {width:430,height:932}, {width:844,height:390}
+          ];
+          (async () => {
+            for (const engine of [webkit,chromium]) {
+              const browser = await engine.launch();
+              try {
+                for (const viewport of sizes) {
+                  const profile = engine === webkit ? devices['iPhone 13'] : devices['Pixel 7'];
+                  const page = await browser.newPage({...profile,viewport,reducedMotion:'reduce'});
+                  await page.route('**/*',route => route.request().url().startsWith(appUrl) ? route.continue() : route.abort());
+                  await page.goto(appUrl);
+                  await page.locator('#startup-splash').waitFor({state:'hidden'});
+                  const run = async (step) => {
+                    if (step !== 1) await page.locator('.workflow-tabs [data-step="'+step+'"]').click();
+                    await page.evaluate(() => scrollTo(0,0));
+                    const actual = await page.evaluate(() => {
+                      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+                      const header = rect('.topbar'), logo = rect('.rail-brand'), utilities = rect('.rail-footer');
+                      const brand = rect('.workflow-brand-first'), select = rect('.brand-select');
+                      const navigation = rect('.topnav');
+                      return {
+                        headerContainsContents: logo.top >= header.top-1 && logo.bottom <= header.bottom+1 &&
+                          utilities.top >= header.top-1 && utilities.bottom <= header.bottom+1 &&
+                          logo.right <= utilities.left+1 && utilities.right <= header.right+1,
+                        headerClearOfWorkflow: header.bottom <= brand.top+1,
+                        brandFits: select.right <= brand.right+1,
+                        navigationBottom: Math.abs(navigation.bottom-innerHeight) <= 1,
+                        pageFits: document.documentElement.scrollWidth <= innerWidth+1,
+                      };
+                    });
+                    for (const [name,pass] of Object.entries(actual)) {
+                      assert(pass,engine.name()+' '+viewport.width+'×'+viewport.height+' step '+step+' '+name);
+                    }
+                    await page.evaluate(() => scrollTo(0,document.documentElement.scrollHeight));
+                    const endFits=await page.evaluate(() => {
+                      const main=document.querySelector('.editor-page main');
+                      return main.getBoundingClientRect().bottom <= document.querySelector('.topnav').getBoundingClientRect().top+1;
+                    });
+                    assert(endFits,engine.name()+' '+viewport.width+'×'+viewport.height+' step '+step+' scrolls past bottom navigation');
+                    await page.evaluate(() => scrollTo(0,0));
+                  };
+                  for (const step of [1,3,2,4]) await run(step);
+                  console.log(engine.name()+' '+viewport.width+'×'+viewport.height+' — all four steps fit');
+                  await page.close();
+                }
+                const desktop=await browser.newPage({viewport:{width:1440,height:920},reducedMotion:'reduce'});
+                await desktop.route('**/*',route => route.request().url().startsWith(appUrl) ? route.continue() : route.abort());
+                await desktop.goto(appUrl);
+                assert(await desktop.evaluate(()=>getComputedStyle(document.querySelector('.topbar')).position==='fixed' && document.querySelector('.topbar').getBoundingClientRect().width<400),engine.name()+' desktop sidebar');
+              } finally { await browser.close(); }
+            }
+          })().catch(error=>{console.error(error);process.exitCode=1;});
+          JS
