@@ -2,7 +2,7 @@ import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhoto
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261211-requester01';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261211-aec01';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
@@ -217,7 +217,7 @@ function workflowRibbon(){
       </div>
     </div>
     <nav class="workflow-tabs" aria-label="Artwork steps">
-    ${steps.map(([name,sub],i)=>`<button type="button" class="workflow-tab ${currentIndex===i?'is-current':''} ${currentIndex>i?'is-completed':''}" data-action="goto-step" data-step="${WORKFLOW_STAGES[i]}" ${currentIndex===i?'aria-current="step"':''}>
+    ${steps.map(([name,sub],i)=>`<button type="button" class="workflow-tab ${currentIndex===i?'is-current':''} ${currentIndex>i?'is-completed':''}${i===currentIndex+1?' is-next':''}" data-action="goto-step" data-step="${WORKFLOW_STAGES[i]}" ${currentIndex===i?'aria-current="step"':''}>
        <span class="workflow-index">${currentIndex>i?icon('check',15):String(i+1).padStart(2,'0')}</span>
        <span class="workflow-tab-label"><strong>${name}</strong><small>${sub}</small></span>
     </button>`).join('')}
