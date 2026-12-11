@@ -491,6 +491,61 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
 @keyframes scc-drop-wave {0%{transform:scale(.68);opacity:.7}100%{transform:scale(1.55);opacity:0}}
 @keyframes scc-drop-arrive {from{transform:translateY(18px) scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.logo-drop-overlay,.studio-logo-drop{transition:none!important}.logo-drop-overlay.is-active .logo-drop-orbit>span,.logo-drop-overlay.is-active .logo-drop-mark{animation:none!important}}
-.product-spec-grid .product-sticker {grid-column:1/-1}
 .product-spec-grid .product-sticker dd {min-width:0;margin-left:0}
 .product-spec-grid .product-sticker select {width:100%;min-width:0;min-height:44px;padding:9px 12px;border:1px solid var(--op-border);border-radius:9px;background:var(--op-surface);color:var(--op-ink);font:inherit;font-weight:600}
+
+
+/* Clone preview status is intentionally compact and separate from print geometry. */
+.sticker-preview-status{margin:6px 0 0;font-size:.72rem;line-height:1.4;color:#557368}
+.sticker-preview-status[data-state="pending"]{color:#8a5b23}
+.sticker-preview-status[data-state="unavailable"]{color:#a45c19}
+[data-theme="dark"] .sticker-preview-status{color:#9bcbb7}
+[data-theme="dark"] .sticker-preview-status[data-state="pending"],[data-theme="dark"] .sticker-preview-status[data-state="unavailable"]{color:#ffcb93}
+.sticker-preview-status[hidden]{display:none}
+
+/* Workflow type scale: readable at desktop and able to wrap on compact screens. */
+.editor-page .workflow-tab .workflow-tab-label{min-width:0;white-space:normal}
+.editor-page .workflow-tab .workflow-tab-label strong{font-size:1rem;line-height:1.35;overflow-wrap:normal}
+.editor-page .workflow-tab .workflow-tab-label small{font-size:.73rem}
+.editor-page .workflow-brand-first .brand-first-head strong{font-size:1rem;line-height:1.35}
+.editor-page .workflow-brand-first .brand-first-head small{font-size:.76rem}
+.editor-page .workflow-brand-first .brand-settings select.brand-select{font-size:1rem}
+.profile-hub{margin-top:22px;padding-top:20px;border-top:1px solid #e1dce0}
+.profile-hub h3{font-size:1.05rem;margin:0 0 5px}
+.profile-hub p{margin:0 0 12px}
+.profile-note{font-size:.85rem}
+@media(max-width:900px){
+  .editor-page .workflow-tab .workflow-tab-label strong{font-size:.82rem;line-height:1.28}
+  .editor-page .workflow-tab{min-height:70px}
+  .editor-page .workflow-brand-first .brand-first-head strong{font-size:.88rem}
+}
+@media(max-width:480px){
+  .editor-page .workflow-tab .workflow-tab-label strong{font-size:.73rem}
+  .editor-page .workflow-tab{min-height:73px}
+}
+
+/* The two barrel photos share a scale and never reflect either source image. */
+.print-side-options { min-inline-size:0;border:0;padding:0;margin:0;color:inherit; }
+.print-side-options legend { padding:0;margin:0 0 5px;font-weight:700; }
+.print-side-options label {
+  display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;
+  gap:8px;padding:5px 0;cursor:pointer;font-size:.85rem;font-weight:600;line-height:1.45;
+}
+.print-side-options input[type="radio"] {
+  appearance:auto;inline-size:16px;block-size:16px;min-inline-size:0;min-block-size:0;
+  padding:0;margin:2px 0 0;accent-color:#2863d7;
+}
+.print-side-options small { color:var(--op-muted,inherit);font-size:inherit;font-weight:400; }
+
+.pen-side-comparison { display:grid;gap:clamp(18px,4vw,44px); }
+.pen-side-figure { margin:0;min-width:0; }
+.pen-side-figure .pen-preview { width:100%;max-width:none;margin:0; }
+.pen-side-figure figcaption {
+  display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;
+  margin-block-start:4px;padding:7px 10px;border-radius:6px;background:#f6f6f7;
+  color:#252525;font-size:.82rem;
+}
+.pen-side-dot { width:8px;height:8px;border:1.5px solid currentColor;border-radius:50%; }
+.pen-side-active { margin-inline-start:auto;color:#184d81;font-size:.75rem; }
+
+.pen-photo-flipped { transform:scaleY(-1); }

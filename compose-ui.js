@@ -23,7 +23,7 @@ export function compositionControls(j, options={}){
     </label>
     <div class="range-ends"><span>10%</span><span data-fit-value>${Number(j.fit)||94}%</span><span>100%</span></div>
     ${two?`<label class="studio-gap">ระยะระหว่างโลโก้กับข้อความ (มม.)<input type="number" data-part-gap min="${p.minGap}" max="${p.maxGap}" step="any" value="${p.parts.length===2?p.gap:Math.min(p.maxGap,Math.max(.8,p.minGap))}"></label>`:''}
-    <button class="outline-btn full" data-action="reset-position">จัดกึ่งกลางกรอบปลอดภัย</button>
+    <button class="outline-btn full studio-recenter" data-action="reset-position">จัดกึ่งกลางกรอบปลอดภัย</button>
     <details class="studio-disclosure" data-studio-disclosure="layout"${options.open?' open':''}>
       <summary>ปรับตำแหน่งเพิ่มเติม</summary>
       <div class="studio-details-body">

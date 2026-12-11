@@ -14,12 +14,12 @@
       // Injected by the server's Apps Script Properties. Do not change targetOrigin to '*'.
       var trustedParent = <?!= parentOriginJson ?>;
       var protocol = 'sccustom.hub.v1';
-      if (window.parent === window) return;
+      if (window.top === window) return;
       function reply(message) {
-        window.parent.postMessage(Object.assign({channel:protocol}, message), trustedParent);
+        window.top.postMessage(Object.assign({channel:protocol}, message), trustedParent);
       }
       window.addEventListener('message', function (event) {
-        if (event.source !== window.parent || event.origin !== trustedParent) return;
+        if (event.source !== window.top || event.origin !== trustedParent) return;
         var msg = event.data;
         if (!msg || msg.channel !== protocol || msg.type !== 'request' ||
             typeof msg.id !== 'string' || !/^[0-9a-f-]{16,64}$/.test(msg.id) ||

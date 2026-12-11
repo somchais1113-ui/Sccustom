@@ -45,6 +45,10 @@ for(const code of Object.keys(PACKS)){
   if(PACKS[code].length!==FIELDS.length)throw Error('Invalid translation pack: '+code);
 }
 const extras={
+  'เลือกสินค้า และใส่ข้อมูล':'Select product and enter details',
+  'เลือกสีด้ามปากกา':'Select pen colours',
+  'จัดวางอาร์ตเวิร์ค':'Place artwork',
+  'ตรวจแบบ / ส่งออก':'Review and export',
   'ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม':'Create and manage premium product artwork',
   'เลือกสินค้าและข้อมูลงาน':'Choose product and job information',
   'ตั้งค่าสีและรูปแบบสินค้า':'Configure product colours and variants',
@@ -137,7 +141,11 @@ Object.assign(extras,{
   'ข้อมูลคำสั่งงาน (Order Information)':'Order information',
   'ข้อมูลสินค้า (Product Master)':'Product Master',
   'ชื่อลูกค้า / บริษัท (Customer Name)':'Customer / company name',
-  'ผู้ประสานงาน (Representative)':'Representative',
+  'ผู้ขอใช้บริการ (Representative)':'Representative',
+  'รหัสแผนก (Department Code)':'Department Code',
+  'รหัสแผนก':'Department Code',
+  'ผู้ขอใช้บริการ':'Requester',
+  'ระบุรหัสแผนก':'Enter department code',
   'เลขที่ใบสั่งซื้อ (P.O. Number)':'P.O. number',
   'เลขอ้างอิง (EXT. / Reference)':'EXT. / Reference',
   'แบรนด์สินค้า (Brand)':'Product brand',
@@ -166,7 +174,7 @@ Object.assign(extras,{
   'ความยาวปากกา':'Pen length',
   'เลือกรุ่นเพื่อดูสเปกสินค้า':'Select a model to view its specifications',
   'พิมพ์ชื่อลูกค้า หรือชื่อบริษัท':'Enter a customer or company name',
-  'ระบุชื่อผู้ประสานงาน':'Enter the representative’s name',
+  'ระบุชื่อผู้ขอใช้บริการ':'Enter the representative’s name',
   'PO / เลขที่ใบสั่งซื้อ':'PO / purchase order number',
   'ประเภทหัวปากกา':'Nib type',
   'แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน':'No Product Master for this brand; add a product in Admin first',
@@ -298,4 +306,5 @@ export function applyUiLanguage(root){
     }
   }
 }
+
 

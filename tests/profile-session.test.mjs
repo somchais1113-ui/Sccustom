@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m}};
+test('display profile persists across refresh without granting any role; short-lived credentials stay in the current tab',async()=>{
+  globalThis.localStorage=store();globalThis.sessionStorage=store();
+  const auth=await import('../profile-auth.js?initial');
+  auth.rememberProfile({email:'owner@example.com',name:'Owner',role:'Admin'});
+  const resumed=await import('../profile-auth.js?reloaded');
+  assert.deepEqual(resumed.googleProfile(),{email:'owner@example.com',name:'Owner'});
+  const token=(expiry)=>'header.'+Buffer.from(JSON.stringify({exp:expiry})).toString('base64url')+'.signature';
+  const current=token(Math.floor(Date.now()/1000)+3600);
+  assert.ok(auth.rememberHubCredential(current));
+  assert.equal(resumed.restoreHubCredential(),current);
+  assert.ok(!JSON.stringify([...localStorage.m.values()]).includes(current));
+  assert.equal(auth.rememberHubCredential(token(1)),false);
+  assert.equal(resumed.restoreHubCredential(),'');
+  auth.rememberHubCredential(current);
+  resumed.signOutProfile();
+  assert.equal(resumed.googleProfile(),null);
+  assert.equal(resumed.restoreHubCredential(),'');
+  assert.equal((await import('../profile-auth.js?logout')).googleProfile(),null);
+});
