@@ -9,7 +9,7 @@ test('configured logo is selected for both A4 documents without affecting the up
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
-  for(const n of ['package.json','app.js','data.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js']){
+  for(const n of ['package.json','app.js','data.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
     await cp(join(root,n),join(dir,n),{recursive:true});
   }
   const config=join(dir,'config','brand-logos.js');
@@ -79,13 +79,40 @@ test('configured logo is selected for both A4 documents without affecting the up
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'1'}})}});
   assert.match(app.innerHTML,/data-sticker-handling/);
   assert.match(app.innerHTML,/ลอกสติ๊กเกอร์/);
-  for(const value of ['remove','keep']){
+  // Model browser Canvas while the shared pure pixel-clone logic is independently tested.
+  globalThis.Image=class {
+    set src(url){this.naturalWidth=970;this.naturalHeight=151;queueMicrotask(()=>this.onload());}
+  };
+  document.createElement=type=>{
+    assert.equal(type,'canvas');
+    return {width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(970*151*4)}),putImageData(){}}),
+      toDataURL:()=> 'data:image/png;base64,CLONEPREVIEW'};
+  };
+  const chooseSticker=async value=>{
     await listeners.change({target:{matches:sel=>sel==='[data-sticker-handling]',value}});
     assert.equal(JSON.parse(saved).jobs[0].stickerHandling,value);
+    await new Promise(resolve=>setTimeout(resolve,0));
+  };
+  await chooseSticker('remove');
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'2'}})}});
+  assert.match(app.innerHTML,/data:image\/png;base64,CLONEPREVIEW/);
+  assert.match(app.innerHTML,/ภาพจำลองลอกสติ๊กเกอร์/);
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'3'}})}});
+  assert.match(app.innerHTML,/data:image\/png;base64,CLONEPREVIEW/);
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
+  assert.match(app.innerHTML,/data:image\/png;base64,CLONEPREVIEW/);
+  for(const action of ['proof','prod-pdf']){
+    await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action}})}});
+    assert.match(html,/data:image\/png;base64,CLONEPREVIEW/);
+    assert.match(html,/ภาพจำลองลอกสติ๊กเกอร์/);
   }
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'1'}})}});
+  await chooseSticker('keep');
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'proof'}})}});
   assert.match(html,/ไม่ลอกสติ๊กเกอร์/);
+  assert.doesNotMatch(html,/CLONEPREVIEW/);
+  assert.match(html,/assets\/pen-sky.webp/);
   assert.equal(JSON.parse(saved).jobs[0].ackNotes,false);
 
   // Click and drag/drop use the same existing validated local upload path.
@@ -110,5 +137,6 @@ test('configured logo is selected for both A4 documents without affecting the up
   assert.match(app.innerHTML,/picker-logo.png/);
 
 });
+
 
 
