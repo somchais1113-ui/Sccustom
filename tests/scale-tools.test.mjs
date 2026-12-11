@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {CSS_PX_PER_MM,CALIBRATION_MM,mmToPx,calibratePxPerMm,rulerTicks,displaySignature,validLength} from '../scale-tools.js';
+test('50 mm calibration adjusts CSS pixel density from physical measurement',()=>{const r=calibratePxPerMm(CSS_PX_PER_MM,40);assert.equal(r,CSS_PX_PER_MM*1.25);assert.equal(mmToPx(CALIBRATION_MM,r),236.22);assert.equal(mmToPx(28.3,r),133.701);assert.throws(()=>calibratePxPerMm(r,0));assert.throws(()=>calibratePxPerMm(r,''));});
+test('ruler contains precise noninteger print area end and periodic millimetre ticks',()=>{const t=rulerTicks(28.3,5);assert.equal(t.at(0).pos,0);assert.equal(t.at(-1).pos,28.3);assert.equal(t.at(-1).major,true);assert(t.some(t=>t.pos===15&&t.major));assert.equal(rulerTicks(140,20).at(-1).pos,140);assert.deepEqual(rulerTicks(NaN),[]);assert.equal(validLength(100000),0);});
+test('DPR and zoom changes invalidate screen signature',()=>{assert.notEqual(displaySignature({devicePixelRatio:1}),displaySignature({devicePixelRatio:2}));assert.notEqual(displaySignature({visualViewport:{scale:1}}),displaySignature({visualViewport:{scale:1.2}}));});
