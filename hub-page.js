@@ -1,5 +1,5 @@
 import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
-import {createHubClient,validBridgeUrl} from './hub-client.js?v=20261211-nested01';
+import {createHubClient,validBridgeUrl} from './hub-client.js?v=20261211-isolated01';
 
 const el=id=>document.getElementById(id);
 let token='',actor=null,client=null;
