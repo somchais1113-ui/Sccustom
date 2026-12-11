@@ -1,4 +1,4 @@
-import {HUB_CONFIG} from './config/hub-config.js';
+import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
 import {createHubClient,validBridgeUrl} from './hub-client.js';
 
 const el=id=>document.getElementById(id);
@@ -101,3 +101,4 @@ async function start(){
   }catch(error){status(error.message,true);}
 }
 start();
+

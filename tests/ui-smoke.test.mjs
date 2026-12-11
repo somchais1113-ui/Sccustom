@@ -67,7 +67,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   const productCard=app.innerHTML.indexOf('class="order-product-card product-master"');
   assert.ok(orderCard>=0 && productCard>orderCard);
   assert.match(app.innerHTML.slice(orderCard,productCard),/data-field="customer".*?[\s\S]*data-field="representative"[\s\S]*data-field="po"[\s\S]*data-field="ext"/);
-  assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm[\s\S]*spec-review/);
+  assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
+  assert.doesNotMatch(app.innerHTML,/ต้องตรวจสอบสเปกโรงงาน/);
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/class="studio-shell"/);
   assert.match(app.innerHTML,/class="studio-workspace"[\s\S]*class="panel studio-preview"[\s\S]*class="panel studio-inspector"[\s\S]*class="panel studio-setup"/);
@@ -176,4 +177,5 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/ไม่ซิงก์อัตโนมัติ/);
   assert.match(app.innerHTML,/Import Project JSON/);
 });
+
 

@@ -45,6 +45,10 @@ for(const code of Object.keys(PACKS)){
   if(PACKS[code].length!==FIELDS.length)throw Error('Invalid translation pack: '+code);
 }
 const extras={
+  'เลือกสินค้า และใส่ข้อมูล':'Select product and enter details',
+  'เลือกสีด้ามปากกา':'Select pen colours',
+  'จัดวางอาร์ตเวิร์ค':'Place artwork',
+  'ตรวจแบบ / ส่งออก':'Review and export',
   'ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม':'Create and manage premium product artwork',
   'เลือกสินค้าและข้อมูลงาน':'Choose product and job information',
   'ตั้งค่าสีและรูปแบบสินค้า':'Configure product colours and variants',
@@ -298,4 +302,5 @@ export function applyUiLanguage(root){
     }
   }
 }
+
 

@@ -1,7 +1,5 @@
-// Public pilot configuration. Enter values only after Apps Script deployment.
-// OAuth Web Client ID and /exec URL are public IDs, NOT secrets.
-// Never commit access tokens, secrets, or customer data.
+// Public deployment URL and OAuth client ID. Neither is a secret.
 export const HUB_CONFIG=Object.freeze({
-  bridgeUrl:'',
-  googleWebClientId:''
+  bridgeUrl:'https://script.google.com/macros/s/AKfycbxXc7QDH3mmJIXpqs2nhV13za519_G7krzguwzBks7YkmdgcSjr6ONLZtcHZTe-udVbgA/exec',
+  googleWebClientId:'718054462669-973fu478fg305cq1hbhpb4rh6fs3t6ci.apps.googleusercontent.com'
 });

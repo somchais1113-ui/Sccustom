@@ -4,7 +4,7 @@ import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261211-method01';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
-import {googleProfile,signInProfile,signOutProfile} from './profile-auth.js';
+import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
@@ -106,11 +106,22 @@ function notify(message,bad=false){
 function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){if(isEngraving(job()))return 'Engraving';return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
+let verifiedHubRole='',roleCheckEpoch=0;
+async function verifyHubRole(){
+  const token=restoreHubCredential(), current=++roleCheckEpoch;
+  verifiedHubRole='';if(!token)return;
+  let client;try{
+    const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js')]);
+    client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
+    const actor=await client.request('auth.me',token);
+    if(current===roleCheckEpoch&&actor?.email===googleProfile()?.email){verifiedHubRole=actor.role;if(view==='profile')render();}
+  }catch{if(current===roleCheckEpoch&&view==='profile')render();}finally{client?.close();}
+}
 function profileNav(){
   const account=googleProfile(), label=account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
   return `<button type="button" class="rail-profile" data-action="go-view" data-view="profile" aria-label="${e(label)}" title="${e(label)}"${view==='profile'?' aria-current="page"':''}>
     <span class="profile-avatar" aria-hidden="true">${account?e(Array.from(account.name)[0]?.toUpperCase()||'G'):icon('user',20)}</span>
-    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?'บัญชี Google':'ใช้งานแบบ Guest'}</small></span>
+    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?(verifiedHubRole||'บัญชี Google'):'ใช้งานแบบ Guest'}</small></span>
   </button>`;
 }
 function accountPage(){
@@ -120,7 +131,7 @@ function accountPage(){
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
   :`<p>ตอนนี้ใช้งานแบบ Guest</p><button type="button" class="primary-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบด้วย Google</button>
   ${configured?'':`<details open><summary>ตั้งค่า Google OAuth Client ID</summary><p>ต้องใช้ Web Client ID ที่อนุญาตให้ใช้กับโดเมน SCCUSTOM</p><label>Google OAuth Client ID <input id="profile-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button type="button" class="outline-btn" data-action="profile-save-client">บันทึก Client ID</button></details>`}`}
-  <p class="profile-note">การเข้าสู่ระบบนี้ใช้แสดงโปรไฟล์เท่านั้น ไม่เพิ่มสิทธิ์ Admin ไม่เชื่อม Google Drive และไม่ย้ายงานจากเบราว์เซอร์เข้า Cloud</p></section></main>`;
+  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
 function header(){
   const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['reports','chart','รายงาน']];
@@ -173,7 +184,7 @@ function documentBrandHint(j){
 function sidebar(){const j=job(),steps=[['เลือกสินค้า',PRODUCT.brand+' / '+PRODUCT.model],['ตั้งค่าสีและรูปแบบ','สีด้าม / สีสกรีน'],['อัปโหลดและจัดวางโลโก้','ขนาดและตำแหน่งงานพิมพ์'],['ตรวจสอบและส่งออก','Proof / ไฟล์ผลิต']];return `<aside class="sidebar"><div class="side-head"><h3 id="workflow-heading">ขั้นตอนการสร้าง Artwork</h3><p>Guided production workflow</p></div><nav class="step-list" aria-labelledby="workflow-heading">${steps.map(([t,sub],i)=>`<button class="step ${step===i+1?'active':''}" data-action="goto-step" data-step="${i+1}"${step===i+1?' aria-current="step"':''}><span aria-hidden="true" class="step-number ${i+1<step?'done':''}">${i+1<step?icon('check',15):i+1}</span><span class="step-titles"><strong>${e(t)}</strong><small>${e(sub)}</small></span></button>`).join('')}</nav>${brandSelector(j)}<div class="tip-card"><div class="tip-card-title">${icon('info',18)} ข้อควรระวัง</div><p>${NOTICES[0]}</p><p>${NOTICES[1]}</p><p>งานพิมพ์รองรับสูงสุด 3 สี</p><button class="text-link" data-action="go-view" data-view="help">ดูข้อกำหนดทั้งหมด ${icon('arrow',14)}</button></div></aside>`;}
 function workflowRibbon(){
   const j=job(),logo=brandLogos.get(j.brandId);
-  const steps=[['เลือกสินค้า','Product'],['เลือกสีด้าม','Variants'],['จัดวาง Artwork','Design'],['ตรวจแบบ / ส่งออก','Export']];
+  const steps=[['เลือกสินค้า และใส่ข้อมูล','Product'],['เลือกสีด้ามปากกา','Variants'],['จัดวางอาร์ตเวิร์ค','Design'],['ตรวจแบบ / ส่งออก','Export']];
   return `<section class="workflow-ribbon" aria-label="Artwork workflow">
     <div class="workflow-topline">
     <div class="workflow-brand-first ${logo?'brand-ready':'brand-needs-selection'}">
@@ -318,7 +329,7 @@ function productStep(){
           ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
           <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
-        </dl>${stickerStatus(j)}<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':verified?'ยืนยันสเปกแล้ว':'ต้องตรวจสอบสเปกโรงงาน'}</span></p>`
+        </dl>${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
     </section>
@@ -672,12 +683,12 @@ app.addEventListener('click',async ev=>{
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());}finally{btn.disabled=false;}
+      try{await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());verifiedHubRole='';roleCheckEpoch++;}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
-    if(action==='profile-sign-out'){signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
+    if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();return;}
+    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(view==='profile')void verifyHubRole();return;}
     if(action==='goto-step'){
       artworkPreviewOpen=false;step=Number(btn.dataset.step);render();
       if(step===3)document.querySelector('#studio-heading')?.focus();
@@ -964,6 +975,7 @@ window.addEventListener?.('resize',onScaleViewport);
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 await brandLogos.initialize(document.baseURI);
 render();
+document.getElementById?.('startup-splash')?.classList?.add('startup-ready');
 
 app.addEventListener('keydown',ev=>{
   if(artworkPreviewOpen){
