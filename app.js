@@ -2,7 +2,7 @@ import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261211-method01';
-import {HUB_CONFIG} from './config/hub-config.js';
+import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile} from './profile-auth.js';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
@@ -113,7 +113,7 @@ function profileNav(){
   </button>`;
 }
 function accountPage(){
-  const account=googleProfile(), configured=HUB_CONFIG.googleWebClientId||getClientId();
+  const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
   return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / ACCOUNT</div><h1>โปรไฟล์</h1><p>เลือกเข้าสู่ระบบด้วย Google หรือกลับไปจัดแบบโดยไม่ต้องล็อกอิน</p></div><button type="button" class="outline-btn" data-action="go-view" data-view="editor">กลับไปจัดแบบ</button></div>
   <section class="panel profile-card" aria-labelledby="profile-account-title"><h2 id="profile-account-title">บัญชี Google</h2>
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
@@ -649,7 +649,7 @@ app.addEventListener('click',async ev=>{
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{await signInProfile(HUB_CONFIG.googleWebClientId||getClientId());}finally{btn.disabled=false;}
+      try{await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
     if(action==='profile-sign-out'){signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
