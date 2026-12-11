@@ -14,6 +14,13 @@ export const PRODUCT = {
     {id:'black',name:'ดำ',en:'Black',swatch:'#344050',photo:'assets/pen-black.webp'}
   ]
 };
+export const STICKER_HANDLING_OPTIONS=Object.freeze([
+  {value:'',label:'เลือกการจัดการฉลาก'},
+  {value:'remove',label:'ลอกสติ๊กเกอร์'},
+  {value:'keep',label:'ไม่ลอกสติ๊กเกอร์'}
+]);
+export function stickerHandling(job){return ['remove','keep'].includes(job?.stickerHandling)?job.stickerHandling:'';}
+export function stickerHandlingLabel(job){const value=stickerHandling(job);return value?STICKER_HANDLING_OPTIONS.find(o=>o.value===value).label:'ยังไม่ระบุ';}
 export const PRODUCTION_METHODS=Object.freeze(['Silkscreen','Engraving']);
 export function productionMethod(job,product=PRODUCT){
   const value=job?.productionMethod??job?.productSpec?.printProcess??product.printProcess;
@@ -51,7 +58,7 @@ export function newJob(){
   return {
     id:'ART-'+new Date().getFullYear()+'-'+Math.floor(Date.now()%1000000).toString().padStart(6,'0'),
     createdAt:new Date().toISOString(), modifiedAt:new Date().toISOString(), revision:1,
-    customer:'',representative:'',po:'',ext:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
+    customer:'',representative:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
     inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
     variants:Object.fromEntries(PRODUCT.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},
@@ -94,6 +101,7 @@ export function useProduct(p){
 }
 export function activateJobProduct(j){const p=j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT;useProduct({...p,printProcess:productionMethod(j,p)});}
 export function applyProductToJob(j,p){
+  if(j.productId!==p.id)j.stickerHandling='';
   j.productId=p.id;j.productSpec=structuredClone(p);activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;
@@ -103,3 +111,4 @@ export function proposedFilename(brandCode,model,variant,kind='side',type='web',
   const scrub=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   return [scrub(brandCode),scrub(model),scrub(variant),scrub(kind),scrub(type),scrub(version)].join('_')+'.'+scrub(ext);
 }
+
