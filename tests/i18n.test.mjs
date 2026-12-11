@@ -30,10 +30,14 @@ test('dialog has a selected state, meaningful labels and no external services',(
   try{
     changeLanguage('th');
     const html=languageDialog();
-    assert.equal((html.match(/data-action="language-select"/g)||[]).length,14);
+    const aec=html.match(/aria-labelledby="language-aec-title">([\s\S]+?)<\/section>/)[1];
+    const all=html.match(/aria-label="Website languages">([\s\S]+?)<footer/)[1];
+    assert.deepEqual([...aec.matchAll(/data-code="([a-z]+)"/g)].map(match=>match[1]),['th','my','vi']);
+    assert.equal((all.match(/data-action="language-select"/g)||[]).length,14);
     assert.match(html,/role="dialog" aria-modal="true"/);
     assert.match(html,/data-code="th" aria-pressed="true"/);
-    assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1);
+    assert.equal((aec.match(/aria-pressed="true"/g)||[]).length,1);
+    assert.equal((all.match(/aria-pressed="true"/g)||[]).length,1);
     assert.match(html,/role="group" aria-label="Website languages"/);
     assert.match(html,/Select your language/);
     assert.doesNotMatch(html,/translate\.google|fetch\(/);
