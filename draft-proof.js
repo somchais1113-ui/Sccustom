@@ -1,4 +1,4 @@
-import {prepareStickerPhotos} from './sticker-photo.js';
+import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
 import {downloadBlob} from './exporter.js';
@@ -127,9 +127,11 @@ export function draftPdfBlob(jpeg,width,height,audit=null){
 
 export async function downloadDraftProof(job,format){
   if(!['pdf','png'].includes(format))throw Error('ไฟล์ฉบับร่างรองรับ PDF หรือ PNG เท่านั้น');
-  const productId=PRODUCT.id,handling=job.stickerHandling,revision=job.revision;
-  await prepareStickerPhotos(job,{id:productId,variants:PRODUCT.variants.slice()},activeVariants(job));
-  if(PRODUCT.id!==productId||job.stickerHandling!==handling||job.revision!==revision)throw Error('งานเปลี่ยนระหว่างเตรียมรูป กรุณาดาวน์โหลดใหม่');
+  if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending'){
+    const productId=PRODUCT.id,handling=job.stickerHandling,revision=job.revision;
+    await prepareStickerPhotos(job,{id:productId,variants:PRODUCT.variants.slice()},activeVariants(job));
+    if(PRODUCT.id!==productId||job.stickerHandling!==handling||job.revision!==revision)throw Error('งานเปลี่ยนระหว่างเตรียมรูป กรุณาดาวน์โหลดใหม่');
+  }
   const audit=createExportAudit(job,'draft-'+format);
   const plan=draftProofPlan(job),canvas=await renderDraft(plan,format,audit);
   const blob=format==='png'?await embedPngExportAudit(await toBlob(canvas,'image/png'),audit):
