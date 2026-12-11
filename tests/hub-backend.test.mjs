@@ -9,6 +9,7 @@ import {validBridgeUrl,trustedBridgeOrigin,HUB_READ_ACTIONS} from '../hub-client
 const here=path.dirname(fileURLToPath(import.meta.url));
 const source=readFileSync(path.join(here,'../backend/apps-script/Code.gs'),'utf8');
 const clientId='12345-sccustom.apps.googleusercontent.com';
+const ownerEmail='pilot.owner@gmail.com';
 const folderId='1bp_m9McEoVVm3SysRLpvx9xpO-LUId64';
 const claims={
   aud:clientId,iss:'https://accounts.google.com',exp:String(Math.floor(Date.now()/1000)+3600),
@@ -26,9 +27,9 @@ const headers={
   SETTINGS:['key','value','description']
 };
 function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','Designer','active'],
-  job,tokenStatus=200,failDrive=false}={}){
+  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users}={}){
   const mockClaims={...claims,...claimOverrides};
-  const rowData={USERS:[user],JOBS:job?[job]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[]};
+  const rowData={USERS:users??[user],JOBS:job?[job]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[]};
   const sheets={};
   for(const [name,head] of Object.entries(headers)){
     sheets[name]={
@@ -41,7 +42,7 @@ function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','De
   const context={
     PropertiesService:{getScriptProperties:()=>({getProperty:name=>({
       GOOGLE_WEB_CLIENT_ID:clientId, SPREADSHEET_ID:'13OH6pmt-HdAOIzgrVa3IfB8dHttPaK7tfIwwDXzsC9g',
-      PROJECTS_FOLDER_ID:folderId
+      PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner
     })[name]||''})},
     UrlFetchApp:{fetch:()=>({getResponseCode:()=>tokenStatus,getContentText:()=>JSON.stringify(mockClaims)})},
     SpreadsheetApp:{openById:()=>ss},
@@ -129,4 +130,31 @@ test('bridge rejects wrong protocol, non-Google host and unsafe URLs',()=>{
   assert.equal(trustedBridgeOrigin('https://abc-script.googleusercontent.com'),true);
   assert.equal(trustedBridgeOrigin('https://evilscript.googleusercontent.com'),false);
   assert.equal(trustedBridgeOrigin('http://script.google.com'),false);
+});
+
+const ownerClaims={email:ownerEmail,hd:undefined};
+const ownerRow=[ownerEmail,'Pilot Owner','Admin','active'];
+test('only the verified configured Gmail with an active Admin record is allowed',()=>{
+  const result=request(makeContext({claimOverrides:ownerClaims,user:ownerRow}));
+  assert.equal(result.ok,true);
+  assert.equal(result.data.role,'Admin');
+  assert.equal(result.data.email,ownerEmail);
+  for(const user of [[...ownerRow.slice(0,3),'disabled'],[ownerEmail,'Pilot Owner','Sales','active'],['another@gmail.com','','Admin','active']]){
+    assert.equal(request(makeContext({claimOverrides:ownerClaims,user})).error.code,'FORBIDDEN');
+  }
+  assert.equal(request(makeContext({claimOverrides:ownerClaims,users:[ownerRow,ownerRow]})).error.code,'FORBIDDEN');
+});
+test('Gmail exception is exact and preserves verified-token requirements',()=>{
+  for(const patch of [
+    {email:'another@gmail.com'},{email:'pilotowner@gmail.com'},{email:'pilot.owner+alias@gmail.com'},{hd:'dhas.com'},
+    {aud:'wrong'},{iss:'https://not-google.example'},{exp:undefined},{exp:'invalid'},{exp:'1'},
+    {email_verified:false},{sub:undefined}
+  ]){
+    const email=patch.email??ownerEmail;
+    assert.equal(request(makeContext({claimOverrides:{...ownerClaims,...patch},user:[email,'','Admin','active']})).error.code,'UNAUTHENTICATED');
+  }
+});
+test('missing owner property fails closed and an organization Admin row does not override it',()=>{
+  assert.equal(request(makeContext({owner:''})).error.code,'NOT_CONFIGURED');
+  assert.equal(request(makeContext({user:['designer@dhas.com','','Admin','active']})).error.code,'FORBIDDEN');
 });

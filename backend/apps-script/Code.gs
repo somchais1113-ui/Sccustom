@@ -4,7 +4,7 @@
  * Never trust browser-provided emails, roles, file IDs or Google token claims.
  *
  * Script Properties (configured by administrator, never committed):
- * GOOGLE_WEB_CLIENT_ID, ALLOWED_PARENT_ORIGIN, SPREADSHEET_ID, PROJECTS_FOLDER_ID
+ * GOOGLE_WEB_CLIENT_ID, HUB_OWNER_EMAIL, ALLOWED_PARENT_ORIGIN, SPREADSHEET_ID, PROJECTS_FOLDER_ID
  *
  * Write actions remain deliberately disabled until Phase 3.3.
  */
@@ -36,10 +36,12 @@ function hubConfig_() {
   var p = PropertiesService.getScriptProperties();
   var config = {
     clientId: String(p.getProperty('GOOGLE_WEB_CLIENT_ID') || '').trim(),
+    ownerEmail: String(p.getProperty('HUB_OWNER_EMAIL') || '').trim().toLowerCase(),
     spreadsheetId: String(p.getProperty('SPREADSHEET_ID') || '').trim(),
     projectsFolderId: String(p.getProperty('PROJECTS_FOLDER_ID') || '').trim()
   };
   if (!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(config.clientId) ||
+      !/^[a-z0-9][a-z0-9.+_-]*@gmail\.com$/.test(config.ownerEmail) ||
       !/^[A-Za-z0-9_-]{15,}$/.test(config.spreadsheetId) ||
       !/^[A-Za-z0-9_-]{15,}$/.test(config.projectsFolderId)) {
     throw hubError_('NOT_CONFIGURED', 'Backend configuration is incomplete');
@@ -47,7 +49,7 @@ function hubConfig_() {
   return config;
 }
 
-function verifyIdentity_(idToken, clientId) {
+function verifyIdentity_(idToken, config) {
   if (typeof idToken !== 'string' || idToken.length < 100 || idToken.length > 4096 ||
       !/^[A-Za-z0-9._-]+$/.test(idToken)) {
     throw hubError_('UNAUTHENTICATED', 'Google sign-in required');
@@ -67,16 +69,22 @@ function verifyIdentity_(idToken, clientId) {
   var claims;
   try { claims = JSON.parse(result.getContentText()); }
   catch (err) { throw hubError_('UNAUTHENTICATED', 'Invalid Google identity response'); }
-  var email = String(claims.email || '').toLowerCase().trim();
+  if (!claims || typeof claims !== 'object' || Array.isArray(claims)) {
+    throw hubError_('UNAUTHENTICATED', 'Invalid Google identity response');
+  }
+  var email = typeof claims.email === 'string' ? claims.email.toLowerCase().trim() : '';
+  var owner = email === config.ownerEmail && (claims.hd == null || claims.hd === '');
+  var company = claims.hd === 'dhas.com' && /^[^@\s]+@dhas\.com$/.test(email);
+  var expiry = typeof claims.exp === 'number' || typeof claims.exp === 'string' ? Number(claims.exp) : NaN;
   var verified = claims.email_verified === true || claims.email_verified === 'true';
-  if (String(claims.aud) !== clientId ||
+  if (claims.aud !== config.clientId ||
       !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) ||
-      Number(claims.exp) <= Math.floor(Date.now()/1000) ||
-      !verified || claims.hd !== 'dhas.com' ||
-      !/^[^@\s]+@dhas\.com$/.test(email)) {
+      !Number.isSafeInteger(expiry) || expiry <= Math.floor(Date.now()/1000) ||
+      typeof claims.sub !== 'string' || !claims.sub.trim() || claims.sub.length > 255 ||
+      !verified || (!owner && !company)) {
     throw hubError_('UNAUTHENTICATED', 'Google identity not authorized for this organization');
   }
-  return { email: email, sub: String(claims.sub || '') };
+  return {email:email, sub:claims.sub, owner:owner};
 }
 
 function hubTable_(ss, name) {
@@ -98,13 +106,16 @@ function hubTable_(ss, name) {
 
 function hubActor_(ss, identity) {
   var users = hubTable_(ss,'USERS');
-  var active = users.filter(function(u) {
-    return String(u.email || '').trim().toLowerCase() === identity.email &&
-      String(u.status || '').trim().toLowerCase() === 'active' &&
-      HUB_ROLES.indexOf(String(u.role || '').trim()) !== -1;
+  var matched = users.filter(function(u) {
+    return String(u.email || '').trim().toLowerCase() === identity.email;
   });
-  if (active.length !== 1) throw hubError_('FORBIDDEN', 'Account is not an active approved Hub user');
-  return {email:identity.email,role:active[0].role,displayName:active[0].display_name || ''};
+  var user = matched[0];
+  var role = String(user && user.role || '').trim();
+  if (matched.length !== 1 || String(user.status || '').trim().toLowerCase() !== 'active' ||
+      HUB_ROLES.indexOf(role) === -1 || (role === 'Admin') !== identity.owner) {
+    throw hubError_('FORBIDDEN', 'Account is not an active approved Hub user');
+  }
+  return {email:identity.email,role:role,displayName:user.display_name || ''};
 }
 
 function hubSafeText_(v, max) {
@@ -211,7 +222,7 @@ function hubRpc(request) {
     var payload=request.payload == null ? {} : request.payload;
     if (typeof payload !== 'object' || Array.isArray(payload)) throw hubError_('BAD_REQUEST','Invalid payload');
     var config=hubConfig_();
-    var identity=verifyIdentity_(request.idToken,config.clientId);
+    var identity=verifyIdentity_(request.idToken,config);
     var ss=SpreadsheetApp.openById(config.spreadsheetId);
     var actor=hubActor_(ss,identity);
     var result;

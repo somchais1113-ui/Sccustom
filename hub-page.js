@@ -94,10 +94,10 @@ async function start(){
   try{
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
     const gsi=await waitForGIS();
-    gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,hd:'dhas.com',
+    gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,
       callback:onGoogleCredential,auto_select:false,ux_mode:'popup'});
     gsi.renderButton(el('sign-in'),{type:'standard',theme:'outline',size:'large',text:'signin_with',width:260});
-    status('พร้อมเข้าสู่ระบบ Google Workspace');
+    status('พร้อมเข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต');
   }catch(error){status(error.message,true);}
 }
 start();
