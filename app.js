@@ -151,7 +151,7 @@ function accountPage(){
 function header(){
   const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/sc-custom-lockup.png" alt="SC CUSTOM · Smart Artwork Studio · Version 2026" width="2009" height="2048" decoding="async"></a></div>
+    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/sc-custom-lockup-512.webp" alt="SC CUSTOM · Smart Artwork Studio · Version 2026" width="502" height="512" decoding="async"></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
@@ -1031,14 +1031,9 @@ app.addEventListener('pointercancel',ev=>{if(!drag||drag.id!==ev.pointerId)retur
 function onScaleViewport(){if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
 window.addEventListener?.('resize',onScaleViewport);
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
-await brandLogos.initialize(document.baseURI);
+// Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
-const startupSplash=document.getElementById?.('startup-splash');
-if(startupSplash){
-  const elapsed=globalThis.performance?.now?.()||0;
-  startupSplash.style.setProperty('--startup-exit-delay',`${Math.max(0,1120-elapsed)}ms`);
-  startupSplash.classList.add('startup-ready');
-}
+document.getElementById?.('startup-splash')?.classList.add('startup-ready');
 
 app.addEventListener('keydown',ev=>{
   if(artworkPreviewOpen){
@@ -1070,3 +1065,7 @@ app.addEventListener('keydown',ev=>{
 
 
 
+
+// Optional configured brand assets are verified after the first paint; retain document gates.
+await brandLogos.initialize(document.baseURI);
+if(BRANDS.some(brand=>brandLogos.status(brand.id)!=='unset')) render();

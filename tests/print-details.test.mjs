@@ -72,11 +72,12 @@ test('actual color count requires matching vector layers and distinct valid inks
   assert.equal(printInkSummary(newJob()).count,null);
 });
 
-test('refresh theme and control use a common 1.4 second target',()=>{
+test('refresh animation remains decorative and exits as soon as the app is ready',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
   assert.match(html,/startup-orbit 1\.4s/);
   assert.match(html,/startup-glint 1\.4s/);
-  assert.match(app,/1120-elapsed/);
-  assert.match(html,/startup-exit \.28s/);
+  assert.doesNotMatch(app,/1120-elapsed/);
+  assert.match(app,/classList.add\('startup-ready'\)/);
+  assert.match(html,/startup-exit \.16s/);
 });
