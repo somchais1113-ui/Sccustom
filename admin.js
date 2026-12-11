@@ -17,7 +17,7 @@ function draw(){const body=el('members');body.replaceChildren();el('count').text
     else{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='แก้ไข';b.disabled=!writeEnabled||busy;b.addEventListener('click',()=>openEditor(member));action.append(b);}
     body.append(row);
   }
-  el('add').disabled=!writeEnabled||busy;
+  setBusy(busy);
 }
 async function list(){const current=epoch,data=await rpc('members.list');if(current!==epoch||actor?.role!=='Admin')return;members=data.members||[];writeEnabled=data.writeEnabled===true;el('management').hidden=false;draw();status(writeEnabled?'พร้อมจัดการสมาชิก':'อ่านรายชื่อได้ · ยังไม่ได้เปิดสิทธิ์เขียนสมาชิกใน Apps Script');}
 function openEditor(member){if(!writeEnabled||busy||member?.protected)return;mode=member?'update':'add';el('editor-title').textContent=member?'แก้ไขสมาชิก':'เพิ่มสมาชิก';el('email').value=member?.email||'';el('email').readOnly=!!member;el('display-name').value=member?.displayName||'';el('role').value=member?.role||'Sales';el('member-status').value=member?.status==='disabled'?'disabled':'active';el('editor').hidden=false;el('display-name').focus();el('editor').scrollIntoView({block:'nearest'});}
