@@ -28,6 +28,9 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
   frame.title='SCCUSTOM Central Hub authenticated RPC';
   frame.setAttribute('aria-hidden','true');
   frame.hidden=true;
+  // The bridge is a public transport; identity is verified by Google ID token.
+  // On supporting browsers, an isolated iframe avoids multi-account cookie redirects.
+  frame.setAttribute('credentialless','');
   frame.referrerPolicy='no-referrer';
   // Apps Script wraps the actual HtmlService page in nested sandbox frames.
   // Only accept a source descended from this exact iframe, with a Google origin.
