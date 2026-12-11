@@ -1,4 +1,4 @@
-import {layoutFor} from './print-layout.js';
+import {layoutFor,artInkCount,artworkParts,artworkMode} from './print-layout.js';
 // SCCUSTOM | Editable product master and default template branding.
 // All six colourway examples below are visual DEMOS, not verified factory SKUs.
 export const PRODUCT = {
@@ -32,7 +32,7 @@ export function setProductionMethod(job,value){
   job.productionMethod=value;
   job.ackNotes=false;
   job.approvalLayoutKey=null;
-  job.printLocationId='barrel';
+  job.printLocationId=job.printSide==='standard'?'barrel-standard':'barrel';
   job.designReview=undefined;
   activateJobProduct(job);
   return true;
@@ -68,9 +68,39 @@ export function newJob(){
 }
 export const relFile = path => new URL(path,document.baseURI).href;
 export function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-export function ink(id){return INKS.find(i=>i.id===id)||INKS[0];}
+const PANTONE_PREFIX='pantone:';
+export function customPantoneId(code,hex=''){
+  const c=String(code??'').trim().toUpperCase().replace(/^PANTONE\s+/, '').replace(/\s+/g,' ');
+  if(!/^(?:[0-9]{2,4}|(?:WARM GRAY|COOL GRAY|BLACK|RED|BLUE|ORANGE|YELLOW|GREEN|VIOLET|PURPLE|MAGENTA|PINK|RUBINE RED|RHODAMINE RED|REFLEX BLUE|PROCESS BLUE|WARM RED)(?: [0-9]{1,2})?) [CU]$/.test(c))return null;
+  if(hex&&!/^#[a-f0-9]{6}$/i.test(hex))return null;
+  return PANTONE_PREFIX+c+(hex?':'+hex.toLowerCase():'');
+}
+export function ink(id){
+  const preset=INKS.find(i=>i.id===id);
+  if(preset)return {...preset,key:({black:'BLACK C',red:'186 C',blue:'300 C',orange:'165 C',green:'347 C'})[id]||id};
+  if(typeof id==='string'&&id.startsWith(PANTONE_PREFIX)){
+    const [code,color='']=id.slice(PANTONE_PREFIX.length).split(':');
+    if(customPantoneId(code,color)===id)return {id,key:code,name:'PANTONE '+code,short:code,hex:color||'#64748b',custom:true,previewHex:color};
+  }
+  return {id,key:null,name:'ยังไม่ระบุสีหมึก',short:'ยังไม่ระบุ',hex:'#9ca3af'};
+}
+export function inkSelection(job,id){
+  const slots=variantInks(job,id), keys=slots.map(v=>ink(v).key), distinct=new Set(keys.filter(Boolean));
+  return {count:distinct.size,valid:Number.isInteger(job.inkCount)&&job.inkCount>=1&&job.inkCount<=3&&keys.length===job.inkCount&&distinct.size===keys.length};
+}
 export function activeVariants(job){return PRODUCT.variants.filter(v=>job.variants?.[v.id]?.enabled);}
-export function variantInks(job,id){return (job.sameInk?job.sharedInks:job.variants[id].inks).slice(0,job.inkCount);}
+export function variantInks(job,id){const list=job.sameInk?job.sharedInks:job.variants?.[id]?.inks;return Array.isArray(list)?list.slice(0,Math.max(0,Math.min(3,Number(job.inkCount)||0))):[];}
+export function printInkSummary(job){
+  if(isEngraving(job))return {kind:'none',count:0,label:'ไม่ใช้หมึก',detail:'Engraving'};
+  const parts=artworkParts(job),selected=activeVariants(job);
+  const counts=selected.map(v=>inkSelection(job,v.id));
+  const known=parts.length===(artworkMode(job)==='both'?2:1)&&parts.every(p=>p.asset.vector&&!(p.kind==='logo'&&!(p.asset.palette||[]).length));
+  const layers=known?artInkCount(job):null;
+  const valid=counts.length>0&&counts.every(x=>x.valid);
+  const details=!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม':!known?'รอตรวจจำนวนสีจากไฟล์เวกเตอร์':layers!==job.inkCount?'ไฟล์เวกเตอร์มี '+layers+' ชั้นสี แต่ตั้งหมึกไว้ '+job.inkCount+' สี':'ตรวจจำนวนชั้นสีกับหมึกที่เลือกแล้ว';
+  if(!valid||!known||layers!==job.inkCount)return {kind:'review',count:null,label:'รอตรวจจำนวนสี',detail:details};
+  return {kind:'matched',count:layers,label:layers+' สีพิมพ์',detail:details};
+}
 export function logoSize(job){const {width,height}=position(job);return {width,height};}
 export function position(job){return layoutFor(job,PRODUCT);}
 export function safeFilename(value){return String(value||'artwork').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,75);}
@@ -101,11 +131,11 @@ export function useProduct(p){
 }
 export function activateJobProduct(j){const p=j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT;useProduct({...p,printProcess:productionMethod(j,p)});}
 export function applyProductToJob(j,p){
-  if(j.productId!==p.id)j.stickerHandling='';
+  if(j.productId!==p.id){j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
   j.productId=p.id;j.productSpec=structuredClone(p);activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;
-  j.status='Draft';j.revision++;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId='barrel';j.gapMm=undefined;
+  j.status='Draft';j.revision++;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId=j.printSide==='standard'?'barrel-standard':'barrel';j.gapMm=undefined;
 }
 export function proposedFilename(brandCode,model,variant,kind='side',type='web',version='v001',ext='webp'){
   const scrub=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');

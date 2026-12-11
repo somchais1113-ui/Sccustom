@@ -1,4 +1,4 @@
-import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving} from './data.js';
+import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving,printInkSummary} from './data.js';
 
 const VECTOR_TAGS=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line']);
 const SHAPE_TAGS=new Set(['path','rect','circle','ellipse','polygon','polyline','line']);
@@ -65,7 +65,7 @@ function coloredMarkup(asset,inks,layer,kind){
     const next=attrs.replace(/\b(fill|stroke)="(#[a-fA-F0-9]{6}|none)"/g,(part,attr,color)=>{
       if(color==='none')return part;
       const slot=kind==='text'?0:Math.max(0,palette.indexOf(color.toLowerCase()));
-      const nextColor=layer>=0&&slot!==layer?'none':inks[Math.min(slot,inks.length-1)]?.hex||'#111111';
+      const nextColor=layer>=0&&slot!==layer?'none':inks[slot]?.hex||color;
       return attr+'="'+nextColor+'"';
     });
     return '<'+tag+next+'>';
@@ -100,7 +100,7 @@ export function artworkSvg(job,variantId,layer=-1,opts={}){
     <rect x="0.025" y="0.025" width="${Math.max(0,w-.05)}" height="${Math.max(0,h-.05)}" fill="none" stroke="#64748b" stroke-width=".05"/>
     <rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none" stroke="#087bb7" stroke-width=".07" stroke-dasharray=".35 .2"/>
     </g>`:'';
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><title>${escapeHtml(job.id)} / ${escapeHtml(variantId)} / ${layer>=0?'Separation '+(layer+1):'Composite'}</title><desc>${engraving?'Engraving appearance preview only. Confirm factory dimensions and substrate before manufacture.':'Actual size 1:1 (mm). Spot color names documented in accompanying job file. Verify size, ink and separations before manufacturing.'}</desc>${content}${guides}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}"><title>${escapeHtml(job.id)} / ${escapeHtml(variantId)} / ${layer>=0?'Separation '+(layer+1):'Composite'}</title><desc>${engraving?'Engraving appearance preview only. Confirm factory dimensions and substrate before manufacture.':escapeHtml('1:1 (mm) · '+printInkSummary(job).label+' · '+(layer>=0?inks[layer]?.name||'':inks.map(i=>i.name).join(' / '))+' · RGB preview only; verify physical ink and separations.')}</desc>${content}${guides}</svg>`;
 }
 export function svgDataUri(s){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
 export function fileFromInput(file){
