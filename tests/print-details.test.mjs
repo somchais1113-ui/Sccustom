@@ -72,12 +72,13 @@ test('actual color count requires matching vector layers and distinct valid inks
   assert.equal(printInkSummary(newJob()).count,null);
 });
 
-test('refresh animation remains decorative and exits as soon as the app is ready',()=>{
+test('refresh uses the 1.4 second landing target and keeps the short exit fade',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
   assert.match(html,/startup-orbit 1\.4s/);
   assert.match(html,/startup-glint 1\.4s/);
-  assert.doesNotMatch(app,/1120-elapsed/);
+  assert.match(app,/landingDurationMs=1400/);
+  assert.match(app,/Math\.max\(0,landingDurationMs-exitDurationMs-elapsed\)/);
   assert.match(app,/classList.add\('startup-ready'\)/);
-  assert.match(html,/startup-exit \.16s/);
+  assert.match(html,/startup-exit \.2s/);
 });

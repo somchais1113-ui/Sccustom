@@ -524,3 +524,28 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
   .editor-page .workflow-tab .workflow-tab-label strong{font-size:.73rem}
   .editor-page .workflow-tab{min-height:73px}
 }
+
+/* The two barrel photos share a scale and never reflect either source image. */
+.print-side-options { min-inline-size:0;border:0;padding:0;margin:0;color:inherit; }
+.print-side-options legend { padding:0;margin:0 0 5px;font-weight:700; }
+.print-side-options label {
+  display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;
+  gap:8px;padding:5px 0;cursor:pointer;font-size:.85rem;font-weight:600;line-height:1.45;
+}
+.print-side-options input[type="radio"] {
+  appearance:auto;inline-size:16px;block-size:16px;min-inline-size:0;min-block-size:0;
+  padding:0;margin:2px 0 0;accent-color:#2863d7;
+}
+.print-side-options small { color:var(--op-muted,inherit);font-size:inherit;font-weight:400; }
+.print-side-options .print-side-note { margin:5px 0 0; }
+.pen-side-comparison { display:grid;gap:clamp(18px,4vw,44px); }
+.pen-side-figure { margin:0;min-width:0; }
+.pen-side-figure .pen-preview { width:100%;max-width:none;margin:0; }
+.pen-side-figure figcaption {
+  display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;
+  margin-block-start:4px;padding:7px 10px;border-radius:6px;background:#f6f6f7;
+  color:#252525;font-size:.82rem;
+}
+.pen-side-figure figcaption small { color:#545454;font-size:.78rem; }
+.pen-side-dot { width:8px;height:8px;border:1.5px solid currentColor;border-radius:50%; }
+.pen-side-active { margin-inline-start:auto;color:#184d81;font-size:.75rem; }

@@ -71,3 +71,14 @@
 @container order-product (max-width:330px) {
   .order-reference-fields,.product-spec-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Keep the side and sticker controls aligned on the last spec row. */
+.product-spec-card { container: product-spec / inline-size; }
+.product-spec-grid { align-items:start;gap:16px 18px; }
+.product-spec-grid .product-method dd,
+.product-spec-grid .product-sticker dd,
+.product-spec-grid .product-print-side dd { margin-block-start:6px; }
+.product-spec-card > .print-photo-editor { margin-block-start:14px; }
+@container product-spec (max-width:340px) {
+  .product-spec-grid { grid-template-columns:minmax(0,1fr); }
+}

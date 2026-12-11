@@ -31,8 +31,8 @@ export function clonePatchPixels(pixels,width,height,profile){
   return out;
 }
 export const PRINT_SIDE_OPTIONS=Object.freeze([
-  {value:'opposite', label:'ด้านข้างฝั่งตรงข้ามโลโก้เดิม'},
-  {value:'standard', label:'ด้านข้างฝั่งโลโก้เดิม'}
+  {value:'standard', label:'ฝั่งโลโก้เดิม', description:'ด้านที่มีโลโก้เดิม'},
+  {value:'opposite', label:'ฝั่งตรงข้ามโลโก้เดิม', description:'ด้านตรงข้ามโลโก้เดิม'}
 ]);
 export const printSide=job=>job?.printSide==='standard'?'standard':'opposite';
 export const printSideLabel=job=>PRINT_SIDE_OPTIONS.find(x=>x.value===printSide(job)).label;

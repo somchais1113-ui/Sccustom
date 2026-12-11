@@ -10,9 +10,10 @@ test('SC CUSTOM identity is used by favicon and optimized startup lockup',()=>{
   assert(readFileSync(new URL('../assets/sc-custom-favicon.png',import.meta.url)).length<20000);
   assert(readFileSync(new URL('../assets/sc-custom-lockup-512.webp',import.meta.url)).length<50000);
 });
-test('startup reveals workspace before optional assets and avoids forced waiting',()=>{
+test('startup renders before optional assets and caps the remaining animation wait',()=>{
   assert(app.indexOf("classList.add('startup-ready')")<app.indexOf('await brandLogos.initialize'));
-  assert.doesNotMatch(app,/1120-elapsed|startup-exit-delay/);
+  assert.match(app,/landingDurationMs=1400/);
+  assert.match(index,/performance\.mark\('sccustom-splash-start'\)/);
   assert.match(index,/media="print" onload="this.media='all'"/);
   assert.match(index,/onerror="showStartupFailure\(\)"/);
   assert.match(index,/setTimeout\(showStartupFailure,8000\)/);
