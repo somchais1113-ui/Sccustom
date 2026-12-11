@@ -1,4 +1,4 @@
-import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide,standardSidePhoto} from './sticker-photo.js';
+import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide} from './sticker-photo.js?v=20261211-flip01';
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
@@ -13,10 +13,10 @@ import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logo
 import {convertTextToOutlines} from './text-outline.js';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {downloadDraftProof} from './draft-proof.js?v=20261211-method01';
-import {artworkSheetPlan} from './artwork-sheet.js';
+import {downloadDraftProof} from './draft-proof.js?v=20261211-flip01';
+import {artworkSheetPlan} from './artwork-sheet.js?v=20261211-flip01';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=artwork-sheet-1';
+import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261211-flip01';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -243,8 +243,16 @@ function refreshStickerPhotos(j){
     el.dataset.state=state;el.hidden=state==='original';el.textContent=stickerPhotoMessage(state);
   });
 }
-function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(PRODUCT.model)}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.lengthMm} mm</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
-function pen(v,small=false){const j=job();return `<div class="pen-preview ${small?'mini':''}" role="img" aria-label="${e(printSideLabel(j))} · สี ${e(v.name)}"><img class="pen-photo" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="">${position(j).safe.locationId==='barrel'?`<img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="">`:''}</div>`;}
+function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(PRODUCT.model)}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.lengthMm} mm</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
+function pen(v,small=false,side=printSide(job())){
+  const j=job(),selected=side===printSide(j);
+  const showArtwork=selected&&['barrel','barrel-standard'].includes(position(j).safe.locationId);
+  const label=PRINT_SIDE_OPTIONS.find(option=>option.value===side).label;
+  return `<div class="pen-preview ${small?'mini':''}" role="img" aria-label="${e(label)} · สี ${e(v.name)}">
+    <img class="pen-photo${side==='standard'?' pen-photo-flipped':''}" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="">
+    ${showArtwork?`<img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="">`:''}
+  </div>`;
+}
 function actualArtwork(vId,{compact=false}={}){
   const j=job(),p=position(j),f=p.safe;
   return `<div class="actual-art-card"><div class="section-mini">พื้นที่งานพิมพ์ <span>หน่วยมิลลิเมตร</span></div>
@@ -316,23 +324,13 @@ const PRINT_SIDE_OPTIONS=Object.freeze([
 const printSideLabel=j=>PRINT_SIDE_OPTIONS.find(option=>option.value===printSide(j)).label;
 function sideChooser(j,{preview=false}={}){
   const side=printSide(j),group=preview?'preview-print-side':'product-print-side';
-  return `<fieldset class="print-side-options" aria-describedby="${group}-note">
+  return `<fieldset class="print-side-options">
     <legend>ด้านที่ต้องการพิมพ์</legend>
     ${PRINT_SIDE_OPTIONS.map(({value,label,description})=>`<label for="${group}-${value}">
       <input type="radio" id="${group}-${value}" name="${group}" value="${value}" data-print-side="1"${side===value?' checked':''}>
       <span>${e(label)} <small>(หรือ ${e(description)})</small></span>
     </label>`).join('')}
-    <p class="print-side-note" id="${group}-note">${side==='opposite'?'ใช้ภาพสินค้าฝั่งตรงข้ามโลโก้เดิม':'ใช้ภาพฝั่งโลโก้เดิมของสีที่แนบ'}</p>
   </fieldset>`;
-}
-function sidePhotoEditor(j){
-  if(printSide(j)!=='standard')return '';
-  const colors=PRODUCT.variants;
-  if(!colors.length)return '';
-  return `<div class="print-photo-editor"><label for="side-photo-variant">สีด้ามของภาพที่จะแนบ</label>
-    ${select(colors.map(v=>({value:v.id,label:v.name+(standardSidePhoto(j,PRODUCT,v)?' · มีภาพแล้ว':' · ยังไม่มีภาพ')})),j.selectedVariant,'id="side-photo-variant"')}
-    <label for="print-side-photo">แนบรูปฝั่งโลโก้เดิมของสีนี้ <input id="print-side-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-    <p class="print-side-note">บันทึกในร่างบนเบราว์เซอร์นี้ ไม่แทนที่ภาพต้นฉบับ และยังใช้ยืนยันตำแหน่งผลิตไม่ได้</p></div>`;
 }
 function productStep(){
   const j=job(),catalog=productCatalog(),brandName=pendingBrand||PRODUCT.brand;
@@ -372,7 +370,7 @@ function productStep(){
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
           <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
-        </dl>${sidePhotoEditor(j)}${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
+        </dl>${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
     </section>
@@ -420,7 +418,7 @@ function studioSaveLabel(){return localSaveState==='saved'?'บันทึก�
 function studioSetup(j,mode,variants,focused){
   return `<section class="panel studio-setup" aria-labelledby="studio-setup-title">
     <h2 id="studio-setup-title">ตั้งค่างาน</h2>
-    <div class="studio-segment">${sideChooser(j,{preview:true})}${sidePhotoEditor(j)}</div>
+    <div class="studio-segment">${sideChooser(j,{preview:true})}</div>
     <div class="studio-segment">
       <div class="studio-field-heading"><h3>รุ่นปากกา</h3><button class="text-link" data-action="goto-step" data-step="1">เปลี่ยนรุ่น</button></div>
       <strong>${e(PRODUCT.brand)} ${e(PRODUCT.model)}</strong><p class="small-footnote">${e(PRODUCT.type)} · ${e(PRODUCT.printProcess)}</p>
@@ -464,19 +462,17 @@ function physicalScale(j,focused){
   </div>`;
 }
 function printSideComparison(j,variant){
-  const selected=printSide(j),standardPhoto=standardSidePhoto(j,PRODUCT,variant);
+  const selected=printSide(j);
   const ruler=()=>scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)');
   return `<div class="pen-scale-wrap pen-side-comparison">
     ${['opposite','standard'].map(side=>{
       const original=side==='standard';
       const option=PRINT_SIDE_OPTIONS.find(item=>item.value===side);
-      const source=original?standardPhoto||'assets/pen-side-placeholder.svg':variant.photo;
-      const missing=original&&!standardPhoto;
       return `<figure class="pen-side-figure" data-pen-side="${side}">
         ${original?'':ruler()}
-        ${selected===side?pen(variant):`<div class="pen-preview"><img class="pen-photo" src="${e(relFile(source))}" alt=""></div>`}
+        ${pen(variant,false,side)}
         ${original?ruler():''}
-        <figcaption><span class="pen-side-dot" aria-hidden="true"></span><strong>${e(option.label)}</strong>${selected===side?'<span class="pen-side-active">ฝั่งที่เลือก</span>':''}${missing?'<small>ภาพไกด์ · ยังไม่มีรูปฝั่งนี้</small>':''}</figcaption>
+        <figcaption><span class="pen-side-dot" aria-hidden="true"></span><strong>${e(option.label)}</strong>${selected===side?'<span class="pen-side-active">ฝั่งที่เลือก</span>':''}</figcaption>
       </figure>`;
     }).join('')}
   </div>`;
@@ -495,10 +491,10 @@ function studioPreview(j,focused){
     </div>
     ${physical?physicalScale(j,focused):z?`<div class="studio-canvas studio-canvas-area">${actualArtwork(focused.id,{compact:true})}</div>`:
       `<div class="studio-canvas studio-canvas-product">
-        <div class="studio-canvas-cap"><span>${e(f.locationId==='barrel'?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'}</span></div>
+        <div class="studio-canvas-cap"><span>${e(['barrel','barrel-standard'].includes(f.locationId)?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'}</span></div>
         <div class="large-product studio-pen">${['barrel','barrel-standard'].includes(f.locationId)?printSideComparison(j,focused):`<div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div>`}</div>
       </div>`}
-    <div class="studio-preview-caption">${physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ตรวจตำแหน่งแบบในมุมขยายพื้นที่พิมพ์ · ยังไม่วางทับภาพฝั่งนี้จนกว่าจะมีพิกัดอ้างอิง':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
+    <div class="studio-preview-caption">${physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
   </section>`;
 }
 function studioInspector(j,mode){
@@ -663,7 +659,7 @@ function cleanArtworkAsset(asset){
 function validateImportedJob(obj,retainId=false){
   if(!obj?.variants||!obj?.logo||typeof obj.id!=='string')throw Error('Project JSON ไม่ถูกต้อง');
   const copy=structuredClone(obj);
-  // Imported photos are raster data only, and belong only to their product/color IDs.
+  // Keep legacy project data scoped to the matching product.
   if(copy.sidePhotos?.productId!==copy.productId)delete copy.sidePhotos;
   copy.logo=cleanArtworkAsset(copy.logo);
   copy.savedLogo=cleanArtworkAsset(copy.savedLogo);
@@ -959,16 +955,8 @@ app.addEventListener('change',async ev=>{
     }
     if(t.matches('[data-print-side]')){
       if(!t.checked||!PRINT_SIDE_OPTIONS.some(o=>o.value===t.value)||printSide(j)===t.value)return;
-      const focus=t.id;j.printSide=t.value;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.offsetX=0;j.offsetY=0;j.ackNotes=false;
+      const focus=t.id;j.printSide=t.value;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.ackNotes=false;
       normalizePlacement(j);afterCritical();document.getElementById(focus)?.focus?.({preventScroll:true});return;
-    }
-    if(t.matches('#print-side-photo')){
-      const file=t.files?.[0],id=document.querySelector('#side-photo-variant')?.value,productId=j.productId;
-      if(!file||printSide(j)!=='standard'||!PRODUCT.variants.some(v=>v.id===id))return;
-      const photo=await resizeProductImage(file);
-      if(j!==job()||j.productId!==productId||printSide(j)!=='standard')return;
-      if(!j.sidePhotos||j.sidePhotos.productId!==productId)j.sidePhotos={productId,photos:{}};
-      j.sidePhotos.photos[id]=photo.data;j.selectedVariant=id;afterCritical();return;
     }
     if(t.matches('[data-sticker-handling]')){
       if(!STICKER_HANDLING_OPTIONS.some(o=>o.value===t.value)||stickerHandling(j)===t.value)return;

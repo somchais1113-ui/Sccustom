@@ -1,9 +1,9 @@
-import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js';
+import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
 import {artworkParts, layoutFingerprint} from './print-layout.js';
 import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
-import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js';
+import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261211-flip01';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
 export function preflight(job){
@@ -118,7 +118,7 @@ function brandHeader(job){
   if(!logo)throw Error(BRAND_LOGO_REQUIRED);
   return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" class="brand-img"/>`;
 }
-function penLine(v,job){const raw=artworkSvg(job,v.id);return `<div class="pen-line"><div class="pen-photo"><img src="${escapeHtml(relFile(stickerPhoto(job,PRODUCT,v)))}" alt="${escapeHtml(v.en)}"/><div class="mark-overlay">${position(job).safe.locationId==='barrel'?raw:''}</div></div><span class="pen-name"><b>${escapeHtml(v.name)}</b> (${escapeHtml(v.en)})</span><span class="pen-qty">${Number(job.variants[v.id].qty||0).toLocaleString('en-US')} ด้าม</span></div>`;}
+function penLine(v,job){const raw=artworkSvg(job,v.id);return `<div class="pen-line"><div class="pen-photo"><img${printSide(job)==='standard'?' style="transform:scaleY(-1)"':''} src="${escapeHtml(relFile(stickerPhoto(job,PRODUCT,v)))}" alt="${escapeHtml(v.en)}"/><div class="mark-overlay">${['barrel','barrel-standard'].includes(position(job).safe.locationId)?raw:''}</div></div><span class="pen-name"><b>${escapeHtml(v.name)}</b> (${escapeHtml(v.en)})</span><span class="pen-qty">${Number(job.variants[v.id].qty||0).toLocaleString('en-US')} ด้าม</span></div>`;}
 function inkLegend(job){return activeVariants(job).map(v=>`<tr><td><span class="dot" style="background:${v.swatch}"></span>${escapeHtml(v.name)} / ${escapeHtml(v.en)}</td><td>${variantInks(job,v.id).map(x=>escapeHtml(ink(x).name)).join(' + ')}</td><td>${escapeHtml(job.variants[v.id].qty)}</td></tr>`).join('');}
 function printTemplate(job,mode){
   const active=activeVariants(job),first=active.find(v=>v.id===job.selectedVariant)||active[0];
@@ -133,7 +133,7 @@ function printTemplate(job,mode){
 </style></head><body><button id="proof-print" disabled>Print / Save as PDF</button><p id="proof-status" role="status" hidden></p><main class="sheet"><div class="top"><div class="brand">${brandHeader(job)}</div><div class="heading"><strong>${proof?'ARTWORK FOR '+escapeHtml(String(PRODUCT.printProcess).toUpperCase()):'PRODUCTION SPECIFICATION'}</strong><small>${proof?'CUSTOMER ARTWORK APPROVAL':'TECHNICAL DETAILS / NOT FINAL MACHINE VALIDATION'}</small></div></div><div class="darkstrip"></div>
 <section class="meta"><div><span class="label">Customer Name</span>${escapeHtml(job.customer)||'—'}</div><div><span class="label">Representative</span>${escapeHtml(job.representative)||'—'}</div><div><span class="label">P.O. Number</span>${escapeHtml(job.po)||'—'}</div><div><span class="label">EXT. / Reference</span>${escapeHtml(job.ext)||'—'}</div><div><span class="label">Product / Model</span>${escapeHtml(PRODUCT.name)} — ${escapeHtml(PRODUCT.nib)}</div><div><span class="label">Job / Revision / Date</span>${escapeHtml(job.id)} / Rev.${job.revision} / ${date}</div><div><span class="label">Print Process / Colours</span>${escapeHtml(PRODUCT.printProcess)} / ${escapeHtml(printInkSummary(job).label)}</div><div><span class="label">ด้านที่ต้องการพิมพ์</span>${escapeHtml(printSideLabel(job))}</div><div><span class="label">Sticker / ฉลากสินค้า</span>${escapeHtml(stickerHandlingLabel(job))}</div><div><span class="label">Total Quantity</span>${amount.toLocaleString('en-US')} ด้าม / ${active.length} variants</div></section>
 <h3 class="h">ACTUAL SIZE 1:1 — ARTWORK</h3><div class="actual"><div class="sz">${layout.safe.outerWidth} × ${layout.safe.outerHeight} mm (Maximum Print Area) · Safe ${layout.safe.width} × ${layout.safe.height} mm${layout.safe.verified?'':' (Preview only)'}</div>${actual}<div class="remark">SVG vector area above has real mm dimensions in printed output at 100%. Do not use Fit to Page.</div></div>
-<h3 class="h">PRODUCT PREVIEW — ${active.length} BARREL COLOUR${active.length>1?'S':''}</h3><div class="pens">${active.map(v=>penLine(v,job)).join('')}</div>${stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,active))?'<p class="remark">'+escapeHtml(stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,active)))+'</p>':''}
+${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต</p>':''}<h3 class="h">PRODUCT PREVIEW — ${active.length} BARREL COLOUR${active.length>1?'S':''}</h3><div class="pens">${active.map(v=>penLine(v,job)).join('')}</div>${stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,active))?'<p class="remark">'+escapeHtml(stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,active)))+'</p>':''}
 <h3 class="h">PRINT COLOUR & QUANTITY MAP</h3><table class="table"><thead><tr><th>Barrel colour</th><th>Ink colour(s) / Named reference</th><th>Qty</th></tr></thead><tbody>${inkLegend(job)}</tbody></table>
 <h3 class="h">IMPORTANT ARTWORK & PRINTING NOTES</h3><div class="notices">${NOTICES.map((n,i)=>`<div>${i+1}. ${escapeHtml(n)}</div>`).join('')}<div>Print separations, opaque white, trapping, screen line minimum and Pantone matching require factory prepress verification.</div></div>
 <div class="signrow"><div class="sign">${proof?'Customer Approval':'Prepared By'}<div class="dash"></div>Name / Date</div><div class="sign">${proof?'Sales Representative':'Production Preflight Approval'}<div class="dash"></div>Name / Date</div></div>
@@ -143,8 +143,6 @@ export function openPdfPrint(job,mode){
   if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending')throw Error('กำลังเตรียมภาพลอกสติ๊กเกอร์ กรุณารอสักครู่แล้วเปิด PDF อีกครั้ง');
   if(!brandLogos.get(job.brandId))throw Error(BRAND_LOGO_REQUIRED);
   if(mode==='proof'&&printInkSummary(job).kind==='review')throw Error('ตรวจจำนวนสีและสีหมึกก่อนออก Customer Proof ทางการ · ยังส่งออกฉบับร่างได้');
-  if(mode==='proof'&&printSide(job)==='standard'&&stickerPhotoSummary(job,PRODUCT,activeVariants(job))!=='side-original')
-    throw Error('แนบรูปฝั่งโลโก้เดิมให้ครบทุกสี และตรวจเรื่องเติมผิวก่อนออก Customer Proof ทางการ');
   const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
   if(mode!=='proof'&&isEngraving(job))throw Error('ยังไม่เปิดไฟล์ผลิต Engraving จนกว่าโรงงานจะยืนยันสเปก');
   const source=mode==='proof'?customerProofMarkup(artworkSheetPlan(job),escapeHtml,relFile):printTemplate(job,mode);

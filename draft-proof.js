@@ -1,9 +1,9 @@
-import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js';
+import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261211-flip01';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
-import {downloadBlob} from './exporter.js';
+import {downloadBlob} from './exporter.js?v=20261211-flip01';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
-import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261211-flip01';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
@@ -20,11 +20,18 @@ function loadImage(src){
 function toBlob(canvas,type,quality){
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('สร้างไฟล์ฉบับร่างไม่สำเร็จ')),type,quality));
 }
-function contained(ctx,img,x,y,w,h){
+function contained(ctx,img,x,y,w,h,flipY=false){
   const s=Math.min(w/img.naturalWidth,h/img.naturalHeight);
   const iw=img.naturalWidth*s,ih=img.naturalHeight*s;
-  ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
-  return [x+(w-iw)/2,y+(h-ih)/2,iw,ih];
+  const left=x+(w-iw)/2,top=y+(h-ih)/2;
+  if(flipY){
+    ctx.save();
+    ctx.translate(0,top*2+ih);
+    ctx.scale(1,-1);
+  }
+  ctx.drawImage(img,left,top,iw,ih);
+  if(flipY)ctx.restore();
+  return [left,top,iw,ih];
 }
 
 export async function renderDraft(plan,format='pdf',audit=null){
@@ -46,7 +53,7 @@ export async function renderDraft(plan,format='pdf',audit=null){
     ctx.fillStyle=color;ctx.font=weight+' '+size*k+'px Arial, Tahoma, sans-serif';
     ctx.textAlign=align;ctx.fillText(String(value),x*k,y*k,max*k);ctx.textAlign='left';
   };
-  const picture=(img,x,y,w,h)=>contained(ctx,img,x*k,y*k,w*k,h*k);
+  const picture=(img,x,y,w,h,flipY)=>contained(ctx,img,x*k,y*k,w*k,h*k,flipY);
   block(0,0,210,297,'#fff');
   // Separate outlined logo and title, matching the supplied example.
   box(8,8,65,27);box(78,8,124,27);
@@ -89,11 +96,11 @@ export async function renderDraft(plan,format='pdf',audit=null){
   }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
   if(plan.stickerPreviewNote)text(plan.stickerPreviewNote,105,149.5,{size:2.8,color:'#555',align:'center',max:190});
   rows.forEach(row=>{
-    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,row.h-1);
+    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,row.h-1,row.flipPhoto);
     if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
   });
   // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
-  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
+  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,plan.flipPhoto?'ภาพจำลองพลิกด้าม':'',format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
   text(notes.join(' · '),105,291.7,{size:2.55,color:'#494949',align:'center',max:194});
   if(audit)text('SCX Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT',105,295.2,{size:1.75,color:'#999',align:'center',max:194});
   return canvas;

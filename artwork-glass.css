@@ -536,7 +536,7 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
   padding:0;margin:2px 0 0;accent-color:#2863d7;
 }
 .print-side-options small { color:var(--op-muted,inherit);font-size:inherit;font-weight:400; }
-.print-side-options .print-side-note { margin:5px 0 0; }
+
 .pen-side-comparison { display:grid;gap:clamp(18px,4vw,44px); }
 .pen-side-figure { margin:0;min-width:0; }
 .pen-side-figure .pen-preview { width:100%;max-width:none;margin:0; }
@@ -545,6 +545,7 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
   margin-block-start:4px;padding:7px 10px;border-radius:6px;background:#f6f6f7;
   color:#252525;font-size:.82rem;
 }
-.pen-side-figure figcaption small { color:#545454;font-size:.78rem; }
 .pen-side-dot { width:8px;height:8px;border:1.5px solid currentColor;border-radius:50%; }
 .pen-side-active { margin-inline-start:auto;color:#184d81;font-size:.75rem; }
+
+.pen-photo-flipped { transform:scaleY(-1); }
