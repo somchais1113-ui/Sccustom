@@ -47,6 +47,11 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-code="ar"/);
   assert.match(app.innerHTML,/aria-expanded="true"/);
   assert.match(app.innerHTML,/role="group" aria-label="Website languages"/);
+  const aec=app.innerHTML.match(/<section class="language-aec"[\s\S]*?<\/section>/)?.[0];
+  const allLanguages=app.innerHTML.match(/aria-label="Website languages">([\s\S]*?)<footer/)?.[1];
+  assert.match(aec,/data-code="th"[\s\S]*🇹🇭[\s\S]*data-code="my"[\s\S]*🇲🇲[\s\S]*data-code="vi"[\s\S]*🇻🇳/);
+  assert.equal((allLanguages.match(/data-code=/g)||[]).length,14);
+  assert.match(allLanguages,/🇬🇧/);
   document.activeElement=modalButtons[0];
   listeners.keydown({key:'Tab',shiftKey:true,preventDefault(){}});
   assert.equal(document.activeElement,modalButtons[1]);
@@ -64,6 +69,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('language-select',{code:'th'});
   assert.equal(storage.get('sccustom-ui-language-v1'),'th');
   await click('goto-step',{step:'1'});
+  assert.match(app.innerHTML,/class="workflow-tab[^"]*is-next"[^>]*data-step="3"/);
   const orderCard=app.innerHTML.indexOf('class="order-product-card order-information"');
   const productCard=app.innerHTML.indexOf('class="order-product-card product-master"');
   assert.ok(orderCard>=0 && productCard>orderCard);
