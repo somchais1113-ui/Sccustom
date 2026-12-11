@@ -1,5 +1,5 @@
 // SCCUSTOM Central Hub — cross-origin iframe transport.
-// No Google tokens are written to localStorage, URL, console, or logs.
+// Never write Google tokens to localStorage, URL, console, or logs.
 export const HUB_CHANNEL='sccustom.hub.v1';
 export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list']);
 export const HUB_ADMIN_ACTIONS=Object.freeze(['members.list','members.save']);
@@ -22,28 +22,37 @@ export function trustedBridgeOrigin(origin) {
 }
 export function createHubClient({bridgeUrl,windowRef=window,documentRef=document,timeoutMs=18000}={}) {
   if(!validBridgeUrl(bridgeUrl)) throw Error('Central Hub URL ยังไม่ได้ตั้งค่า');
-  let closed=false, readyOrigin='', readyTimer, rejectReady;
+  let closed=false, readyOrigin='', readyWindow=null, readyTimer, rejectReady;
   const pending=new Map();
   const frame=documentRef.createElement('iframe');
   frame.title='SCCUSTOM Central Hub authenticated RPC';
   frame.setAttribute('aria-hidden','true');
   frame.hidden=true;
   frame.referrerPolicy='no-referrer';
+  // Apps Script wraps the actual HtmlService page in nested sandbox frames.
+  // Only accept a source descended from this exact iframe, with a Google origin.
+  function belongsToFrame(source){
+    try{for(let i=0;i<8&&source;i++){
+      if(source===frame.contentWindow)return true;
+      const parent=source.parent;if(parent===source)return false;source=parent;
+    }}catch{}
+    return false;
+  }
   const ready=new Promise((resolve,reject)=>{
     rejectReady=reject;
     readyTimer=setTimeout(()=>reject(Error('Central Hub ไม่ตอบสนอง กรุณาตรวจสอบ Deployment และบัญชี Google')),timeoutMs);
     function handler(event) {
-      if(closed || event.source!==frame.contentWindow ||
+      if(closed || !belongsToFrame(event.source) ||
         !trustedBridgeOrigin(event.origin) || !event.data ||
         event.data.channel!==HUB_CHANNEL) return;
       if(event.data.type==='ready'){
         if(readyOrigin) return;
-        readyOrigin=event.origin;
+        readyOrigin=event.origin;readyWindow=event.source;
         clearTimeout(readyTimer);
         resolve(true);
         return;
       }
-      if(event.data.type==='response' && readyOrigin===event.origin &&
+      if(event.data.type==='response' && readyOrigin===event.origin && readyWindow===event.source &&
          typeof event.data.id==='string' && pending.has(event.data.id)){
         const request=pending.get(event.data.id);
         pending.delete(event.data.id);
@@ -55,6 +64,8 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
     windowRef.addEventListener('message',handler);
     frame._hubListener=handler;
   });
+  // Allow callers to display readiness without an unhandled rejection before sign-in.
+  void ready.catch(()=>{});
   frame.src=bridgeUrl;
   documentRef.body.append(frame);
   function makeRequestId(){
@@ -64,6 +75,7 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
     return Array.from(c.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
   }
   return {
+    whenReady:()=>ready,
     async request(action,idToken,payload={}){
       if(closed)throw Error('Hub connection closed');
       if(!HUB_READ_ACTIONS.includes(action)&&!HUB_ADMIN_ACTIONS.includes(action))throw Error('Action not available');
@@ -77,7 +89,7 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
         },timeoutMs);
         pending.set(id,{resolve,reject,timer});
         // Target the verified iframe origin; never '*' for a credential-bearing message.
-        frame.contentWindow.postMessage({channel:HUB_CHANNEL,type:'request',id,
+        readyWindow.postMessage({channel:HUB_CHANNEL,type:'request',id,
           action,idToken,payload},readyOrigin);
       });
     },
@@ -92,3 +104,4 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
     }
   };
 }
+
