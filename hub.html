@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>SCCUSTOM | Central Hub Pilot</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<style>
+:root{font-family:system-ui,'Prompt',sans-serif;color:#212028;background:#f6f5f6}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input{font:inherit}
+main{max-width:1080px;margin:0 auto;padding:36px 24px 80px}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:42px;gap:18px}
+nav b{letter-spacing:.06em}nav a{color:#6d3546;text-decoration:none}
+h1{font-size:clamp(30px,4vw,49px);margin:0 0 12px;letter-spacing:-.04em}
+p{color:#68616b;line-height:1.65}.lead{max-width:670px}
+.card{background:white;border:1px solid #e7e2e5;border-radius:20px;padding:25px;margin-top:22px;box-shadow:0 8px 30px #29151f08}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;color:#8e5c6b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.stat{display:block;color:#765b69;font-size:13px;margin-top:8px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0}
+input{padding:12px 14px;border-radius:12px;border:1px solid #d4cbd0;min-width:240px;max-width:100%}
+button{border:0;border-radius:12px;background:#613446;color:white;padding:12px 18px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}button.secondary{background:#e9e3e6;color:#543141}
+.status{padding:12px 16px;border-radius:12px;background:#f4f1f2;color:#50434a;white-space:pre-wrap}
+.status.error{color:#8b2236;background:#fceef0}.muted{color:#777079;font-size:13px}
+.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #f0ecee}
+th{color:#786771;background:#f9f8f8;font-size:12px}td{max-width:220px;word-break:break-word}
+@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:20px 15px 60px}}
+</style>
+</head>
+<body>
+<main>
+<nav><b>SCCUSTOM <span class="muted">/ DHAS</span></b><a href="./">กลับไป Artwork Studio</a></nav>
+<div class="eyebrow">CENTRAL HUB · PHASE 3.2 · READ-ONLY PILOT</div>
+<h1>Artwork Central Hub</h1>
+<p class="lead">ทดสอบการเชื่อมต่อ Google Workspace, ตรวจสอบสิทธิ์ และค้นหางานจากฐานข้อมูลกลาง ส่วนการบันทึกและ Auto Save จะเปิดใน Phase 3.3 หลังทดสอบระบบ Revision แล้ว</p>
+<div class="grid">
+<section class="card">
+<h2>Google Workspace Sign-in</h2>
+<p>ใช้บัญชีที่ได้รับอนุญาตในแท็บ USERS ของฐานข้อมูลเท่านั้น</p>
+<div id="sign-in"></div>
+<div class="controls"><button id="sign-out" class="secondary" disabled>ออกจากระบบ</button></div>
+<div class="stat" id="actor">ยังไม่ได้เข้าสู่ระบบ</div>
+</section>
+<section class="card">
+<h2>Backend Connection</h2>
+<p>การตรวจสอบนี้ทำผ่าน Apps Script API และต้องผ่าน Authentication ก่อน</p>
+<button id="health" disabled>ตรวจสอบระบบ</button>
+<p id="health-result" class="muted">ยังไม่ได้ตรวจสอบ</p>
+</section>
+</div>
+<section class="card">
+<h2>Search Projects</h2>
+<p>อ่านข้อมูลจากแท็บ JOBS เท่านั้น ไม่สแกนไฟล์ Drive ทั้งหมด</p>
+<div class="controls"><input id="query" aria-label="ค้นหา Job" placeholder="Job ID / ลูกค้า / รุ่นสินค้า"><button id="search" disabled>ค้นหางาน</button></div>
+<div class="status" role="status" id="status">รอเชื่อมต่อ</div>
+<div class="table-scroll"><table><thead><tr><th>Job ID</th><th>Customer</th><th>Product</th><th>Status</th><th>Revision</th><th>Updated</th></tr></thead><tbody id="jobs"></tbody></table></div>
+</section>
+<p class="muted">Pilot: ห้ามนำข้อมูลลูกค้าจริงมาใช้จนกว่าจะจำกัดสิทธิ์ Google Drive และตรวจสอบการทำงานด้วยบัญชีจริง</p>
+</main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script type="module" src="./hub-page.js"></script>
+</body></html>
