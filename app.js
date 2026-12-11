@@ -32,7 +32,7 @@ function toggleVisualTheme(){
 
 const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
-let studioMode='product',localSaveState='idle',languageDialogOpen=false;
+let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
 // UI-only export feedback; never affects production approval.
 const draftExportStates=new WeakMap();
@@ -81,7 +81,10 @@ function icon(name,size=18){const paths={
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   open:'<path d="M14 3h7v7m0-7-9 9"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/>',
   file:'<path d="M5 2h9l5 5v15H5Z"/><path d="M14 2v6h5M8 13h8m-8 4h8"/>',
-  logo:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>'
+  logo:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>',
+  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'
 };return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.info}</svg>`;}
 function notify(message,bad=false){
   let t=document.querySelector('#toast');if(!t)return alert(message);
@@ -144,10 +147,19 @@ function workflowRibbon(){
   const j=job(),logo=brandLogos.get(j.brandId);
   const steps=[['เลือกสินค้า','Product'],['เลือกสีด้าม','Variants'],['จัดวาง Artwork','Design'],['ตรวจแบบ / ส่งออก','Export']];
   return `<section class="workflow-ribbon" aria-label="Artwork workflow">
+    <div class="workflow-topline">
     <div class="workflow-brand-first ${logo?'brand-ready':'brand-needs-selection'}">
       <div class="brand-first-head"><span class="brand-first-index">00</span><span><strong>แบรนด์หัวเอกสาร</strong><small>${logo?'พร้อมใช้กับเอกสารทางการ':'เลือกก่อนออก Customer Proof / Spec'}</small></span></div>
       ${logo?`<div class="brand-first-selected"><img src="${e(logo.url)}" alt=""><span>${e(logo.name)}</span></div>`:''}
       ${brandSelector(j,{showVisual:false})}
+    </div>
+      <div class="ribbon-context" role="group" aria-label="Job actions">
+        <span class="ribbon-job">${icon('file',16)} <b>${e(j.id)}</b></span>
+        <span class="ribbon-status">${pill(j.status,j.customerApproved?'success':'warning')}</span>
+        <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
+        <button type="button" class="outline-btn ribbon-save" data-action="save">${icon('save',17)} <span>บันทึกร่าง</span></button>
+        <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
+      </div>
     </div>
     <nav class="workflow-tabs" aria-label="Artwork steps">
     ${steps.map(([name,sub],i)=>`<button type="button" class="workflow-tab ${step===i+1?'is-current':''} ${step>i+1?'is-completed':''}" data-action="goto-step" data-step="${i+1}" ${step===i+1?'aria-current="step"':''}>
@@ -155,6 +167,7 @@ function workflowRibbon(){
        <span class="workflow-tab-label"><strong>${name}</strong><small>${sub}</small></span>
     </button>`).join('')}
     </nav>
+    <h1 class="visually-hidden" id="studio-heading" tabindex="-1">${step===3?'จัดแบบพิมพ์':'ขั้นตอนการสร้าง Artwork'}</h1>
   </section>`;
 }
 function jobTop(){const j=job();return `<div class="workspace-heading"><div><div class="eyebrow">SCCUSTOM / ARTWORK WORKSPACE</div><h1>${step===1?'เลือกสินค้าและข้อมูลงาน':step===2?'ตั้งค่าสีและรูปแบบสินค้า':step===3?'อัปโหลดและจัดวางโลโก้':'ตรวจสอบ Artwork และส่งออก'}</h1><p>${step===1?'กำหนดข้อมูลลูกค้าและสินค้าเพื่อเริ่มสร้างแบบ':step===2?'กำหนดสีด้าม จำนวน และสีสกรีนสำหรับงานนี้':step===3?'จัดวางโลโก้ให้อยู่ภายในพื้นที่พิมพ์จริง': 'ตรวจแบบและสร้างเอกสารจาก Template เดียวกัน'}</p></div><div class="heading-actions"><span class="job-code">Job: ${e(j.id)}</span>${pill(j.status,j.customerApproved?'success':'warning')}<button class="outline-btn" data-action="save">${icon('save',16)} บันทึกร่าง</button></div></div>`;}
@@ -189,24 +202,39 @@ function reviewSheetThumbnail(j,b){
   </div>`;
 }
 function templatePreview(){
-  const j=job(),brand=brandLogos.get(j.brandId),ready=canExportProduction(j);
-  const quickExports=step===4?'':`<div class="export-buttons" aria-label="Quick document exports">
-      <button data-action="proof" ${documentGate(j)} class="export-item export-proof"><span class="file-icon pdf">PDF</span><span><b>Customer Proof</b><small>${brand?'ตัวอย่างแบบสำหรับลูกค้า':'ต้องเลือกแบรนด์ก่อนเปิด'}</small></span>${icon('open',17)}</button>
-      <button data-action="prod-pdf" ${documentGate(j)} class="export-item export-spec"><span class="file-icon pdf">PDF</span><span><b>Production Spec</b><small>${brand?'รายละเอียดเพื่อเตรียมผลิต':'ต้องเลือกแบรนด์ก่อนเปิด'}</small></span>${icon('open',17)}</button>
-      <button data-action="prod-svg" class="export-item export-svg ${ready?'':'disabled'}" aria-disabled="${!ready}"><span class="file-icon svg">SVG</span><span><b>Artwork SVG</b><small>${ready?'เวกเตอร์ 1:1':'รอผ่าน Preflight'}</small></span>${icon('download',17)}</button>
-      <button data-action="prod-zip" class="export-item export-zip ${ready?'':'disabled'}" aria-disabled="${!ready}"><span class="file-icon zip">ZIP</span><span><b>Production ZIP</b><small>${ready?'แยกสี + Audit Log':'รอผ่าน Preflight'}</small></span>${icon('download',17)}</button>
-    </div>`;
-  return `<section class="template-preview panel" aria-label="Live Template Preview">
+  const j=job(),brand=brandLogos.get(j.brandId);
+  return `<section class="template-preview panel" aria-label="Artwork Document Preview">
     <div class="template-header">
-      <span><strong>ตัวอย่างเอกสาร</strong><small>Live Template Preview</small></span>
+      <span><strong>ตัวอย่างเอกสาร</strong><small>Artwork Document Preview</small></span>
+      <span class="preview-only-badge">${icon('eye',14)} Preview only</span>
     </div>
-    ${step===4?reviewSheetThumbnail(j,brand):`<div class="paper-mini">
-      <div class="paper-brand">${brandLogoSmall(brand)}</div>
-      <div class="paper-name"><strong>ARTWORK FOR SILKSCREEN</strong><small>Customer Name : ${e(j.customer||'...................................')}</small><small>Representative : ${e(j.representative||'........................')}</small></div>
-    </div>`}
-    ${quickExports}
-    ${step===4?'':documentBrandHint(j)}
+    ${reviewSheetThumbnail(j,brand)}
+    ${documentBrandHint(j)}
+    <p class="preview-print-note">ตัวอย่างบนหน้าจอไม่ใช่ไฟล์ผลิต · ตรวจขนาดจริงที่ PDF 100% และส่งให้ Prepress ตรวจอีกครั้ง</p>
   </section>`;
+}
+function artworkPreviewDialog(){
+  const j=job(),brand=brandLogos.get(j.brandId);
+  return `<div class="artwork-preview-overlay" data-artwork-preview-overlay>
+    <button type="button" class="artwork-preview-backdrop" data-action="close-preview" aria-label="ปิด Preview"></button>
+    <section class="artwork-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="artwork-preview-title">
+      <header class="artwork-preview-dialog-head">
+        <div><small>LIVE ARTWORK PREVIEW</small><h2 id="artwork-preview-title">ดูตัวอย่างเอกสาร</h2></div>
+        <button type="button" class="artwork-preview-close" data-action="close-preview" aria-label="ปิดหน้าต่าง Preview">${icon('x',20)}</button>
+      </header>
+      <div class="artwork-preview-dialog-body">
+        <div class="artwork-preview-paper">${reviewSheetThumbnail(j,brand)}</div>
+        <aside class="artwork-preview-summary">
+          <span class="preview-only-badge">${icon('eye',15)} PREVIEW ONLY</span>
+          <h3>${e(j.customer||'ยังไม่ระบุชื่อลูกค้า')}</h3>
+          <p>${e(PRODUCT.brand)} ${e(PRODUCT.model)} · Rev. ${e(j.revision)}</p>
+          <dl><div><dt>Job ID</dt><dd>${e(j.id)}</dd></div><div><dt>สถานะ</dt><dd>${e(j.status)}</dd></div><div><dt>ขนาด Artwork</dt><dd>${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm</dd></div></dl>
+          <p class="preview-notice">ภาพจำลองสำหรับตรวจองค์ประกอบเท่านั้น ไม่ใช่ PDF ขนาดจริงหรือไฟล์ Production</p>
+          <button type="button" class="primary-btn preview-go-export" data-action="goto-step" data-step="4">ไปหน้าตรวจแบบ / Export ${icon('arrow',17)}</button>
+        </aside>
+      </div>
+    </section>
+  </div>`;
 }
 function productStep(){
   const j=job(),catalog=productCatalog(),brandName=pendingBrand||PRODUCT.brand;
@@ -335,7 +363,6 @@ function logoEditor(){
   const j=job(),mode=artworkMode(j),variants=activeVariants(j);
   const focused=variants.find(v=>v.id===j.selectedVariant)||variants[0]||PRODUCT.variants[0];
   return `<div class="editor-page studio-page"><main class="studio-shell">
-    ${studioIdentity(j)}
     ${workflowRibbon()}
     <div class="studio-workspace">
       ${studioPreview(j,focused)}
@@ -368,7 +395,7 @@ function refreshDraftExport(){
 }
 function proofStep(){const j=job(),issues=preflight(j),a=activeVariants(j);return `<div class="review-grid"><section class="panel approval-panel"><div class="card-title-row"><h3 id="review-heading" tabindex="-1">ตรวจแบบและส่งออก</h3>${pill(issues.some(x=>x.level==='block')?'Action Required':issues.length?'Warnings':'Ready',issues.some(x=>x.level==='block')?'danger':issues.length?'warning':'success')}</div><div class="checks"><div class="check-line pass">${icon('check',16)} ขนาดแบบ: ${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm / กรอบใน ${position(j).safe.width} × ${position(j).safe.height} mm</div><div class="check-line pass">${icon('check',16)} จำนวนสีพิมพ์ ${j.inkCount} สี (สูงสุด 3)</div><div class="check-line pass">${icon('check',16)} เลือกสีด้าม ${a.length} สี</div>${issues.map(i=>`<div class="check-line ${i.level==='block'?'block':'warn'}">${icon('alert',16)} ${e(i.text)}</div>`).join('')}</div><div class="approval-box"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> อ่านและรับทราบข้อควรระวังทั้งหมดก่อนการ Export</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ยืนยันว่าลูกค้าอนุมัติ Artwork Revision ${j.revision} แล้ว</label><small>ช่องนี้เป็นการบันทึกสถานะโดย Sales ไม่ใช่ลายเซ็นดิจิทัลหรือการอนุมัติจากโรงงาน</small></div><div class="check-last">${canExportProduction(j)?pill('สามารถส่งออกไฟล์สำหรับ Prepress Review','success'):pill('Production Export ยังถูกล็อก','danger')}</div></section><section class="panel output-panel"><h3>Export Documents & Production</h3><p>ดาวน์โหลดฉบับร่างไว้ตรวจแบบได้โดยไม่ต้องเลือกแบรนด์หรือระบุชื่อลูกค้า</p><div class="output-actions draft-output" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PDF ฉบับร่าง</b><small>A4 · สำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button><button type="button" class="action-card" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}>${icon('download',21)}<span><b>ดาวน์โหลด PNG ฉบับร่าง</b><small>ภาพสำหรับตรวจแบบ ไม่ใช่ไฟล์ผลิต</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p><p class="export-section-label">เอกสารทางการและไฟล์ผลิต</p><p>Customer Proof ต้องเลือกแบรนด์ ส่วนไฟล์ผลิตจะปลดล็อกเมื่อผ่านเงื่อนไข</p><div class="output-actions"><button data-action="proof" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Customer Proof PDF</b><small>เปิดเอกสาร A4 เพื่อ Print / Save as PDF</small></span>${icon('arrow',17)}</button><button data-action="prod-pdf" ${documentGate(job())} class="action-card">${icon('file',24)}<span><b>Production Spec PDF</b><small>รายการสี ขนาด และข้อควรระวัง</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('layers',24)}<span><b>Production SVG 1:1</b><small>ไฟล์เวกเตอร์ตามหน่วย mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card ${!canExportProduction(j)?'disabled':''}">${icon('download',24)}<span><b>Production ZIP / Separations</b><small>Artwork แยกกลุ่มสีหมึก (สำหรับ Prepress)</small></span>${icon('download',17)}</button></div><div class="editor-warn">${icon('alert',17)} การพิมพ์ PDF ต้องเลือก 100% / Actual Size และปิด Fit to Page; ตรวจด้วยไม้บรรทัดและ Prepress ก่อนผลิต</div></section></div>`;}
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} บันทึกเฉพาะเบราว์เซอร์นี้ · ไม่ได้แชร์ข้ามเครื่อง</div><button type="button" class="outline-btn backup-job-btn" data-action="backup-current-job">${icon('download',15)} สำรอง Project JSON</button><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป : '+['','ตั้งค่าสีด้าม','อัปโหลดและจัดวางโลโก้','ตรวจสอบและส่งออก'][step]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
-function editor(){if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${jobTop()}${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:proofStep()}${bottomActions()}${templatePreview()}<div class="legal-inline">ระบบ Pilot: ตำแหน่งโลโก้ในภาพเป็นภาพจำลอง ต้องตรวจความถูกต้องของ Product Master, ตัวสินค้า และไฟล์เวกเตอร์ก่อนใช้ผลิตจริง</div></main></div>`;}
+function editor(){if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}<div class="legal-inline">ระบบ Pilot: ตำแหน่งโลโก้ในภาพเป็นภาพจำลอง ต้องตรวจความถูกต้องของ Product Master, ตัวสินค้า และไฟล์เวกเตอร์ก่อนใช้ผลิตจริง</div></main></div>`;}
 function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
 <div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card"><small>Draft</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>Sales-side record</span></div><div class="stat-card"><small>Product Masters</small><strong>${productCatalog().length}</strong><span>${CATALOG_BRANDS.length} แบรนด์ที่รองรับ</span></div></div>
 <div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${e(j.productSpec?.brand||'Quantum')} / ${e(j.productSpec?.model||'341224')}</small></td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
@@ -485,10 +512,13 @@ function render(){
     if(panel.open)studioPanels.add(panel.dataset.studioDisclosure);
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():help()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
+  document.documentElement.classList.toggle('artwork-preview-open',artworkPreviewOpen&&view==='editor');
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
   applyUiLanguage(app);
   if(languageDialogOpen){
     for(const child of app.children||[]){if(!child.matches('[data-language-overlay]'))child.inert=true;}
+  } else if(artworkPreviewOpen&&view==='editor'){
+    for(const child of app.children||[]){if(!child.matches('[data-artwork-preview-overlay]'))child.inert=true;}
   }
 }
 function copyProject(j){
@@ -503,19 +533,21 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='open-preview'){artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
+    if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}
     if(action==='toggle-theme'){toggleVisualTheme();render();return;}
     if(action==='backup-current-job'){copyProject(j);notify('ดาวน์โหลดไฟล์ JSON สำรองสำหรับเปิดงานต่อในเครื่องอื่นแล้ว');return;}
     if(action==='language-open'){languageDialogOpen=true;render();document.querySelector('.language-close')?.focus();return;}
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
-    if(action==='go-view'){view=btn.dataset.view;render();return;}
+    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();return;}
     if(action==='goto-step'){
-      step=Number(btn.dataset.step);render();
+      artworkPreviewOpen=false;step=Number(btn.dataset.step);render();
       if(step===3)document.querySelector('#studio-heading')?.focus();
       return;
     }
-    if(action==='prev-step'){step=Math.max(1,step-1);render();return;}
-    if(action==='next-step'){step=step===4?3:step+1;render();return;}
+    if(action==='prev-step'){artworkPreviewOpen=false;step=Math.max(1,step-1);render();return;}
+    if(action==='next-step'){artworkPreviewOpen=false;step=step===4?3:step+1;render();return;}
     if(action==='save'){
       const ok=persist();refreshStudioSave();
       if(!ok)return;
@@ -740,6 +772,21 @@ await brandLogos.initialize(document.baseURI);
 render();
 
 app.addEventListener('keydown',ev=>{
+  if(artworkPreviewOpen){
+    if(ev.key==='Escape'){
+      ev.preventDefault();artworkPreviewOpen=false;render();
+      document.querySelector('[data-action="open-preview"]')?.focus();return;
+    }
+    if(ev.key==='Tab'){
+      const actions=Array.from(document.querySelectorAll('.artwork-preview-dialog button:not([disabled])'));
+      if(!actions.length)return;
+      const first=actions[0],last=actions[actions.length-1],active=document.activeElement;
+      if(!actions.includes(active)||(ev.shiftKey&&active===first)||(!ev.shiftKey&&active===last)){
+        ev.preventDefault();(ev.shiftKey?last:first).focus();
+      }
+    }
+    return;
+  }
   if(!languageDialogOpen)return;
   if(ev.key==='Escape'){ev.preventDefault();languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
   if(ev.key!=='Tab')return;
