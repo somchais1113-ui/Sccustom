@@ -1,0 +1,347 @@
+/* SCCUSTOM — Artwork Review 2.4
+   Navigation + document UI only. Never modify artwork geometry, printing metrics,
+   validation or export-generation logic. Static and high-contrast, no motion. */
+:root { --artwork-glass-edge:rgba(132,63,86,.19); }
+.visually-hidden {
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
+  margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;border:0!important;
+}
+
+/* Persistent, truly translucent workflow bar. Sidebar remains fixed independently. */
+.editor-page .workflow-ribbon {
+  position:sticky;top:12px;z-index:36;isolation:isolate;
+  display:flex;flex-direction:column;gap:7px;
+  margin:0 0 20px;padding:9px;
+  border:1px solid var(--artwork-glass-edge);
+  border-radius:20px;
+  background:rgba(255,255,255,.76)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.55);
+  backdrop-filter:blur(24px) saturate(1.55);
+  box-shadow:0 16px 40px rgba(54,30,46,.12),inset 0 1px rgba(255,255,255,.85)!important;
+}
+.editor-page .workflow-ribbon:before {
+  content:"";position:absolute;inset:1px;border-radius:19px;
+  background:linear-gradient(130deg,rgba(255,255,255,.44),transparent 58%);
+  pointer-events:none;z-index:-1;
+}
+.editor-page .workflow-topline {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:stretch;gap:10px;min-width:0;
+}
+.editor-page .workflow-brand-first {
+  min-width:0;min-height:62px;margin:0;padding:7px 11px;gap:10px;
+  border:1px solid rgba(151,91,103,.15);border-radius:13px;
+  background:rgba(255,255,255,.56)!important;
+}
+.editor-page .workflow-brand-first.brand-ready {
+  border-color:rgba(30,137,100,.27);
+  background:rgba(239,250,244,.66)!important;
+}
+.editor-page .workflow-brand-first .brand-first-head {
+  min-width:0;max-width:188px;flex:0 0 auto;gap:8px;
+}
+.editor-page .brand-first-index {
+  width:32px;height:32px;flex-basis:32px;border-radius:10px;
+  background:#a52037;color:#fff;font-size:.74rem;
+}
+.editor-page .workflow-brand-first .brand-first-head strong {font-size:.87rem}
+.editor-page .workflow-brand-first .brand-first-head small {font-size:.7rem;line-height:1.3}
+.editor-page .workflow-brand-first .brand-settings {min-width:132px;max-width:300px;flex:1 1 140px}
+.editor-page .workflow-brand-first .brand-settings select.brand-select {
+  min-height:40px;font-size:.88rem;max-width:100%;padding:7px 10px;
+  background:rgba(255,255,255,.92);border-radius:9px;
+}
+.editor-page .brand-first-selected {max-width:138px;margin-left:auto}
+.editor-page .brand-first-selected span {max-width:77px;font-size:.7rem}
+.editor-page .brand-first-selected img {max-width:52px;max-height:34px}
+.editor-page .ribbon-context {
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  padding:6px 7px 6px 10px;min-height:62px;min-width:0;
+  border:1px solid rgba(146,93,110,.14);border-radius:13px;
+  background:rgba(255,255,255,.57);
+}
+.editor-page .ribbon-job {
+  display:inline-flex;gap:6px;align-items:center;min-width:0;
+  padding:0 7px;color:#5b4351;font-size:.75rem;white-space:nowrap;
+}
+.editor-page .ribbon-job svg{flex:0 0 auto;color:#956577}
+.editor-page .ribbon-job b{max-width:164px;overflow:hidden;text-overflow:ellipsis}
+.editor-page .ribbon-context .pill{padding:5px 9px;font-size:.76rem}
+.editor-page .ribbon-save-state {display:none;font-size:.74rem;color:#687785;white-space:nowrap}
+.editor-page .ribbon-save,.editor-page .ribbon-preview {
+  min-height:43px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:8px 12px;white-space:nowrap;border-radius:10px;font-weight:800;
+  font-size:.84rem;line-height:1.2;box-shadow:none;
+  transition:background-color .15s,border-color .15s,color .15s;
+  transform:none!important;animation:none!important;
+}
+.editor-page .ribbon-save {background:rgba(255,255,255,.83);border:1px solid #dbcfd3;color:#604655}
+.editor-page .ribbon-save:hover {background:#fff6f7;border-color:#c89ba8}
+.editor-page .ribbon-preview {
+  background:#862438;color:#fff;border:1px solid #862438;
+}
+.editor-page .ribbon-preview svg {color:#fff}
+.editor-page .ribbon-preview:hover {background:#6a1b30;border-color:#6a1b30}
+.editor-page .workflow-tabs {gap:6px;min-width:0;padding-top:1px}
+.editor-page .workflow-tab {
+  min-height:62px;gap:8px;padding:8px 10px;
+  background:rgba(255,255,255,.64);border:1px solid rgba(167,169,179,.21);
+  border-radius:11px;animation:none!important;
+}
+.editor-page .workflow-tab.is-current {
+  background:rgba(252,233,235,.83);
+  color:#8f1c31;border-color:#df9aa7;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8)!important;
+}
+.editor-page .workflow-tab.is-completed {background:rgba(234,247,239,.78);border-color:#b7dfc7}
+.editor-page .workflow-tab .workflow-index {
+  width:32px;height:32px;flex-basis:32px;box-shadow:none!important;
+}
+.editor-page .workflow-tab .workflow-tab-label strong{font-size:.85rem;line-height:1.28}
+.editor-page .workflow-tab .workflow-tab-label small{font-size:.68rem;letter-spacing:.02em}
+.editor-page .workspace {padding-top:22px}
+.editor-page .studio-shell {padding-top:20px}
+.editor-page [tabindex="-1"],.editor-page .studio-disclosure {
+  scroll-margin-top:165px;
+}
+
+/* Show the full artwork sheet only at the final export step. Never show
+   the old empty-brand miniature and four duplicate export shortcuts. */
+.review-stage {
+  display:grid;grid-template-columns:minmax(290px,.84fr) minmax(0,1.4fr);
+  gap:17px;align-items:start;
+}
+.review-stage>.template-preview {
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+  min-width:0;margin:0;padding:20px;
+  border-radius:21px;border:1px solid #e3e0e4;
+}
+.review-stage>.template-preview .template-header {
+  width:100%;margin:0;align-items:center;gap:10px;
+}
+.review-stage>.template-preview .review-sheet-mini {
+  width:100%;max-width:485px;min-width:0;
+}
+.review-stage>.template-preview .preview-print-note {
+  width:100%;margin:0;font-size:.78rem;line-height:1.6;color:#6f6973;
+}
+.preview-only-badge {
+  display:inline-flex;align-items:center;gap:6px;
+  border-radius:99px;padding:6px 10px;font-size:.7rem;letter-spacing:.035em;
+  font-weight:800;text-transform:uppercase;white-space:nowrap;
+  color:#6c4360;background:#f5eaf2;border:1px solid #ead7e6;
+}
+.review-stage>.template-preview .preview-only-badge {margin-left:auto}
+.review-stage>.review-grid {
+  display:flex;flex-direction:column;gap:16px;min-width:0;
+}
+.review-stage>.review-grid .output-panel {order:0}
+.review-stage>.review-grid .approval-panel {order:1}
+.review-stage .output-panel,.review-stage .approval-panel{
+  min-height:0;padding:21px;border-radius:20px;
+}
+.review-stage .output-panel h3 {font-size:1.18rem;margin-bottom:6px}
+.review-stage .output-panel .export-card-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;
+}
+.review-stage .output-panel .export-card {
+  --export-accent:#77506f;--export-soft:#f9f2f7;
+  display:flex;align-items:center;gap:11px;
+  padding:15px 11px;min-width:0;min-height:90px;
+  border-radius:15px;border:1px solid #e8e3e8;
+  background:linear-gradient(125deg,var(--export-soft),rgba(255,255,255,.93));
+  color:var(--export-accent);text-align:left;
+  box-shadow:none;transform:none!important;animation:none!important;
+  transition:background-color .15s,border-color .15s,box-shadow .15s!important;
+}
+.review-stage .output-panel .export-card:hover:not(:disabled) {
+  background:var(--export-soft);border-color:var(--export-accent);
+  box-shadow:0 5px 16px rgba(75,43,57,.08);
+}
+.review-stage .output-panel .export-card .export-icon-badge {
+  flex:0 0 43px;width:43px;height:43px;display:grid;place-items:center;
+  border-radius:12px;color:var(--export-accent);
+  background:rgba(255,255,255,.76);
+  border:1px solid currentColor;
+}
+.review-stage .output-panel .export-card>span:nth-child(2){min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.review-stage .output-panel .export-card b {font-size:.9rem;color:#30313d;line-height:1.35}
+.review-stage .output-panel .export-card small {font-size:.75rem;color:#69707c;line-height:1.45}
+.review-stage .output-panel .export-card>svg:last-child {flex:0 0 auto;color:var(--export-accent)}
+.review-stage .export-card--draft-pdf {--export-accent:#b12b3e!important;--export-soft:#fff2f3!important}
+.review-stage .export-card--draft-png {--export-accent:#7850af!important;--export-soft:#f6f2ff!important}
+.review-stage .export-card--proof {--export-accent:#a82d43!important;--export-soft:#fff3f4!important}
+.review-stage .export-card--spec {--export-accent:#a16d23!important;--export-soft:#fff8ef!important}
+.review-stage .export-card--svg {--export-accent:#315fae!important;--export-soft:#f0f5ff!important}
+.review-stage .export-card--zip {--export-accent:#1c8665!important;--export-soft:#effbf6!important}
+.review-stage .output-panel .export-card.disabled{
+  opacity:.75;box-shadow:none;
+}
+.review-stage .output-panel .draft-export-status{
+  margin:8px 0 16px;font-size:.81rem;
+}
+.review-stage .output-panel .export-section-label {
+  border-top:1px solid #e8e7ec;padding-top:15px;
+  font-size:.9rem;font-weight:800;
+}
+.review-stage .approval-panel .check-line{
+  border-radius:11px;padding:10px 12px;line-height:1.5;
+}
+.review-stage .approval-panel .check-line.pass{background:#ebf7f1;color:#187452}
+.review-stage .approval-panel .check-line.warn{background:#fff8ec;color:#946122}
+.review-stage .approval-panel .check-line.block{background:#fff1f2;color:#ae283b}
+
+/* Preview opened by a REAL button: a focus-managed overlay showing the same
+   live proof thumbnail the final review uses. It does not export files. */
+html.artwork-preview-open,html.artwork-preview-open body{overflow:hidden!important}
+.artwork-preview-overlay{
+  position:fixed;inset:0;z-index:110;
+  display:grid;place-items:center;padding:24px;
+}
+.artwork-preview-backdrop{
+  position:absolute;inset:0;width:100%;height:100%;border:0;
+  border-radius:0;background:rgba(18,15,23,.67);
+  -webkit-backdrop-filter:blur(11px);backdrop-filter:blur(11px);
+}
+.artwork-preview-dialog{
+  position:relative;z-index:1;display:flex;flex-direction:column;
+  width:min(1030px,100%);max-height:calc(100dvh - 48px);
+  overflow:auto;overscroll-behavior:contain;
+  border-radius:24px;background:#fcfbfc;color:#26222a;
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 26px 90px rgba(13,11,18,.35);
+}
+.artwork-preview-dialog-head {
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;
+  justify-content:space-between;gap:16px;padding:17px 22px;
+  background:rgba(255,255,255,.88);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  border-bottom:1px solid #eae4ea;
+}
+.artwork-preview-dialog-head small {font-size:.65rem;font-weight:800;letter-spacing:.15em;color:#934a5d}
+.artwork-preview-dialog-head h2 {margin:2px 0 0;font-size:1.23rem;color:#2b2832}
+.artwork-preview-close {
+  display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;
+  background:#f5edf0;border:1px solid #e8d5dc;border-radius:11px;color:#714356;
+}
+.artwork-preview-close:hover {background:#ecdde3}
+.artwork-preview-dialog-body {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,.82fr);
+  gap:24px;align-items:start;padding:25px;
+}
+.artwork-preview-paper{display:flex;align-items:flex-start;justify-content:center;min-width:0}
+.artwork-preview-paper .review-sheet-mini {width:100%;max-width:450px;box-shadow:0 18px 45px #18122415}
+.artwork-preview-summary {
+  border:1px solid #eee7ec;border-radius:18px;padding:23px;
+  background:linear-gradient(150deg,#fff,#faf5f8);
+}
+.artwork-preview-summary h3 {margin:20px 0 5px;font-size:1.32rem;overflow-wrap:anywhere}
+.artwork-preview-summary p {margin:0;color:#756a76;line-height:1.6;font-size:.88rem}
+.artwork-preview-summary dl {margin:22px 0;padding:8px 0;border-top:1px solid #eae2e9;border-bottom:1px solid #eae2e9}
+.artwork-preview-summary dl>div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0}
+.artwork-preview-summary dt {font-size:.75rem;color:#786c79}
+.artwork-preview-summary dd {font-size:.82rem;color:#35303a;font-weight:780;margin:0;text-align:right;overflow-wrap:anywhere}
+.artwork-preview-summary .preview-notice {margin-bottom:22px;font-size:.8rem}
+.preview-go-export{width:100%;display:flex;justify-content:center;gap:8px}
+
+/* Keep full-page sticky hierarchy from fighting the mobile primary navigation. */
+@media(max-width:1530px) {
+  .editor-page .workflow-topline {grid-template-columns:minmax(0,1fr)}
+  .editor-page .ribbon-context {min-height:43px;justify-content:flex-end;padding:4px 7px}
+}
+@media(max-width:1250px) {
+  .review-stage {grid-template-columns:minmax(270px,.85fr) minmax(0,1.1fr)}
+  .review-stage .output-panel .export-card-grid {grid-template-columns:minmax(0,1fr)}
+  .review-stage .output-panel .export-card {min-height:72px}
+}
+@media(max-width:900px) {
+  .editor-page .workflow-ribbon {top:68px;z-index:38;margin-top:0}
+  .review-stage {grid-template-columns:minmax(0,1fr)}
+  .review-stage>.template-preview {max-width:700px;width:100%;margin-inline:auto}
+  .review-stage .output-panel .export-card-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .editor-page [tabindex="-1"],.editor-page .studio-disclosure{scroll-margin-top:208px}
+}
+@media(max-width:700px) {
+  .editor-page .workflow-ribbon{
+    display:flex;top:68px;border-radius:14px;padding:6px;margin-bottom:13px;
+  }
+  .editor-page .workflow-topline {gap:5px}
+  .editor-page .workflow-brand-first {
+    display:flex;flex-direction:row;align-items:center;gap:8px;
+    min-height:42px;padding:5px 7px;border-radius:9px;
+  }
+  .editor-page .workflow-brand-first .brand-first-head{flex:0 0 auto;min-width:0;max-width:none}
+  .editor-page .brand-first-head>span:last-child{gap:0}
+  .editor-page .brand-first-head strong{font-size:.77rem}
+  .editor-page .brand-first-head small,.editor-page .brand-first-selected{display:none}
+  .editor-page .brand-first-index{width:25px;height:25px;flex-basis:25px;font-size:.62rem;border-radius:7px}
+  .editor-page .workflow-brand-first .brand-settings {
+    display:flex;flex:1 1 120px;min-width:110px;max-width:none;width:auto;
+  }
+  .editor-page .workflow-brand-first .brand-settings select.brand-select {
+    min-height:33px;height:33px;font-size:.77rem;padding:4px 7px;
+  }
+  .editor-page .ribbon-context {
+    min-height:40px;gap:5px;padding:3px 4px;justify-content:space-between;
+  }
+  .editor-page .ribbon-job {font-size:.7rem;padding:0 3px}
+  .editor-page .ribbon-job svg {display:none}
+  .editor-page .ribbon-status {display:none}
+  .editor-page .ribbon-save,.editor-page .ribbon-preview {
+    min-height:35px;padding:6px 9px;border-radius:8px;font-size:.76rem;
+  }
+  .editor-page .ribbon-save svg,.editor-page .ribbon-preview svg{width:15px;height:15px}
+  .editor-page .workflow-tabs {gap:3px}
+  .editor-page .workflow-tab {flex-direction:column;min-height:57px;gap:4px;padding:5px 3px}
+  .editor-page .workflow-tab .workflow-index {width:23px;height:23px;flex-basis:23px;border-radius:7px;font-size:.62rem}
+  .editor-page .workflow-tab .workflow-tab-label strong {font-size:.7rem;line-height:1.1}
+  .editor-page .workflow-tab .workflow-tab-label small {display:none}
+  .review-stage>.template-preview {order:1}
+  .review-stage>.review-grid {order:0}
+  .review-stage .output-panel .export-card-grid {grid-template-columns:minmax(0,1fr)}
+  .artwork-preview-overlay {padding:9px}
+  .artwork-preview-dialog {max-height:calc(100dvh - 18px);border-radius:17px}
+  .artwork-preview-dialog-body {grid-template-columns:minmax(0,1fr);gap:15px;padding:12px}
+  .artwork-preview-summary {padding:15px}
+  .artwork-preview-dialog-head{padding:12px 15px}
+}
+@media(max-width:420px) {
+  .editor-page .ribbon-job {max-width:115px;font-size:.65rem}
+  .editor-page .ribbon-job b {max-width:110px}
+  .editor-page .ribbon-save span {display:none}
+  .editor-page .ribbon-save {width:35px;padding:5px}
+  .editor-page .workflow-tab .workflow-tab-label strong {font-size:.64rem}
+}
+html[data-theme="dark"] .editor-page .workflow-ribbon {
+  background:rgba(34,31,39,.81)!important;border-color:rgba(255,255,255,.15);
+  box-shadow:0 17px 42px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.12)!important;
+}
+html[data-theme="dark"] .editor-page .workflow-brand-first,
+html[data-theme="dark"] .editor-page .ribbon-context {
+  background:rgba(59,46,57,.67)!important;border-color:rgba(255,255,255,.13);
+}
+html[data-theme="dark"] .editor-page .ribbon-job {color:#f4dce6}
+html[data-theme="dark"] .editor-page .ribbon-job svg{color:#ffb4c6}
+html[data-theme="dark"] .editor-page .ribbon-save {background:#45323d;color:#fff;border-color:#725360}
+html[data-theme="dark"] .editor-page .workflow-tab {
+  background:rgba(58,53,64,.72);color:#f3ebf1;border-color:#635762;
+}
+html[data-theme="dark"] .editor-page .workflow-tab.is-current {background:rgba(110,44,66,.76);border-color:#b87085;color:#fff}
+html[data-theme="dark"] .editor-page .workflow-tab.is-completed {background:rgba(34,92,69,.65);border-color:#3d9270;color:#fff}
+html[data-theme="dark"] .review-stage>.template-preview,
+html[data-theme="dark"] .review-stage .output-panel,
+html[data-theme="dark"] .review-stage .approval-panel {background:#26232d;color:#f6edf3}
+html[data-theme="dark"] .review-stage .output-panel .export-card{
+  background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);
+}
+html[data-theme="dark"] .review-stage .output-panel .export-card b {color:#fff4f6}
+html[data-theme="dark"] .review-stage .output-panel .export-card small {color:#d9d1dc}
+html[data-theme="dark"] .review-stage>.template-preview .review-sheet-mini {background:#fff;color:#111}
+@media(prefers-reduced-transparency:reduce){
+  .editor-page .workflow-ribbon{background:#fff!important}
+  html[data-theme="dark"] .editor-page .workflow-ribbon{background:#25202a!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .editor-page .workflow-ribbon *,.artwork-preview-overlay * {animation:none!important;transition:none!important}
+}
