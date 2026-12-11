@@ -1,4 +1,5 @@
-import {relFile} from './data.js';
+import {prepareStickerPhotos} from './sticker-photo.js';
+import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
 import {downloadBlob} from './exporter.js';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
@@ -86,6 +87,7 @@ export async function renderDraft(plan,format='pdf',audit=null){
     rule(x+s.width+3,y,12,.18);rule(x+s.width+3,y+s.height,12,.18);
     text(mmLabel(s.height)+' mm',x+s.width+3,y+s.height/2+1,{size:2.8,max:18});
   }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
+  if(plan.stickerPreviewNote)text(plan.stickerPreviewNote,105,149.5,{size:2.8,color:'#555',align:'center',max:190});
   rows.forEach(row=>{
     const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,row.h-1);
     if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
@@ -125,6 +127,9 @@ export function draftPdfBlob(jpeg,width,height,audit=null){
 
 export async function downloadDraftProof(job,format){
   if(!['pdf','png'].includes(format))throw Error('ไฟล์ฉบับร่างรองรับ PDF หรือ PNG เท่านั้น');
+  const productId=PRODUCT.id,handling=job.stickerHandling,revision=job.revision;
+  await prepareStickerPhotos(job,{id:productId,variants:PRODUCT.variants.slice()},activeVariants(job));
+  if(PRODUCT.id!==productId||job.stickerHandling!==handling||job.revision!==revision)throw Error('งานเปลี่ยนระหว่างเตรียมรูป กรุณาดาวน์โหลดใหม่');
   const audit=createExportAudit(job,'draft-'+format);
   const plan=draftProofPlan(job),canvas=await renderDraft(plan,format,audit);
   const blob=format==='png'?await embedPngExportAudit(await toBlob(canvas,'image/png'),audit):
@@ -132,5 +137,6 @@ export async function downloadDraftProof(job,format){
   downloadBlob(blob,plan.name+'.'+format);
   recordExportAudit(audit);
 }
+
 
 
