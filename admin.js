@@ -1,5 +1,6 @@
-import {HUB_CONFIG} from './config/hub-config.js';
+import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
 import {createHubClient,validBridgeUrl} from './hub-client.js';
+import {googleProfile,rememberProfile,signOutProfile,restoreHubCredential,rememberHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 const el=id=>document.getElementById(id);
 let token='',client=null,actor=null,writeEnabled=false,members=[],mode='add',epoch=0,busy=false;
 function status(message,error=false){el('status').textContent=message;el('status').classList.toggle('error',error);}
@@ -21,10 +22,10 @@ function draw(){const body=el('members');body.replaceChildren();el('count').text
 async function list(){const current=epoch,data=await rpc('members.list');if(current!==epoch||actor?.role!=='Admin')return;members=data.members||[];writeEnabled=data.writeEnabled===true;el('management').hidden=false;draw();status(writeEnabled?'พร้อมจัดการสมาชิก':'อ่านรายชื่อได้ · ยังไม่ได้เปิดสิทธิ์เขียนสมาชิกใน Apps Script');}
 function openEditor(member){if(!writeEnabled||busy||member?.protected)return;mode=member?'update':'add';el('editor-title').textContent=member?'แก้ไขสมาชิก':'เพิ่มสมาชิก';el('email').value=member?.email||'';el('email').readOnly=!!member;el('display-name').value=member?.displayName||'';el('role').value=member?.role||'Sales';el('member-status').value=member?.status==='disabled'?'disabled':'active';el('editor').hidden=false;el('display-name').focus();el('editor').scrollIntoView({block:'nearest'});}
 async function onCredential(response){reset();const current=epoch;token=typeof response?.credential==='string'?response.credential:'';status('กำลังตรวจสอบสิทธิ์ Admin…');
-  try{const identity=await rpc('auth.me');if(current!==epoch)return;if(identity.role!=='Admin')throw Error('หน้านี้สำหรับ Admin เท่านั้น');actor=identity;el('actor').textContent=(actor.displayName||actor.email)+' · Admin';el('sign-in').hidden=true;el('sign-out').hidden=false;await list();}
-  catch(error){if(current!==epoch)return;reset();status(error.message,true);}
+  try{const identity=await rpc('auth.me');if(current!==epoch)return;if(identity.role!=='Admin')throw Error('หน้านี้สำหรับ Admin เท่านั้น');actor=identity;rememberProfile({email:actor.email,name:actor.displayName||actor.email});rememberHubCredential(token);el('actor').textContent=(actor.displayName||actor.email)+' · Admin';el('sign-in').hidden=true;el('sign-out').hidden=false;await list();}
+  catch(error){if(current!==epoch)return;clearHubCredential();reset();status(error.message,true);}
 }
-el('sign-out').addEventListener('click',()=>{reset();window.google?.accounts?.id?.disableAutoSelect();status('ออกจากระบบแล้ว');});
+el('sign-out').addEventListener('click',()=>{reset();signOutProfile();window.google?.accounts?.id?.disableAutoSelect();status('ออกจากระบบแล้ว');});
 el('add').addEventListener('click',()=>openEditor(null));
 el('cancel').addEventListener('click',()=>{if(!busy)el('editor').hidden=true;});
 el('member-form').addEventListener('submit',async event=>{event.preventDefault();if(!writeEnabled||busy||actor?.role!=='Admin')return;const current=epoch;setBusy(true);
@@ -32,6 +33,6 @@ el('member-form').addEventListener('submit',async event=>{event.preventDefault()
   catch(error){if(current===epoch)status(error.message,true);}finally{if(current===epoch)setBusy(false);}
 });
 async function start(){if(!validBridgeUrl(HUB_CONFIG.bridgeUrl)||!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(HUB_CONFIG.googleWebClientId)){status('ยังไม่เชื่อม Central Hub · ต้องตั้งค่า Apps Script และ Google Sign-in ก่อนจัดการสมาชิก',true);return;}
-  try{client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});let gsi;for(let i=0;i<80;i++){gsi=window.google?.accounts?.id;if(gsi)break;await new Promise(r=>setTimeout(r,125));}if(!gsi)throw Error('Google Sign-in ไม่พร้อมใช้งาน');gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,callback:onCredential,auto_select:false,ux_mode:'popup'});gsi.renderButton(el('sign-in'),{theme:'outline',size:'large',text:'signin_with'});status('กรุณาเข้าสู่ระบบด้วยบัญชี Admin');}catch(error){status(error.message,true);}
+  try{client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});let gsi;for(let i=0;i<80;i++){gsi=window.google?.accounts?.id;if(gsi)break;await new Promise(r=>setTimeout(r,125));}if(!gsi)throw Error('Google Sign-in ไม่พร้อมใช้งาน');gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,callback:onCredential,auto_select:!!googleProfile(),ux_mode:'popup',login_hint:googleProfile()?.email});gsi.renderButton(el('sign-in'),{theme:'outline',size:'large',text:'signin_with'});const saved=restoreHubCredential();if(saved){await onCredential({credential:saved});}else{status('กรุณาเข้าสู่ระบบด้วยบัญชี Admin');if(googleProfile())gsi.prompt();}}catch(error){status(error.message,true);}
 }
 start();
