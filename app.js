@@ -1,7 +1,7 @@
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261211-order01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
@@ -246,18 +246,42 @@ function artworkPreviewDialog(){
 function productStep(){
   const j=job(),catalog=productCatalog(),brandName=pendingBrand||PRODUCT.brand;
   const byBrand=catalog.filter(p=>p.brand===brandName);
-  return `<section class="form-page panel"><div class="form-heading"><div class="round-icon">${icon('bag',22)}</div><div><h2>ข้อมูลสินค้าและคำสั่งงาน</h2><p>เลือกแบรนด์และรุ่นจาก Product Master ที่จัดเก็บไว้</p></div></div><div class="form-grid">
-  <label>แบรนด์สินค้า${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),brandName,'data-product-brand="1"')}</label>
-  <label>รุ่นปากกา${select(byBrand.length?byBrand.map(p=>({value:p.id,label:p.model+' — '+p.nib})):[{value:'',label:'ยังไม่มีสินค้าในแบรนด์นี้'}],byBrand.some(p=>p.id===j.productId)?j.productId:'','data-product="1"')}</label>
-  <label>ประเภทหัวปากกา<input readonly value="${e(PRODUCT.nib)}"/></label>
-  <label>Printing Process<input readonly value="${e(PRODUCT.printProcess)}"/></label>
-  <label>Customer Name<input data-field="customer" value="${e(j.customer)}" placeholder="ชื่อลูกค้า / บริษัท"/></label>
-  <label>Representative<input data-field="representative" value="${e(j.representative)}" placeholder="ชื่อผู้ประสานงาน"/></label>
-  <label>P.O. Number<input data-field="po" value="${e(j.po)}" placeholder="PO / เลขที่ใบสั่งซื้อ"/></label>
-  <label>EXT. / Reference<input data-field="ext" value="${e(j.ext)}" placeholder="Reference"/></label></div>
-  ${trackerEndpoint(TEAM_TRACKER_ENDPOINT)?'<p class="small-footnote">เมื่อกดบันทึกร่าง ระบบส่งเฉพาะเลขงาน รุ่นสินค้า และชื่อ Representative เข้าทะเบียนทีม ไม่ส่งชื่อลูกค้าหรือไฟล์</p>':''}
-  ${byBrand.length?'':`<div class="editor-warn">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</div><button class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
-  <div class="prod-confirm"><div><strong>Print Area ตาม Product Master</strong><p>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm · Pen Length ${PRODUCT.lengthMm} mm</p></div>${pill(PRODUCT.verified?'ยืนยันสเปกแล้ว':'ต้องตรวจสอบสเปกโรงงาน',PRODUCT.verified?'success':'warning')}</div></section>`;
+  const selected=byBrand.find(p=>p.id===j.productId);
+  const modelOptions=byBrand.map(p=>`<option value="${e(p.id)}"${p===selected?' selected':''}>${e(p.model+' — '+p.nib)}</option>`).join('');
+  const orderField=(name,label,placeholder)=>`<label><span>${label}</span><input data-field="${name}" value="${e(j[name])}" placeholder="${placeholder}"/></label>`;
+  const spec=(glyph,label,value)=>`<div class="product-spec-item"><dt>${icon(glyph,19)}<span>${label}</span></dt><dd>${e(value)}</dd></div>`;
+  return `<section class="form-page panel order-product-page"><div class="form-heading"><div class="round-icon">${icon('bag',22)}</div><div><h2>ข้อมูลสินค้าและคำสั่งงาน</h2><p>เลือกแบรนด์และรุ่นจาก Product Master และระบุรายละเอียดใบสั่งงาน</p></div></div>
+  <div class="order-product-layout">
+    <section class="order-product-card order-information" aria-labelledby="order-information-title">
+      <h3 id="order-information-title">ข้อมูลคำสั่งงาน (Order Information)</h3>
+      <div class="order-product-fields">
+        ${orderField('customer','ชื่อลูกค้า / บริษัท (Customer Name)','พิมพ์ชื่อลูกค้า หรือชื่อบริษัท')}
+        ${orderField('representative','ผู้ประสานงาน (Representative)','ระบุชื่อผู้ประสานงาน')}
+        <div class="order-reference-fields">
+          ${orderField('po','เลขที่ใบสั่งซื้อ (P.O. Number)','PO / เลขที่ใบสั่งซื้อ')}
+          ${orderField('ext','เลขอ้างอิง (EXT. / Reference)','Reference')}
+        </div>
+      </div>
+      ${trackerEndpoint(TEAM_TRACKER_ENDPOINT)?'<p class="small-footnote">เมื่อกดบันทึกร่าง ระบบส่งเฉพาะเลขงาน รุ่นสินค้า และชื่อ Representative เข้าทะเบียนทีม ไม่ส่งชื่อลูกค้าหรือไฟล์</p>':''}
+    </section>
+    <section class="order-product-card product-master" aria-labelledby="product-master-title">
+      <h3 id="product-master-title">ข้อมูลสินค้า (Product Master)</h3>
+      <div class="order-product-fields">
+        <label><span>แบรนด์สินค้า (Brand)</span>${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),brandName,'data-product-brand="1"')}</label>
+        <label><span>รุ่นปากกา (Model)</span><select data-product="1"${byBrand.length?'':' disabled'}><option value="" disabled${!selected?' selected':''}>${byBrand.length?'เลือกรุ่นปากกา':'ยังไม่มีสินค้าในแบรนด์นี้'}</option>${modelOptions}</select></label>
+      </div>
+      <section class="product-spec-card" aria-labelledby="product-spec-title">
+        <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
+        ${selected?`<dl class="product-spec-grid">
+          ${spec('pen','ประเภทหัวปากกา',selected.nib)}
+          ${spec('layers','ระบบการพิมพ์',selected.printProcess)}
+          ${spec('ruler','พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
+          ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
+        </dl><p class="product-spec-status ${selected.verified?'spec-verified':'spec-review'}">${icon(selected.verified?'check':'alert',18)}<span>${selected.verified?'ยืนยันสเปกแล้ว':'ต้องตรวจสอบสเปกโรงงาน'}</span></p>`
+        :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
+      </section>
+    </section>
+  </div></section>`;
 }
 
 function textEditorControls(j){

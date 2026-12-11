@@ -1,0 +1,73 @@
+/* Step 1 only: order details on the left, catalog and derived specs on the right. */
+.order-product-page {
+  container: order-product / inline-size;
+  --op-ink:#17243a;
+  --op-muted:#526176;
+  --op-border:#c4cede;
+  --op-surface:#fff;
+  --op-order:#f6f8fc;
+  --op-product:#edf5ff;
+  --op-order-accent:#6552dc;
+  --op-product-accent:#2863d7;
+  --op-order-tag-bg:#ecebff;
+  --op-order-tag:#4432a6;
+  --op-product-tag-bg:#dceafe;
+  --op-product-tag:#204da9;
+  --op-warn-bg:#fff6e8;
+  --op-warn-text:#8a450a;
+  --op-warn-border:#ecc58c;
+  --op-ok-bg:#eaf8ef;
+  --op-ok-text:#20633b;
+  --op-ok-border:#a4d1b4;
+}
+:root[data-theme="dark"] .order-product-page {
+  --op-ink:#edf2fd;
+  --op-muted:#b8c7df;
+  --op-border:#495c77;
+  --op-surface:#1d2a40;
+  --op-order:#222941;
+  --op-product:#1b2c46;
+  --op-order-accent:#a298ff;
+  --op-product-accent:#84b4ff;
+  --op-order-tag-bg:#352e59;
+  --op-order-tag:#dcd6ff;
+  --op-product-tag-bg:#283f63;
+  --op-product-tag:#c4dcff;
+  --op-warn-bg:#402f22;
+  --op-warn-text:#ffd59a;
+  --op-warn-border:#896437;
+  --op-ok-bg:#1c3c31;
+  --op-ok-text:#bdf4cf;
+  --op-ok-border:#457c63;
+}
+.order-product-page .form-heading { margin-block-end:22px; }
+.order-product-page .form-heading .round-icon { background:#2863d7;color:#fff;flex:none; }
+.order-product-layout { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2.4cqi,28px); }
+.order-product-card { min-width:0;color:var(--op-ink);border:1px solid var(--op-border);border-inline-start:4px solid var(--op-accent);border-radius:15px;padding:clamp(14px,2.1cqi,24px); }
+.order-information { --op-accent:var(--op-order-accent);--op-tag-bg:var(--op-order-tag-bg);--op-tag:var(--op-order-tag);background:var(--op-order); }
+.product-master { --op-accent:var(--op-product-accent);--op-tag-bg:var(--op-product-tag-bg);--op-tag:var(--op-product-tag);background:var(--op-product); }
+.order-product-card h3 { display:inline-block;margin:0 0 16px;padding:5px 11px;border-radius:999px;background:var(--op-tag-bg);color:var(--op-tag);font-size:1rem; }
+.order-product-fields { display:grid;gap:15px; }
+.order-product-fields label { display:grid;gap:6px;min-width:0;font-weight:650;font-size:.94rem;overflow-wrap:anywhere; }
+.order-reference-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px; }
+.order-product-card .order-product-fields :is(input,select) { width:100%;min-width:0;min-height:44px;padding:9px 12px;background:var(--op-surface);border:1px solid var(--op-border);border-radius:9px;color:var(--op-ink);font:inherit;font-weight:500; }
+.order-product-fields input::placeholder { color:var(--op-muted);opacity:1; }
+.order-product-fields :is(input,select):focus-visible { outline:2px solid var(--op-accent);outline-offset:2px; }
+.product-spec-card { margin-block-start:15px;padding:14px;border:1px solid var(--op-border);border-radius:11px;background:var(--op-surface); }
+.product-spec-card h4 { margin:0 0 12px;font-size:.97rem; }
+.product-spec-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:0; }
+.product-spec-item { position:relative;padding-inline-start:34px;min-width:0;overflow-wrap:anywhere; }
+.product-spec-item dt { color:var(--op-muted);font-size:.84rem; }
+.product-spec-item dt svg { position:absolute;inset-inline-start:0;top:2px;box-sizing:content-box;padding:5px;border-radius:7px;background:var(--op-product); }
+.product-spec-item dd { margin:2px 0 0;font-weight:700; }
+.product-spec-status { display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:8px 10px;border:1px solid;border-radius:8px;font-size:.87rem;font-weight:650; }
+.product-spec-status svg { flex:none; }
+.spec-review { color:var(--op-warn-text);background:var(--op-warn-bg);border-color:var(--op-warn-border); }
+.spec-verified { color:var(--op-ok-text);background:var(--op-ok-bg);border-color:var(--op-ok-border); }
+.product-spec-empty { color:var(--op-muted);margin:0 0 9px; }
+@container order-product (max-width:680px) {
+  .order-product-layout { grid-template-columns:minmax(0,1fr); }
+}
+@container order-product (max-width:330px) {
+  .order-reference-fields,.product-spec-grid { grid-template-columns:minmax(0,1fr); }
+}
