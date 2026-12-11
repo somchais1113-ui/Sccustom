@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../artwork-glass.css',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+function sourceBetween(start,end){
+  const a=app.indexOf(start),b=app.indexOf(end,a+start.length);
+  assert(a>=0 && b>a,'Expected sources for '+start);
+  return app.slice(a,b);
+}
+const ribbon=sourceBetween('function workflowRibbon(){','function jobTop(){');
+const preview=sourceBetween('function artworkPreviewDialog(){','function productStep(){');
+const editor=sourceBetween('function editor(){','function dashboard(){');
+const proof=sourceBetween('function proofStep(){','function bottomActions(){');
+const mini=sourceBetween('function templatePreview(){','function artworkPreviewDialog(){');
+
+test('editor removes redundant large hero and early export template but retains final proof',()=>{
+  assert(!editor.includes('\${jobTop()}'));
+  assert(!editor.includes('\${bottomActions()}\${templatePreview()}'));
+  assert.match(editor,/review-stage/);
+  assert.match(editor,/templatePreview\(\).*proofStep\(\)/);
+  assert(!mini.includes('data-action="proof"'),'early quick export action cards removed');
+  assert(!mini.includes('class="paper-mini"'),'blank-logo miniature removed');
+});
+test('sticky workflow carries job/save/preview across all editor steps',()=>{
+  assert.match(ribbon,/workflow-topline/);
+  assert.match(ribbon,/ribbon-job/);
+  assert.match(ribbon,/ribbon-preview/);
+  assert.match(ribbon,/data-action="open-preview"/);
+  assert.match(ribbon,/data-action="save"/);
+  assert.match(css,/\.editor-page \.workflow-ribbon\s*\{[\s\S]*?position:sticky/);
+  assert.match(css,/backdrop-filter:blur\(24px\)/);
+  assert.match(css,/@media\(max-width:900px\)[\s\S]*?\.editor-page \.workflow-ribbon \{top:68px/);
+});
+test('Preview is a focus-managed accessible dialog, not an export path',()=>{
+  assert.match(preview,/role="dialog"/);
+  assert.match(preview,/aria-modal="true"/);
+  assert.match(preview,/reviewSheetThumbnail\(j,brand\)/);
+  assert.match(preview,/data-action="close-preview"/);
+  assert(!preview.includes('data-action="prod-svg"'));
+  assert.match(app,/if\(action==='open-preview'\)/);
+  assert.match(app,/if\(action==='close-preview'\)/);
+  assert.match(app,/if\(artworkPreviewOpen\)\{\s*if\(ev.key==='Escape'\)/);
+  assert.match(app,/if\(ev.key==='Tab'\)/);
+  assert.match(app,/data-artwork-preview-overlay/);
+});
+test('production export gate and draft actions are not removed',()=>{
+  for(const action of ['draft-export','proof','prod-pdf','prod-svg','prod-zip']){
+    assert(proof.includes('data-action="'+action+'"'),action+' is still present');
+  }
+  assert.match(proof,/canExportProduction\(j\)/);
+  assert.match(proof,/documentGate\(job\(\)\)/);
+  for(const kind of ['draft-pdf','draft-png','proof','spec','svg','zip']){
+    assert.match(proof,new RegExp('export-card--'+kind));
+    assert.match(css,new RegExp('export-card--'+kind));
+  }
+});
+test('new stylesheet is linked after all previous theme styles',()=>{
+  assert(html.indexOf('artwork-glass.css')>html.indexOf('premium-static.css'));
+  assert.match(css,/html\[data-theme="dark"\] \.editor-page \.workflow-ribbon/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+});
