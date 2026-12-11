@@ -2,6 +2,7 @@ import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js';
+import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
@@ -34,6 +35,9 @@ const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
+let screenRate=CSS_PX_PER_MM,screenScaleKey=displaySignature(typeof window==='undefined'?null:window),scaleConfirmed=false,scaleAdjusted=false;
+function resetScale(){screenRate=CSS_PX_PER_MM;scaleConfirmed=false;scaleAdjusted=false;screenScaleKey=displaySignature(window);}
+function checkScale(){if(screenScaleKey!==displaySignature(window)){resetScale();return true;}return false;}
 // UI-only export feedback; never affects production approval.
 const draftExportStates=new WeakMap();
 let draftExportBusy=false;
@@ -179,6 +183,7 @@ function actualArtwork(vId,{compact=false}={}){
   const j=job(),p=position(j),f=p.safe;
   return `<div class="actual-art-card"><div class="section-mini">พื้นที่งานพิมพ์ <span>หน่วยมิลลิเมตร</span></div>
   <div class="measure-width"><span></span><b>${f.outerWidth} มม.</b><span></span></div>
+  ${compact?`<div class="area-scale">${scaleRuler(f.outerWidth,5,'ไม้บรรทัดพื้นที่พิมพ์')}</div>`:''}
   <div class="artboard-frame" data-drag-area="1" title="ลากเพื่อเลื่อนแบบในกรอบปลอดภัย" style="aspect-ratio:${f.outerWidth}/${f.outerHeight}">
     <img id="artboard-image" src="${svgDataUri(artworkSvg(j,vId,-1,{guides:true}))}" alt="ภาพตัวอย่างพื้นที่พิมพ์และกรอบปลอดภัย" draggable="false">
   </div>
@@ -314,23 +319,48 @@ function studioSetup(j,mode,variants,focused){
     </div>
   </section>`;
 }
+function scaleRuler(mm,major=10,label='ไม้บรรทัด (mm)'){
+  const len=validLength(mm);if(!len)return '';
+  const ticks=rulerTicks(len,major),height=8,viewWidth=len;
+  // Each tick is anchored to the same image/print-area width. Physical sizing is applied only in 1:1 mode.
+  return `<svg class="print-scale-ruler" role="img" aria-label="${e(label)} ${len} mm" viewBox="0 0 ${viewWidth} ${height}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><line x1="0" x2="${len}" y1="7.7" y2="7.7" stroke="#171717" vector-effect="non-scaling-stroke"/>${ticks.map(t=>`<line x1="${t.pos}" x2="${t.pos}" y1="${t.major?3.4:t.medium?4.7:6.3}" y2="7.7" stroke="#171717" stroke-width="${t.major?1.2:.65}" vector-effect="non-scaling-stroke"/>`).join('')}</svg><div class="ruler-labels">${ticks.filter(t=>t.major).filter(t=>t.pos===0||t.pos===len||len-t.pos>=major*.45).map(t=>`<span style="left:${t.pos/len*100}%" class="${t.pos===0?'start':t.pos===len?'end':''}">${Number(t.pos.toFixed(2))}</span>`).join('')}<small>mm</small></div>`;
+}
+function physicalScale(j,focused){
+  checkScale();
+  const p=position(j),f=p.safe,rate=screenRate,len=validLength(PRODUCT.lengthMm),
+    w=mmToPx(f.outerWidth,rate),h=mmToPx(f.outerHeight,rate);
+  return `<div class="studio-canvas studio-canvas-physical">
+    <div class="physical-control"><div><strong>ตรวจขนาด 1:1</strong><span class="scale-state ${scaleConfirmed?'confirmed':''}">${scaleConfirmed?'สอบเทียบแล้ว':'ยังไม่สอบเทียบ'}</span></div><p>วัดเส้นด้านล่างด้วยไม้บรรทัดจริง ต้องตรง 50 mm</p>
+      <div class="calibration-scroll"><div class="calibration-bar" style="width:${mmToPx(CALIBRATION_MM,rate)}px"><span>0</span><span>50 mm</span></div></div>
+      <div class="calibration-actions"><label>วัดได้ (mm) <input data-scale-measured type="number" min="10" max="150" step=".1" inputmode="decimal" placeholder="50" aria-label="ความยาวเส้นที่วัดได้จริง"></label><button type="button" data-action="scale-adjust">ปรับเทียบ</button><button type="button" data-action="scale-confirm">ยืนยันว่าตรง 50 mm</button><button type="button" data-action="scale-reset" title="รีเซ็ตการสอบเทียบ">รีเซ็ต</button></div>
+      <p class="scale-help">${scaleConfirmed?'ยืนยันแล้ว · สอบเทียบใหม่เมื่อเปลี่ยนจอหรือ Zoom':scaleAdjusted?'ปรับแล้ว · วัดเส้นใหม่และยืนยันเมื่อได้ 50 mm':'ขนาดบนจอเป็นค่าประมาณจนกว่าจะยืนยัน 50 mm'}</p>
+    </div>
+    <div class="physical-group"><div class="physical-title"><b>พื้นที่พิมพ์จริง</b><span>${f.outerWidth} × ${f.outerHeight} mm</span></div><div class="physical-scroll"><div class="physical-print" style="width:${w}px">
+      ${scaleRuler(f.outerWidth,10,'ไม้บรรทัดพื้นที่พิมพ์')}
+      <div class="physical-artwork" style="width:${w}px;height:${h}px"><img id="physical-artboard-image" src="${svgDataUri(artworkSvg(j,focused.id))}" alt="Artwork ในพื้นที่พิมพ์ ขนาดตามการสอบเทียบหน้าจอ"></div>
+      </div></div><p class="physical-dim">ขนาดแบบ <strong data-composition-size>${p.width.toFixed(2)} × ${p.height.toFixed(2)} มม.</strong></p></div>
+    ${len?`<div class="physical-group"><div class="physical-title"><b>ตัวด้าม (ภาพจำลอง)</b><span>${len} mm</span></div><div class="physical-scroll"><div class="physical-pen" style="width:${mmToPx(len,rate)}px">${scaleRuler(len,20,'ไม้บรรทัดความยาวด้าม')}${pen(focused)}</div></div></div>`:''}
+    <p class="physical-disclaimer">ตรวจขนาดงานจาก Artwork และ Product Master · ภาพถ่ายด้ามเป็นภาพจำลอง ไม่ใช่ชิ้นงานจริง</p>
+  </div>`;
+}
 function studioPreview(j,focused){
-  const f=position(j).safe,z=studioMode==='area';
+  const f=position(j).safe,z=studioMode==='area',physical=studioMode==='physical';
   const sample=j.logo?.sourceType==='demo';
   return `<section class="panel studio-preview" aria-labelledby="studio-preview-title">
     <div class="studio-preview-header">
       <div><h2 id="studio-preview-title">ดูชิ้นงาน</h2><p>${e(PRODUCT.brand)} ${e(PRODUCT.model)} · ${e(focused.name)}</p></div>
       <div class="studio-preview-toggle" role="group" aria-label="มุมมองภาพตัวอย่าง">
-        <button type="button" data-action="studio-view" data-value="product" aria-pressed="${!z}">${icon('pen',16)} ดูบนด้าม</button>
+        <button type="button" data-action="studio-view" data-value="product" aria-pressed="${!z&&!physical}">${icon('pen',16)} ดูบนด้าม</button>
         <button type="button" data-action="studio-view" data-value="area" aria-pressed="${z}">${icon('ruler',16)} ขยายพื้นที่พิมพ์</button>
+        <button type="button" data-action="studio-view" data-value="physical" aria-pressed="${physical}">${icon('ruler',16)} ตรวจ 1:1</button>
       </div>
     </div>
-    ${z?`<div class="studio-canvas studio-canvas-area">${actualArtwork(focused.id,{compact:true})}</div>`:
+    ${physical?physicalScale(j,focused):z?`<div class="studio-canvas studio-canvas-area">${actualArtwork(focused.id,{compact:true})}</div>`:
       `<div class="studio-canvas studio-canvas-product">
         <div class="studio-canvas-cap"><span>${e(f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'}</span></div>
-        <div class="large-product studio-pen">${pen(focused)}</div>
+        <div class="large-product studio-pen"><div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div></div>
       </div>`}
-    <div class="studio-preview-caption">${z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>
+    <div class="studio-preview-caption">${physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>
   </section>`;
 }
 function studioInspector(j,mode){
@@ -587,10 +617,15 @@ app.addEventListener('click',async ev=>{
       return;
     }
     if(action==='studio-view'){
-      if(!['product','area'].includes(btn.dataset.value)||studioMode===btn.dataset.value)return;
+      if(!['product','area','physical'].includes(btn.dataset.value)||studioMode===btn.dataset.value)return;
       studioMode=btn.dataset.value;render();
       document.querySelector('[data-action="studio-view"][aria-pressed="true"]')?.focus({preventScroll:true});return;
     }
+    if(action==='scale-adjust'&&studioMode==='physical'){
+      checkScale();screenRate=calibratePxPerMm(screenRate,document.querySelector('[data-scale-measured]')?.value);scaleAdjusted=true;scaleConfirmed=false;render();return;
+    }
+    if(action==='scale-confirm'&&studioMode==='physical'){checkScale();scaleConfirmed=true;render();return;}
+    if(action==='scale-reset'&&studioMode==='physical'){resetScale();render();return;}
     if(action==='studio-variant'){
       if(!activeVariants(j).some(v=>v.id===btn.dataset.variant)||j.selectedVariant===btn.dataset.variant)return;
       j.selectedVariant=btn.dataset.variant;changed(false);render();
@@ -770,7 +805,8 @@ function updateLive(){
   const stageStatus=document.querySelector('[data-studio-status]');
   if(stageStatus){const html=studioStatusMarkup(j);if(stageStatus.dataset.liveMarkup!==html){stageStatus.dataset.liveMarkup=html;stageStatus.innerHTML=html;}}
   const board=document.querySelector('#artboard-image');if(board)board.src=svgDataUri(artworkSvg(j,found.id,-1,{guides:true}));
-  const mark=document.querySelector('.large-product .pen-mark');if(mark)mark.src=svgDataUri(artworkSvg(j,found.id));
+  const mark=document.querySelector('.large-product .pen-mark,.physical-pen .pen-mark');if(mark)mark.src=svgDataUri(artworkSvg(j,found.id));
+  const physicalImage=document.querySelector('#physical-artboard-image');if(physicalImage)physicalImage.src=svgDataUri(artworkSvg(j,found.id));
   const p=position(j);
   document.querySelectorAll('[data-composition-size]').forEach(el=>{el.textContent=p.width.toFixed(2)+' × '+p.height.toFixed(2)+' มม.';});
   document.querySelectorAll('[data-offset]').forEach(el=>{el.value=el.dataset.offset==='offsetX'?p.offsetX:p.offsetY;});
@@ -792,6 +828,9 @@ app.addEventListener('pointermove',ev=>{
 });
 app.addEventListener('pointerup',ev=>{if(!drag||drag.id!==ev.pointerId)return;drag.area.classList.remove('is-dragging');drag=null;normalizePlacement(job());afterCritical();});
 app.addEventListener('pointercancel',ev=>{if(!drag||drag.id!==ev.pointerId)return;job().offsetX=drag.ox;job().offsetY=drag.oy;drag.area.classList.remove('is-dragging');drag=null;updateLive();});
+function onScaleViewport(){if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
+window.addEventListener?.('resize',onScaleViewport);
+window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 await brandLogos.initialize(document.baseURI);
 render();
 
