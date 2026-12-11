@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>SCCUSTOM Central Hub Bridge</title>
+</head>
+<body>
+  <p id="status" role="status">SCCUSTOM Central Hub API bridge. Open SCCUSTOM to continue.</p>
+  <script>
+    (function () {
+      'use strict';
+      // Injected by the server's Apps Script Properties. Do not change targetOrigin to '*'.
+      var trustedParent = <?!= parentOriginJson ?>;
+      var protocol = 'sccustom.hub.v1';
+      if (window.parent === window) return;
+      function reply(message) {
+        window.parent.postMessage(Object.assign({channel:protocol}, message), trustedParent);
+      }
+      window.addEventListener('message', function (event) {
+        if (event.source !== window.parent || event.origin !== trustedParent) return;
+        var msg = event.data;
+        if (!msg || msg.channel !== protocol || msg.type !== 'request' ||
+            typeof msg.id !== 'string' || !/^[0-9a-f-]{16,64}$/.test(msg.id) ||
+            typeof msg.action !== 'string' || msg.action.length > 40 ||
+            typeof msg.idToken !== 'string' || msg.idToken.length > 4096) return;
+        google.script.run
+          .withSuccessHandler(function (result) { reply({type:'response',id:msg.id,result:result}); })
+          .withFailureHandler(function () {
+            reply({type:'response',id:msg.id,result:{
+              ok:false,error:{code:'BRIDGE_ERROR',message:'Backend request failed'}
+            }});
+          })
+          .hubRpc({action:msg.action,idToken:msg.idToken,payload:msg.payload || {}});
+      }, false);
+      reply({type:'ready'});
+    }());
+  </script>
+</body>
+</html>
