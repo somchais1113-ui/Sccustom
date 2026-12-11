@@ -30,18 +30,34 @@ export function clonePatchPixels(pixels,width,height,profile){
   }
   return out;
 }
+export const PRINT_SIDE_OPTIONS=Object.freeze([
+  {value:'opposite', label:'ด้านข้างฝั่งตรงข้ามโลโก้เดิม'},
+  {value:'standard', label:'ด้านข้างฝั่งโลโก้เดิม'}
+]);
+export const printSide=job=>job?.printSide==='standard'?'standard':'opposite';
+export const printSideLabel=job=>PRINT_SIDE_OPTIONS.find(x=>x.value===printSide(job)).label;
+export function standardSidePhoto(job,product,v){
+  const photo=job?.sidePhotos?.productId===product?.id?job.sidePhotos?.photos?.[v.id]:null;
+  return typeof photo==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)?photo:null;
+}
 const cache=new Map();
 const key=(product,v)=>product.id+'|'+v.id+'|'+v.photo;
 export function stickerPhotoState(job,product,v){
+  if(printSide(job)==='standard')return standardSidePhoto(job,product,v)?(job.stickerHandling==='remove'?'unsupported':'side-original'):'side-missing';
   if(job?.stickerHandling!=='remove')return 'original';
   if(!stickerPatchProfile(product,v))return 'unsupported';
   return cache.get(key(product,v))?.state||'pending';
 }
 export function stickerPhoto(job,product,v){
+  if(printSide(job)==='standard')return standardSidePhoto(job,product,v)||'assets/pen-side-placeholder.svg';
   if(stickerPhotoState(job,product,v)==='ready')return cache.get(key(product,v)).url;
   return v.photo;
 }
 export function stickerPhotoSummary(job,product,variants){
+  if(printSide(job)==='standard'){
+    if(variants.some(v=>!standardSidePhoto(job,product,v)))return 'side-missing';
+    return job.stickerHandling==='remove'?'side-unpatched':'side-original';
+  }
   if(job?.stickerHandling!=='remove')return 'original';
   const states=variants.map(v=>stickerPhotoState(job,product,v));
   if(states.includes('pending'))return 'pending';
@@ -49,7 +65,7 @@ export function stickerPhotoSummary(job,product,variants){
   return states.length?'ready':'original';
 }
 export function stickerPhotoMessage(state){
-  return ({pending:'กำลังคัดลอกผิวเพื่อลอกสติ๊กเกอร์…',
+  return ({'side-missing':'ยังไม่มีภาพฝั่งโลโก้เดิมบางสี · แสดงภาพไกด์ ไม่ใช่รูปสินค้าจริง','side-unpatched':'แสดงภาพฝั่งโลโก้เดิม · ยังไม่มีโปรไฟล์เติมผิวสำหรับฝั่งนี้','side-original':'ภาพฝั่งโลโก้เดิมตามที่แนบ · ตำแหน่งพิมพ์ต้องให้ Design ตรวจ',pending:'กำลังคัดลอกผิวเพื่อลอกสติ๊กเกอร์…',
     unavailable:'บางสี/รุ่นยังไม่มีภาพลอกสติ๊กเกอร์ · แสดงภาพต้นฉบับ โปรดตรวจสินค้าจริง',
     ready:'ภาพจำลองลอกสติ๊กเกอร์ · คัดลอกผิวจากด้ามเดิม'})[state]||'';
 }
@@ -59,7 +75,7 @@ function loadPhoto(url){
   });
 }
 export async function prepareStickerPhotos(job,product,variants=product.variants){
-  if(job?.stickerHandling!=='remove')return;
+  if(printSide(job)==='standard'||job?.stickerHandling!=='remove')return;
   await Promise.all(variants.map(v=>{
     const profile=stickerPatchProfile(product,v);
     if(!profile)return;

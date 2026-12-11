@@ -22,10 +22,10 @@
   <link rel="preload" href="./assets/sc-custom-lockup.png" as="image">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
-    #startup-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#761f38 0%,#340e20 42%,#1a1017 80%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;animation:startup-safety 0s 7s forwards}
+    #startup-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#aa4e60 0%,#914353 50%,#6f3046 100%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;animation:startup-safety 0s 7s forwards}
     #startup-splash::before,#startup-splash::after{content:"";position:absolute;pointer-events:none;z-index:-1}
-    #startup-splash::before{width:clamp(340px,70vw,970px);aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 55px #ffffff07,0 0 0 115px #ffffff05;transform:rotate(-22deg) scaleY(.54);animation:startup-orbit 1.65s ease-out both}
-    #startup-splash::after{width:100%;height:180%;background:linear-gradient(115deg,transparent 38%,#fb9da312 49%,transparent 60%);animation:startup-glint 1.65s ease-in-out both}
+    #startup-splash::before{width:clamp(340px,70vw,970px);aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 55px #ffffff07,0 0 0 115px #ffffff05;transform:rotate(-22deg) scaleY(.54);animation:startup-orbit 1.4s ease-out both}
+    #startup-splash::after{width:100%;height:180%;background:linear-gradient(115deg,transparent 38%,#ffd8d12e 49%,transparent 60%);animation:startup-glint 1.4s ease-in-out both}
     .startup-lockup{text-align:center;padding:24px;animation:startup-enter .65s cubic-bezier(.2,.7,.25,1) both}
     .startup-logo{display:block;width:min(240px,65vw,56svh);height:auto;margin:auto}
     .topbar .rail-brand .sc-custom-logo{display:block;min-width:0;width:fit-content;margin-inline:auto;transform:none}
@@ -44,6 +44,30 @@
     @keyframes startup-exit{to{opacity:0;visibility:hidden}}
     @keyframes startup-safety{to{visibility:hidden;pointer-events:none}}
     @media(prefers-reduced-motion:reduce){#startup-splash::before,#startup-splash::after,.startup-lockup,.startup-progress::before{animation:none}#startup-splash.startup-ready{animation:startup-exit .12s both}}
+    .print-side-note,.ink-count-status{color:#425772;font-size:.875rem;line-height:1.55}
+    .print-photo-editor{padding:12px;border:1px solid #afc7e4;border-radius:10px;background:#f0f7ff}
+    .print-photo-editor[hidden]{display:none}
+    .print-photo-editor label,.custom-ink label{display:grid;gap:5px;font-weight:650}
+    .print-photo-editor select,.custom-ink input{min-height:40px;max-width:100%;border:1px solid #9eb5d2;border-radius:8px;padding:7px;color:#162d48;background:#fff}
+    .print-photo-editor input{max-width:100%;margin-top:8px}
+    .studio-inspector .studio-disclosure{background:#eef6ff;border-color:#a7c5e8}
+    .studio-inspector .studio-disclosure summary{color:#15467f;font-size:1rem}
+    .studio-inspector #studio-profile{background:#ecf8f4;border-color:#9ccdbd}
+    .studio-inspector #studio-profile summary{color:#175743}
+    .studio-inspector #studio-design-review{background:#fff5e5;border-color:#e5bf82}
+    .studio-inspector #studio-design-review summary{color:#75440d}
+    .studio-inspector .studio-recenter{background:#e9f2ff;color:#15467f;border-color:#a7c5e8}
+    .studio-inspector .studio-disclosure summary:hover,.studio-inspector .studio-recenter:hover{filter:brightness(.95)}
+    .custom-ink{display:grid;gap:8px;padding:10px;border:1px solid #b7cbe4;border-radius:10px;background:#f0f7ff}
+    .custom-ink .pantone-finder{text-decoration:underline;color:#164980}
+    .custom-ink .custom-ink-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .variant-custom-config .ink-slot{flex:1;min-width:min(155px,100%);display:grid;gap:5px}
+    .shared-ink-list .ink-slot{min-width:0;display:grid;gap:5px}
+    .ink-count-status{margin:10px 0 0}
+    .ink-count-status[data-ready="false"]{color:#854809}
+    html[data-theme="dark"] :is(.studio-inspector .studio-disclosure,.studio-inspector .studio-recenter,.custom-ink,.print-photo-editor){background:#1d2d42;border-color:#52759d;color:#d9e9ff}
+    html[data-theme="dark"] :is(.studio-inspector .studio-disclosure summary,.custom-ink .pantone-finder,.print-side-note,.ink-count-status){color:#d9e9ff}
+    html[data-theme="dark"] .ink-count-status[data-ready="false"]{color:#ffd8a2}
   </style>
 </head>
 <body>
@@ -54,7 +78,7 @@
     </div>
   </div>
   <div id="app"><div class="boot">SCCUSTOM <span>Smart Artwork Studio</span></div></div>
-  <script type="module" src="./app.js?v=20261211-requester01"></script>
+  <script type="module" src="./app.js?v=20261211-print-requester01"></script>
 </body>
 </html>
 

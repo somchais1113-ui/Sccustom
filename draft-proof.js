@@ -69,7 +69,7 @@ export async function renderDraft(plan,format='pdf',audit=null){
   const process=plan.process==='Silkscreen'?'Silk Screen':plan.process;
   const groups=plan.inkGroups,groupH=Math.min(7,15/Math.max(1,groups.length));
   groups.forEach((group,i)=>{
-    const y=85+i*groupH, label=groups.length===1?process+' '+plan.inkCount+' Colour'+(plan.inkCount===1?'':'s'):group.colors.join(', ');
+    const y=85+i*groupH, label=groups.length===1?process+' · '+plan.inkCheck.label:group.colors.join(', ');
     text(label,8,y,{size:Math.min(4.4,groupH*.8),max:57});
     const cell=131/Math.max(1,group.inks.length);
     group.inks.forEach((c,j)=>{const x=66+j*cell;const h=Math.min(3.8,groupH*.75);block(x,y-h,10,h,c.hex);box(x,y-h,10,h);text(c.name,x+12,y,{size:Math.min(3.5,groupH*.7),max:cell-13});});
@@ -93,7 +93,7 @@ export async function renderDraft(plan,format='pdf',audit=null){
     if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
   });
   // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
-  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'',!plan.barrel?'ตำแหน่งพิมพ์: '+plan.location:'ภาพจำลองสี/ตำแหน่ง',format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
+  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
   text(notes.join(' · '),105,291.7,{size:2.55,color:'#494949',align:'center',max:194});
   if(audit)text('SCX Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT',105,295.2,{size:1.75,color:'#999',align:'center',max:194});
   return canvas;

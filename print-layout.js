@@ -25,7 +25,7 @@ export function getPrintFrame(product,locationId,profiles=PRINT_PROFILES){
     && m.left+m.right<width && m.top+m.bottom<height
     && Number.isFinite(match.minGapMm)&&match.minGapMm>=0
     && match.minGapMm<(width-m.left-m.right)*.85);
-  const p=valid?match:fallback(product);
+  const p=valid?match:locationId==='barrel-standard'?{...fallback(product),locationId:'barrel-standard',locationLabel:'ด้านข้างฝั่งโลโก้เดิม'}:fallback(product);
   const {left,right,top,bottom}=p.marginsMm;
   const outer=valid?area:base;
   return {x:left,y:top,width:roundMm(outer.width-left-right),height:roundMm(outer.height-top-bottom),
@@ -47,7 +47,7 @@ export function artworkParts(job){
   return job.logo?[{kind:mode,asset:job.logo}]:[];
 }
 export function layoutFor(job,product,profiles=PRINT_PROFILES){
-  const safe=getPrintFrame(product,job.printLocationId,profiles);
+  const safe=getPrintFrame(product,job.printSide==='standard'?'barrel-standard':job.printLocationId,profiles);
   const mode=artworkMode(job);
   let parts=artworkParts(job);
   if(mode==='both'&&job.textSide==='left')parts=[...parts].reverse();
