@@ -310,8 +310,15 @@ function artworkPreviewDialog(){
   </div>`;
 }
 function sideChooser(j,{preview=false}={}){
-  const side=printSide(j);
-  return `<label for="${preview?'preview-print-side':'product-print-side'}">ด้านที่ต้องการพิมพ์</label>${select(PRINT_SIDE_OPTIONS,side,`id="${preview?'preview-print-side':'product-print-side'}" data-print-side="1"`)}<p class="print-side-note">${side==='opposite'?'ใช้ภาพสินค้าชุดปัจจุบัน · เติมผิวได้เฉพาะภาพที่รองรับ':'ฝั่งโลโก้เดิมใช้ภาพตรงด้านที่แนบเท่านั้น · ไม่กลับภาพฝั่งตรงข้ามมาแทน'}</p>`;
+  const side=printSide(j),group=preview?'preview-print-side':'product-print-side';
+  return `<fieldset class="print-side-options" aria-describedby="${group}-note">
+    <legend>ด้านที่ต้องการพิมพ์</legend>
+    ${PRINT_SIDE_OPTIONS.map(({value,label,description})=>`<label for="${group}-${value}">
+      <input type="radio" id="${group}-${value}" name="${group}" value="${value}" data-print-side="1"${side===value?' checked':''}>
+      <span>${e(label)} <small>(หรือ ${e(description)})</small></span>
+    </label>`).join('')}
+    <p class="print-side-note" id="${group}-note">${side==='opposite'?'ใช้ภาพสินค้าฝั่งตรงข้ามโลโก้เดิม':'ใช้ภาพฝั่งโลโก้เดิมของสีที่แนบ'}</p>
+  </fieldset>`;
 }
 function sidePhotoEditor(j){
   if(printSide(j)!=='standard')return '';
@@ -358,9 +365,9 @@ function productStep(){
           <div class="product-spec-item product-method"><dt>${icon('layers',19)}<label for="production-method">ระบบการพิมพ์</label></dt><dd>${select(PRODUCTION_METHODS.map(value=>({value,label:value})),method,'id="production-method" data-production-method="1"')}</dd></div>
           ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
-          <div class="product-spec-item product-sticker"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}${sidePhotoEditor(j)}</dd></div>
+          <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
           <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
-        </dl>${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
+        </dl>${sidePhotoEditor(j)}${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
     </section>
@@ -451,6 +458,24 @@ function physicalScale(j,focused){
     <p class="physical-disclaimer">ตรวจขนาดงานจาก Artwork และ Product Master · ภาพถ่ายด้ามเป็นภาพจำลอง ไม่ใช่ชิ้นงานจริง</p>
   </div>`;
 }
+function printSideComparison(j,variant){
+  const selected=printSide(j),standardPhoto=standardSidePhoto(j,PRODUCT,variant);
+  const ruler=()=>scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)');
+  return `<div class="pen-scale-wrap pen-side-comparison">
+    ${['opposite','standard'].map(side=>{
+      const original=side==='standard';
+      const option=PRINT_SIDE_OPTIONS.find(item=>item.value===side);
+      const source=original?standardPhoto||'assets/pen-side-placeholder.svg':variant.photo;
+      const missing=original&&!standardPhoto;
+      return `<figure class="pen-side-figure" data-pen-side="${side}">
+        ${original?'':ruler()}
+        ${selected===side?pen(variant):`<div class="pen-preview"><img class="pen-photo" src="${e(relFile(source))}" alt=""></div>`}
+        ${original?ruler():''}
+        <figcaption><span class="pen-side-dot" aria-hidden="true"></span><strong>${e(option.label)}</strong>${selected===side?'<span class="pen-side-active">ฝั่งที่เลือก</span>':''}${missing?'<small>ภาพไกด์ · ยังไม่มีรูปฝั่งนี้</small>':''}</figcaption>
+      </figure>`;
+    }).join('')}
+  </div>`;
+}
 function studioPreview(j,focused){
   const f=position(j).safe,z=studioMode==='area',physical=studioMode==='physical';
   const sample=j.logo?.sourceType==='demo';
@@ -466,7 +491,7 @@ function studioPreview(j,focused){
     ${physical?physicalScale(j,focused):z?`<div class="studio-canvas studio-canvas-area">${actualArtwork(focused.id,{compact:true})}</div>`:
       `<div class="studio-canvas studio-canvas-product">
         <div class="studio-canvas-cap"><span>${e(f.locationId==='barrel'?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'}</span></div>
-        <div class="large-product studio-pen"><div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div></div>
+        <div class="large-product studio-pen">${['barrel','barrel-standard'].includes(f.locationId)?printSideComparison(j,focused):`<div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div>`}</div>
       </div>`}
     <div class="studio-preview-caption">${physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ตรวจตำแหน่งแบบในมุมขยายพื้นที่พิมพ์ · ยังไม่วางทับภาพฝั่งนี้จนกว่าจะมีพิกัดอ้างอิง':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
   </section>`;
@@ -928,7 +953,7 @@ app.addEventListener('change',async ev=>{
       return;
     }
     if(t.matches('[data-print-side]')){
-      if(!PRINT_SIDE_OPTIONS.some(o=>o.value===t.value)||printSide(j)===t.value)return;
+      if(!t.checked||!PRINT_SIDE_OPTIONS.some(o=>o.value===t.value)||printSide(j)===t.value)return;
       const focus=t.id;j.printSide=t.value;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.offsetX=0;j.offsetY=0;j.ackNotes=false;
       normalizePlacement(j);afterCritical();document.getElementById(focus)?.focus?.({preventScroll:true});return;
     }
@@ -1033,7 +1058,15 @@ window.addEventListener?.('resize',onScaleViewport);
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
-document.getElementById?.('startup-splash')?.classList.add('startup-ready');
+const startupSplash=document.getElementById?.('startup-splash');
+if(startupSplash){
+  const splashStarted=performance.getEntriesByName('sccustom-splash-start')[0]?.startTime??0;
+  const exitDurationMs=200;
+  const landingDurationMs=1400;
+  const elapsed=performance.now()-splashStarted;
+  startupSplash.style.setProperty('--startup-exit-delay',`${Math.max(0,landingDurationMs-exitDurationMs-elapsed)}ms`);
+  startupSplash.classList.add('startup-ready');
+}
 
 app.addEventListener('keydown',ev=>{
   if(artworkPreviewOpen){

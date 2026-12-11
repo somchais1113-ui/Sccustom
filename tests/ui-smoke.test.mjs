@@ -71,6 +71,20 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML.slice(orderCard,productCard),/ผู้ขอใช้บริการ \(Representative\)/);
   assert.match(app.innerHTML.slice(orderCard,productCard),/data-field="departmentCode"/);
   assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
+  assert.match(app.innerHTML,/type="radio" id="product-print-side-standard"[^>]+value="standard"/);
+  assert.match(app.innerHTML,/type="radio" id="product-print-side-opposite"[^>]+ checked/);
+  assert.match(app.innerHTML,/ฝั่งโลโก้เดิม.*ด้านที่มีโลโก้เดิม/);
+  const chooseSide=async (value,checked=true)=>{
+    const target={id:'product-print-side-'+value,value,checked,matches:sel=>sel==='[data-print-side]'};
+    await listeners.change({target});
+  };
+  await chooseSide('standard',false);
+  assert.doesNotMatch(app.innerHTML,/id="print-side-photo"/);
+  await chooseSide('standard');
+  assert.match(app.innerHTML,/id="print-side-photo"/);
+  assert.equal(JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0].printSide,'standard');
+  await chooseSide('opposite');
+  assert.doesNotMatch(app.innerHTML,/id="print-side-photo"/);
   assert.doesNotMatch(app.innerHTML,/ต้องตรวจสอบสเปกโรงงาน/);
   await click('next-step');
   assert.match(app.innerHTML,/class="studio-shell"/);
@@ -87,6 +101,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-action="studio-view" data-value="product" aria-pressed="true"/);
   assert.doesNotMatch(app.innerHTML,/id="artboard-image"/);
   const key='sccustom-artwork-studio-v1';
+  assert.match(app.innerHTML,/data-pen-side="opposite"[\s\S]*data-pen-side="standard"[\s\S]*ภาพไกด์ · ยังไม่มีรูปฝั่งนี้/);
   const beforeView=storage.get(key);
   await click('studio-view',{value:'area'});
   assert.match(app.innerHTML,/id="artboard-image"/);

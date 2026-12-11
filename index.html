@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="./dhas-theme.css?v=20261210-dhas01">
   <link rel="stylesheet" href="./dhas-ux-polish.css?v=20261210-ux02">
   <link rel="stylesheet" href="./premium-static.css?v=20261210-premium03">
-  <link rel="stylesheet" href="./artwork-glass.css?v=20261211-workspace01">
-  <link rel="stylesheet" href="./order-product.css?v=20261211-order01">
+  <link rel="stylesheet" href="./artwork-glass.css?v=20261211-sides01">
+  <link rel="stylesheet" href="./order-product.css?v=20261211-sides01">
   <link rel="stylesheet" href="./production-profile.css?v=20261211-01">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,12 +23,12 @@
   <link rel="preload" href="./assets/sc-custom-lockup-512.webp" as="image">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
-    #startup-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#aa4e60 0%,#914353 50%,#6f3046 100%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;}
+    #startup-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#ff5055 0%,#e61931 54%,#bf0d26 100%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;}
     #startup-splash::before,#startup-splash::after{content:"";position:absolute;pointer-events:none;z-index:-1}
     #startup-splash::before{width:clamp(340px,70vw,970px);aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 55px #ffffff07,0 0 0 115px #ffffff05;transform:rotate(-22deg) scaleY(.54);animation:startup-orbit 1.4s ease-out both}
     #startup-splash::after{width:100%;height:180%;background:linear-gradient(115deg,transparent 38%,#ffd8d12e 49%,transparent 60%);animation:startup-glint 1.4s ease-in-out both}
     .startup-lockup{text-align:center;padding:24px;animation:startup-enter .65s cubic-bezier(.2,.7,.25,1) both}
-    .startup-logo{display:block;width:min(240px,65vw,56svh);height:auto;margin:auto}
+    .startup-logo{display:block;width:min(240px,65vw,56svh);height:auto;margin:auto;filter:drop-shadow(0 10px 22px #81081755)}
     .topbar .rail-brand .sc-custom-logo{display:block;min-width:0;width:fit-content;margin-inline:auto;transform:none}
     .sc-custom-logo img{display:block;width:clamp(84px,9vw,150px);height:auto;object-fit:contain}
     .sc-custom-credit{display:block;margin-top:6px;font-size:.875rem;font-weight:600}
@@ -37,7 +37,7 @@
     @media(max-width:760px){.sc-custom-logo img{width:54px}}
     .startup-progress{position:relative;width:112px;height:2px;overflow:hidden;background:#ffffff25;margin:35px auto 0;border-radius:2px}
     .startup-progress::before{content:"";display:block;width:55%;height:100%;background:#f3c8b6;box-shadow:0 0 10px #f3c8b6;animation:startup-progress 1.25s ease-in-out infinite}
-    #startup-splash.startup-ready{animation:startup-exit .16s both;pointer-events:none}
+    #startup-splash.startup-ready{animation:startup-exit .2s var(--startup-exit-delay,0ms) both;pointer-events:none}
     @keyframes startup-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
     @keyframes startup-orbit{to{transform:rotate(-14deg) scaleY(.65)}}
     @keyframes startup-glint{from{transform:translateX(-62%)}to{transform:translateX(62%)}}
@@ -80,6 +80,7 @@
   </div>
   <div id="app"><div class="boot">SCCUSTOM <span>Smart Artwork Studio</span></div></div>
   <script>
+    performance.mark('sccustom-splash-start');
     // A failed module must not leave users staring at an endless loading animation.
     function showStartupFailure() {
       const splash=document.getElementById('startup-splash');
@@ -98,7 +99,7 @@
     }
     setTimeout(showStartupFailure,8000);
   </script>
-  <script type="module" src="./app.js?v=20261211-fast-start01" onerror="showStartupFailure()"></script>
+  <script type="module" src="./app.js?v=20261211-sides01" onerror="showStartupFailure()"></script>
 </body>
 </html>
 
