@@ -503,3 +503,24 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
 [data-theme="dark"] .sticker-preview-status{color:#9bcbb7}
 [data-theme="dark"] .sticker-preview-status[data-state="pending"],[data-theme="dark"] .sticker-preview-status[data-state="unavailable"]{color:#ffcb93}
 .sticker-preview-status[hidden]{display:none}
+
+/* Workflow type scale: readable at desktop and able to wrap on compact screens. */
+.editor-page .workflow-tab .workflow-tab-label{min-width:0;white-space:normal}
+.editor-page .workflow-tab .workflow-tab-label strong{font-size:1rem;line-height:1.35;overflow-wrap:normal}
+.editor-page .workflow-tab .workflow-tab-label small{font-size:.73rem}
+.editor-page .workflow-brand-first .brand-first-head strong{font-size:1rem;line-height:1.35}
+.editor-page .workflow-brand-first .brand-first-head small{font-size:.76rem}
+.editor-page .workflow-brand-first .brand-settings select.brand-select{font-size:1rem}
+.profile-hub{margin-top:22px;padding-top:20px;border-top:1px solid #e1dce0}
+.profile-hub h3{font-size:1.05rem;margin:0 0 5px}
+.profile-hub p{margin:0 0 12px}
+.profile-note{font-size:.85rem}
+@media(max-width:900px){
+  .editor-page .workflow-tab .workflow-tab-label strong{font-size:.82rem;line-height:1.28}
+  .editor-page .workflow-tab{min-height:70px}
+  .editor-page .workflow-brand-first .brand-first-head strong{font-size:.88rem}
+}
+@media(max-width:480px){
+  .editor-page .workflow-tab .workflow-tab-label strong{font-size:.73rem}
+  .editor-page .workflow-tab{min-height:73px}
+}
