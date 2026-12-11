@@ -8,7 +8,7 @@ import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTi
 import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
-import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS} from './data.js';
+import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel} from './data.js';
 import {convertTextToOutlines} from './text-outline.js';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
@@ -35,6 +35,7 @@ function toggleVisualTheme(){
 
 const app=document.querySelector('#app');
 let jobs=[],jobIndex=0,view='editor',step=2,previewMode='all',zoom=100,toastTimer=0;
+let logoUploadPending=false,logoDragDepth=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
 let screenRate=CSS_PX_PER_MM,screenScaleKey=displaySignature(typeof window==='undefined'?null:window),scaleConfirmed=false,scaleAdjusted=false;
@@ -73,6 +74,7 @@ function icon(name,size=18){const paths={
   chart:'<path d="M4 20V11m6 9V6m6 14v-8m5 8H2"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><path d="M12 17h.01"/>',
   save:'<path d="M4 4h14l2 2v14H4Z"/><path d="M8 4v6h8V4M8 20v-7h8v7"/>',
+  sticker:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 21v-5a1 1 0 0 1 1-1h5M8 8h8m-8 4h6"/>',
   upload:'<path d="M12 16V3m-4 4 4-4 4 4M4 16v4h16v-4"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
   alert:'<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3v.1"/>',
@@ -220,7 +222,7 @@ function reviewSheetThumbnail(j,b){
   const plan=selected.length?artworkSheetPlan(j):null;
   return `<div class="review-sheet-mini" aria-label="ตัวอย่างโครงเอกสาร Artwork (ไม่ใช่ขนาดจริง)">
     <div class="review-sheet-head"><div>${b?brandLogoSmall(b):'<b>SCCUSTOM</b>'}</div><strong>ARTWORK FOR ${e(String(PRODUCT.printProcess).toUpperCase())}</strong></div>
-    <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}<div class="review-sheet-product">${field('Product :',PRODUCT.name)}</div>${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}</div>
+    <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}<div class="review-sheet-product">${field('Product :',PRODUCT.name)}</div>${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}${field('Sticker :',stickerHandlingLabel(j))}</div>
     <div class="review-sheet-colour"><b>${isEngraving(j)?'Production Method :':'Colour Process :'}</b><span>${isEngraving(j)?'Engraving · No ink':e(PRODUCT.printProcess)+' '+j.inkCount+' Colour(s)'}</span>${(plan?.inkGroups||[]).map(g=>`<span>${plan.inkGroups.length>1?e(g.colors.join(', '))+': ':''}${g.inks.map(c=>`<i style="background:${e(c.hex)}"></i>${e(c.short)}`).join(' ')}</span>`).join('')}</div>
     <div class="review-sheet-actual"><b>Actual Size 1:1</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
     <div class="review-sheet-pens">${selected.map(v=>pen(v,true)).join('')}</div>
@@ -297,6 +299,7 @@ function productStep(){
           <div class="product-spec-item product-method"><dt>${icon('layers',19)}<label for="production-method">ระบบการพิมพ์</label></dt><dd>${select(PRODUCTION_METHODS.map(value=>({value,label:value})),method,'id="production-method" data-production-method="1"')}</dd></div>
           ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
+          <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
         </dl><p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':verified?'ยืนยันสเปกแล้ว':'ต้องตรวจสอบสเปกโรงงาน'}</span></p>`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
@@ -414,9 +417,11 @@ function studioInspector(j,mode){
     <h2 id="studio-inspector-title">ปรับแบบ</h2>
     <div id="studio-content" class="studio-segment" tabindex="-1">
       <h3>องค์ประกอบบนด้าม</h3>
-      ${mode!=='text'?`<button class="outline-btn full studio-upload" data-action="trigger-logo">${icon('upload',19)} ${uploaded?'เปลี่ยนไฟล์โลโก้':'อัปโหลดโลโก้ลูกค้า'}</button>
-        <input hidden type="file" id="logo-file" accept="image/svg+xml,.svg,image/png,image/jpeg,image/webp">
-        <p class="small-footnote">${uploaded?e(source.name)+' · ':''}${uploaded&&source.vector?'SVG เวกเตอร์':'SVG สำหรับผลิต · PNG/JPG/WebP สำหรับดูแบบ'}</p>`:''}
+      ${mode!=='text'?`<button type="button" class="studio-logo-drop" data-action="trigger-logo" data-logo-drop aria-describedby="logo-drop-hint" ${logoUploadPending?'disabled aria-busy="true"':''}>
+        <span class="logo-drop-icon">${icon(logoUploadPending?'upload':uploaded?'check':'upload',25)}</span>
+        <span class="logo-drop-copy"><strong>${logoUploadPending?'กำลังอ่านไฟล์…':uploaded?'เปลี่ยนไฟล์โลโก้':'ลากไฟล์โลโก้มาวาง'}</strong><small>${uploaded?e(source.name):'หรือคลิกเลือกไฟล์'}</small></span>
+        </button><input hidden type="file" id="logo-file" accept="image/svg+xml,.svg,image/png,image/jpeg,image/webp">
+        <p id="logo-drop-hint" class="small-footnote logo-drop-hint">${uploaded&&source.vector?'SVG เวกเตอร์ · ':' SVG สำหรับผลิต · PNG/JPG/WebP สำหรับดูแบบ · '}สูงสุด 2.5 MB/ไฟล์</p>`:''}
       ${mode!=='logo'?textEditorControls(j):''}
     </div>
     <div class="studio-segment">${compositionControls(j,{open:studioPanels.has('layout')})}</div>
@@ -485,7 +490,7 @@ function compactIssue(issue){
 function proofStep(){const j=job(),issues=preflight(j),a=activeVariants(j),p=position(j),blocked=issues.filter(i=>i.level==='block').length,warnings=issues.length-blocked;
   const listed=issues.filter(i=>!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel"><div class="card-title-row"><h3 id="review-heading" tabindex="-1">ตรวจแบบ</h3>${pill(blocked?blocked+' ต้องแก้':warnings?warnings+' ควรตรวจ':'พร้อมตรวจ',blocked?'danger':warnings?'warning':'success')}</div>
-  <div class="review-metrics"><span title="กรอบใน ${p.safe.width} × ${p.safe.height} mm">${icon('ruler',15)} ${p.width.toFixed(2)} × ${p.height.toFixed(2)} mm</span><span>${icon('layers',15)} ${isEngraving(j)?'Engraving · ไม่ใช้หมึก':j.inkCount+'/3 สีพิมพ์'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
+  <div class="review-metrics"><span title="กรอบใน ${p.safe.width} × ${p.safe.height} mm">${icon('ruler',15)} ${p.width.toFixed(2)} × ${p.height.toFixed(2)} mm</span><span>${icon('layers',15)} ${isEngraving(j)?'Engraving · ไม่ใช้หมึก':j.inkCount+'/3 สีพิมพ์'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span><span>${icon('sticker',15)} ${e(stickerHandlingLabel(j))}</span></div>
   ${listed.length?`<ul class="compact-checks">${listed.map(i=>`<li class="${i.level==='block'?'block':'warn'}" title="${e(i.text)}">${icon('alert',15)} <span>${e(compactIssue(i))}</span></li>`).join('')}</ul>`:''}
   <div class="approval-box compact-approval"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> รับทราบข้อควรระวัง</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ลูกค้าอนุมัติ Rev. ${j.revision}</label><small>บันทึกโดย Sales · ไม่ใช่อนุมัติโรงงาน</small></div>
   <div class="check-last">${canExportProduction(j)?pill('พร้อมส่ง Prepress ตรวจ','success'):pill('Production Locked','danger')}</div>
@@ -603,14 +608,18 @@ app.addEventListener('submit',async ev=>{
     saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
+function logoDropOverlay(){
+  return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
+}
 function render(){
+  logoDragDepth=0;
   applyVisualTheme();
   document.querySelectorAll('[data-studio-disclosure]').forEach(panel=>{
     if(panel.open)studioPanels.add(panel.dataset.studioDisclosure);
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   if(languageDialogOpen){
     for(const child of app.children||[]){if(!child.matches('[data-language-overlay]'))child.inert=true;}
@@ -694,7 +703,7 @@ app.addEventListener('click',async ev=>{
       node?.scrollIntoView({block:'center'});return;
     }
     if(action==='new-job'){nextJob();return;}
-    if(action==='trigger-logo'){document.querySelector('#logo-file')?.click();return;}
+    if(action==='trigger-logo'){if(!logoUploadPending)document.querySelector('#logo-file')?.click();return;}
     if(action==='import-job'){document.querySelector('#project-import')?.click();return;}
     if(action==='open-job'){jobIndex=Number(btn.dataset.id);activateJobProduct(job());pendingBrand='';step=2;view='editor';persist();render();return;}
     if(action==='duplicate-job'){const source=jobs[Number(btn.dataset.id)];const cloned=structuredClone(source);cloned.id=newJob().id;cloned.createdAt=new Date().toISOString();cloned.modifiedAt=cloned.createdAt;cloned.status='Draft';cloned.customerApproved=false;cloned.approvedAt=null;cloned.ackNotes=false;cloned.revision=1;jobs.unshift(cloned);jobIndex=0;activateJobProduct(job());persist();view='editor';step=1;render();notify('สร้างสำเนา Artwork แล้ว');return;}
@@ -782,6 +791,49 @@ app.addEventListener('input',ev=>{
     updateLive();return;
   }
 });
+function logoDropAllowed(){return view==='editor'&&step===3&&artworkMode(job())!=='text'&&!artworkPreviewOpen&&!languageDialogOpen;}
+function hasFileDrag(ev){return Array.from(ev.dataTransfer?.types||[]).includes('Files');}
+function showLogoDrop(active){
+  document.querySelector('[data-logo-drop-overlay]')?.classList.toggle('is-active',active);
+  document.querySelector('[data-logo-drop]')?.classList.toggle('is-drag-over',active);
+}
+function clearLogoDrop(){logoDragDepth=0;showLogoDrop(false);}
+async function uploadLogoFile(file){
+  if(!file||logoUploadPending||!logoDropAllowed())return;
+  const j=job(),mode=artworkMode(j);
+  if(file.size>2_500_000){notify('ไฟล์ต้องมีขนาดไม่เกิน 2.5 MB',true);return;}
+  logoUploadPending=true;clearLogoDrop();render();
+  let message='',bad=false;
+  try{
+    const logo=await processLogo(file);
+    if(job()!==j||artworkMode(j)!==mode)return;
+    if(mode==='both')j.savedLogo=logo;else if(mode==='logo')j.logo=logo;else return;
+    normalizePlacement(j);changed(true);message='อัปโหลดโลโก้แล้ว: '+file.name;
+  }catch(err){message=err.message||'อ่านไฟล์ไม่สำเร็จ';bad=true;}
+  finally{logoUploadPending=false;render();if(message)notify(message,bad);}
+}
+app.addEventListener('dragenter',ev=>{
+  if(!hasFileDrag(ev)||!logoDropAllowed())return;
+  ev.preventDefault();logoDragDepth++;if(!logoUploadPending)showLogoDrop(true);
+});
+app.addEventListener('dragover',ev=>{
+  if(!hasFileDrag(ev)||!logoDropAllowed())return;
+  ev.preventDefault();if(ev.dataTransfer)ev.dataTransfer.dropEffect=logoUploadPending?'none':'copy';
+  if(!logoUploadPending)showLogoDrop(true);
+});
+app.addEventListener('dragleave',ev=>{
+  if(!hasFileDrag(ev))return;
+  logoDragDepth=Math.max(0,logoDragDepth-1);
+  if(!logoDragDepth||(!ev.relatedTarget&&(ev.clientX<=0||ev.clientY<=0||ev.clientX>=window.innerWidth||ev.clientY>=window.innerHeight)))clearLogoDrop();
+});
+app.addEventListener('drop',async ev=>{
+  if(!hasFileDrag(ev)||!logoDropAllowed())return;
+  ev.preventDefault();clearLogoDrop();
+  const files=Array.from(ev.dataTransfer?.files||[]);
+  if(files.length!==1){if(files.length>1)notify('เลือกโลโก้ครั้งละ 1 ไฟล์',true);return;}
+  await uploadLogoFile(files[0]);
+});
+window.addEventListener?.('blur',clearLogoDrop);
 app.addEventListener('change',async ev=>{
   const t=ev.target,j=job();
   try{
@@ -795,6 +847,11 @@ app.addEventListener('change',async ev=>{
       if(sidebar&&scrollTop!=null)sidebar.scrollTop=scrollTop;
       if(focused)document.querySelector('#template-brand')?.focus({preventScroll:true});
       return;
+    }
+    if(t.matches('[data-sticker-handling]')){
+      if(!STICKER_HANDLING_OPTIONS.some(o=>o.value===t.value)||stickerHandling(j)===t.value)return;
+      j.stickerHandling=t.value;j.ackNotes=false;afterCritical();
+      document.querySelector('#sticker-handling')?.focus({preventScroll:true});return;
     }
     if(t.matches('[data-production-method]')){
       if(setProductionMethod(j,t.value)){normalizePlacement(j);afterCritical();document.querySelector('[data-production-method]')?.focus({preventScroll:true});}
@@ -829,11 +886,7 @@ app.addEventListener('change',async ev=>{
     }
     if(t.matches('#logo-file')){
       const f=t.files?.[0];if(!f)return;
-      const mode=artworkMode(j);
-      const logo=await processLogo(f);
-      if(job()!==j||artworkMode(j)!==mode)return;
-      if(mode==='both')j.savedLogo=logo;else if(mode==='logo')j.logo=logo;else return;
-      normalizePlacement(j);afterCritical();notify('อัปโหลดโลโก้แล้ว: '+f.name);return;
+      t.value='';await uploadLogoFile(f);return;
     }
     if(t.matches('#project-import')){
       const f=t.files?.[0];if(!f)return;
@@ -915,5 +968,6 @@ app.addEventListener('keydown',ev=>{
     ev.preventDefault();(ev.shiftKey?last:first).focus();
   }
 });
+
 
 

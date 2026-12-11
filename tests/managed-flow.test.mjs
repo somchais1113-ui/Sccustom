@@ -75,5 +75,40 @@ test('configured logo is selected for both A4 documents without affecting the up
       assert.equal(printButton.disabled,false);
     }
   }
+  // Label handling is job-specific, saved, and shown in the actual proof document.
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'1'}})}});
+  assert.match(app.innerHTML,/data-sticker-handling/);
+  assert.match(app.innerHTML,/ลอกสติ๊กเกอร์/);
+  for(const value of ['remove','keep']){
+    await listeners.change({target:{matches:sel=>sel==='[data-sticker-handling]',value}});
+    assert.equal(JSON.parse(saved).jobs[0].stickerHandling,value);
+  }
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'proof'}})}});
+  assert.match(html,/ไม่ลอกสติ๊กเกอร์/);
+  assert.equal(JSON.parse(saved).jobs[0].ackNotes,false);
+
+  // Click and drag/drop use the same existing validated local upload path.
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'3'}})}});
+  assert.match(app.innerHTML,/data-logo-drop/);
+  assert.match(app.innerHTML,/data-logo-drop-overlay/);
+  assert.match(app.innerHTML,/ลากไฟล์โลโก้มาวาง|เปลี่ยนไฟล์โลโก้/);
+  const messages=[];globalThis.alert=message=>messages.push(message);
+  globalThis.FileReader=class {readAsDataURL(){this.result='data:image/png;base64,AAAA';queueMicrotask(()=>this.onload());}};
+  globalThis.Image=class {set src(value){this.naturalWidth=100;this.naturalHeight=25;queueMicrotask(()=>this.onload());}};
+  let prevented=false;
+  const drop=async files=>listeners.drop({preventDefault(){prevented=true;},dataTransfer:{types:['Files'],files}});
+  const raster={name:'dropped-logo.png',size:100,type:'image/png'};
+  await drop([{...raster,name:'invalid.exe',type:'application/octet-stream'}]);
+  assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
+  await drop([raster,raster]);assert.match(messages.at(-1),/ครั้งละ 1/);
+  await drop([raster]);assert.equal(prevented,true);
+  assert.equal(JSON.parse(saved).jobs[0].logo.name,'dropped-logo.png');
+  assert.equal(JSON.parse(saved).jobs[0].logo.vector,false);
+  await listeners.change({target:{matches:sel=>sel==='#logo-file',files:[{...raster,name:'picker-logo.png'}],value:'test'}});
+  assert.equal(JSON.parse(saved).jobs[0].logo.name,'picker-logo.png');
+  assert.match(app.innerHTML,/picker-logo.png/);
+
 });
+
 

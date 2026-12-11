@@ -448,3 +448,49 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
 .physical-dim,.physical-disclaimer{font-size:.77rem;margin:0;color:#4b4b4b}
 .physical-print .ruler-labels{font-size:9px}.physical-print .ruler-labels small{display:none}
 @media(max-width:700px){.studio-workspace>.studio-preview .studio-preview-toggle button{font-size:.72rem;flex:1;gap:4px;min-width:80px}.studio-workspace>.studio-preview .studio-canvas-physical{padding:10px}.physical-title{flex-wrap:wrap}}
+
+
+/* Logo intake — a local drop zone and viewport feedback during file drag. */
+.studio-inspector .studio-logo-drop {
+  box-sizing:border-box; width:100%; min-height:118px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:9px; padding:16px 12px;
+  background:linear-gradient(145deg,#fff5f7,#f8e7eb); color:#7c2339; border:1.5px dashed #b9687b;
+  border-radius:15px; cursor:pointer; text-align:center; font:inherit;
+  transition:background .18s,border-color .18s,box-shadow .18s;
+}
+.studio-inspector .studio-logo-drop:hover,.studio-inspector .studio-logo-drop:focus-visible,.studio-inspector .studio-logo-drop.is-drag-over {
+  background:#f5dce3;border-color:#8b243e;box-shadow:0 0 0 3px #a8375220;
+}
+.logo-drop-icon {
+  display:grid;place-items:center;width:44px;height:44px;border-radius:14px;
+  color:#fff;background:#8a263e;box-shadow:0 6px 16px #77203825;
+}
+.logo-drop-copy {display:grid;gap:4px;max-width:100%;min-width:0}
+.logo-drop-copy strong {font-size:.95rem;font-weight:700}
+.logo-drop-copy small {font-size:.79rem;overflow-wrap:anywhere;color:#885468}
+.studio-inspector .studio-logo-drop:disabled {cursor:wait;opacity:.8}
+.logo-drop-hint {font-size:.72rem;line-height:1.5;margin:7px 0 0}
+[data-theme="dark"] .studio-inspector .studio-logo-drop {background:#42202e;color:#ffdce4;border-color:#ad6177}
+[data-theme="dark"] .logo-drop-copy small {color:#e2a9b8}
+.logo-drop-overlay {
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;
+  background:radial-gradient(ellipse at 50% 40%,#a03c53 0%,#7b2139 48%,#421522 100%);
+  color:#fff;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .23s ease,visibility .23s;
+}
+.logo-drop-overlay.is-active {opacity:1;visibility:visible}
+.logo-drop-overlay>strong {font-size:clamp(24px,3.8vw,46px);font-weight:700;letter-spacing:-.02em}
+.logo-drop-overlay>p {color:#f2c7d4;margin:0;font-size:clamp(13px,1.5vw,18px)}
+.logo-drop-orbit {width:132px;height:132px;position:relative;display:grid;place-items:center;margin-bottom:14px}
+.logo-drop-orbit>span:not(.logo-drop-mark) {position:absolute;inset:0;border:1px solid #ffffff65;border-radius:50%;opacity:0}
+.logo-drop-overlay.is-active .logo-drop-orbit>span:not(.logo-drop-mark) {animation:scc-drop-wave 1.8s ease-out infinite}
+.logo-drop-overlay.is-active .logo-drop-orbit>span:nth-child(2) {animation-delay:.6s}
+.logo-drop-mark {display:grid;place-items:center;width:100px;height:100px;border-radius:30px;background:#ffffff1d;border:1px solid #ffffff70;box-shadow:0 16px 50px #300f2880}
+.logo-drop-overlay.is-active .logo-drop-mark {animation:scc-drop-arrive .32s cubic-bezier(.2,.9,.4,1.25) both}
+@keyframes scc-drop-wave {0%{transform:scale(.68);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+@keyframes scc-drop-arrive {from{transform:translateY(18px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.logo-drop-overlay,.studio-logo-drop{transition:none!important}.logo-drop-overlay.is-active .logo-drop-orbit>span,.logo-drop-overlay.is-active .logo-drop-mark{animation:none!important}}
+.product-spec-grid .product-sticker {grid-column:1/-1}
+.product-spec-grid .product-sticker dd {min-width:0;margin-left:0}
+.product-spec-grid .product-sticker select {width:100%;min-width:0;min-height:44px;padding:9px 12px;border:1px solid var(--op-border);border-radius:9px;background:var(--op-surface);color:var(--op-ink);font:inherit;font-weight:600}
