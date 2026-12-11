@@ -1,4 +1,4 @@
-import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,PRINT_SIDE_OPTIONS,printSide,printSideLabel,standardSidePhoto} from './sticker-photo.js';
+import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide,standardSidePhoto} from './sticker-photo.js';
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
@@ -309,6 +309,11 @@ function artworkPreviewDialog(){
     </section>
   </div>`;
 }
+const PRINT_SIDE_OPTIONS=Object.freeze([
+  {value:'standard', label:'ฝั่งโลโก้เดิม', description:'ด้านที่มีโลโก้เดิม'},
+  {value:'opposite', label:'ฝั่งตรงข้ามโลโก้เดิม', description:'ด้านตรงข้ามโลโก้เดิม'}
+]);
+const printSideLabel=j=>PRINT_SIDE_OPTIONS.find(option=>option.value===printSide(j)).label;
 function sideChooser(j,{preview=false}={}){
   const side=printSide(j),group=preview?'preview-print-side':'product-print-side';
   return `<fieldset class="print-side-options" aria-describedby="${group}-note">
