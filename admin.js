@@ -1,5 +1,5 @@
 import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
-import {createHubClient,validBridgeUrl} from './hub-client.js';
+import {createHubClient,validBridgeUrl} from './hub-client.js?v=20261211-nested01';
 import {googleProfile,rememberProfile,signOutProfile,restoreHubCredential,rememberHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 const el=id=>document.getElementById(id);
 let token='',client=null,actor=null,writeEnabled=false,members=[],mode='add',epoch=0,busy=false;
@@ -33,6 +33,6 @@ el('member-form').addEventListener('submit',async event=>{event.preventDefault()
   catch(error){if(current===epoch)status(error.message,true);}finally{if(current===epoch)setBusy(false);}
 });
 async function start(){if(!validBridgeUrl(HUB_CONFIG.bridgeUrl)||!/^[0-9]+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(HUB_CONFIG.googleWebClientId)){status('ยังไม่เชื่อม Central Hub · ต้องตั้งค่า Apps Script และ Google Sign-in ก่อนจัดการสมาชิก',true);return;}
-  try{client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});let gsi;for(let i=0;i<80;i++){gsi=window.google?.accounts?.id;if(gsi)break;await new Promise(r=>setTimeout(r,125));}if(!gsi)throw Error('Google Sign-in ไม่พร้อมใช้งาน');gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,callback:onCredential,auto_select:!!googleProfile(),ux_mode:'popup',login_hint:googleProfile()?.email});gsi.renderButton(el('sign-in'),{theme:'outline',size:'large',text:'signin_with'});const saved=restoreHubCredential();if(saved){await onCredential({credential:saved});}else{status('กรุณาเข้าสู่ระบบด้วยบัญชี Admin');if(googleProfile())gsi.prompt();}}catch(error){status(error.message,true);}
+  try{client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});await client.whenReady();let gsi;for(let i=0;i<80;i++){gsi=window.google?.accounts?.id;if(gsi)break;await new Promise(r=>setTimeout(r,125));}if(!gsi)throw Error('Google Sign-in ไม่พร้อมใช้งาน');gsi.initialize({client_id:HUB_CONFIG.googleWebClientId,callback:onCredential,auto_select:!!googleProfile(),ux_mode:'popup',login_hint:googleProfile()?.email});gsi.renderButton(el('sign-in'),{theme:'outline',size:'large',text:'signin_with'});const saved=restoreHubCredential();if(saved){await onCredential({credential:saved});}else{status('เชื่อม Central Hub แล้ว · กรุณาเข้าสู่ระบบด้วยบัญชี Admin');if(googleProfile())gsi.prompt();}}catch(error){status(error.message,true);}
 }
 start();

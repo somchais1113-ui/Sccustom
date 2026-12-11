@@ -189,3 +189,30 @@ test('member writes prevent owner lockout, privilege elevation, non-company acco
     assert.equal(request(ctx,'members.save',{...member,...patch}).error.code,'BAD_REQUEST');
   assert.equal(request(ctx,'members.list').data.members.length,1);
 });
+
+
+test('nested Apps Script sandbox only accepts messages from the verified descendant and origin',async()=>{
+  const {createHubClient,HUB_CHANNEL}=await import('../hub-client.js');
+  let listener, sent;
+  const top={};top.parent=top;
+  const outer={parent:top};const sandbox={parent:outer};
+  const inner={parent:sandbox,postMessage(message,origin){sent={message,origin}}};
+  const rogue={parent:top};
+  const frame={contentWindow:outer,setAttribute(){},remove(){}};
+  const win={crypto:{randomUUID:()=> '12345678-1234-1234-1234-123456789012'},addEventListener(_,fn){listener=fn},removeEventListener(){}};
+  const doc={createElement:()=>frame,body:{append(){}}};
+  const connection=createHubClient({bridgeUrl:'https://script.google.com/macros/s/test/exec',windowRef:win,documentRef:doc,timeoutMs:1000});
+  const origin='https://abc-script.googleusercontent.com';
+  const event=(source,data)=>listener({source,origin,data:{channel:HUB_CHANNEL,...data}});
+  event(rogue,{type:'ready'});
+  event(inner,{type:'ready'});
+  await connection.whenReady();
+  const request=connection.request('auth.me','test-credential');
+  await Promise.resolve();
+  assert.equal(sent.origin,origin);
+  assert.equal(sent.message.action,'auth.me');
+  event(rogue,{type:'response',id:sent.message.id,result:{ok:true,data:'forged'}});
+  event(inner,{type:'response',id:sent.message.id,result:{ok:true,data:'verified'}});
+  assert.equal(await request,'verified');
+  connection.close();
+});
