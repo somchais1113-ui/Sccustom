@@ -9,7 +9,6 @@ test('managed brands have stable IDs and no job-upload entry', () => {
   assert.equal(BRANDS.length, 10);
   assert.equal(new Set(BRANDS.map(x=>x.id)).size, 10);
   assert.ok(!BRANDS.some(x=>x.id==='custom'));
-  assert.equal(newJob().brandId, null);
 });
 
 test('only configured and loadable logo assets are offered under a GitHub Pages subpath', async () => {
@@ -39,17 +38,20 @@ test('supplied logos belong to the expected catalog brands and exist under the P
     return true;
   });
   await registry.initialize(base);
-  for(const id of ['quantum','elephant','uni','master-art','ultimatum','artifact','cross']){
+  for(const id of ['quantum','elephant','elfen','uni','master-art','ultimatum','artifact','cross']){
     assert.equal(registry.get(id)?.url,`${base}assets/brand-logos/${id}.png`);
     assert.ok(CATALOG_BRANDS.some(brand=>brand.id===id));
   }
-  for(const id of ['elfen','mitsubishi','sccustom'])assert.equal(registry.status(id),'unset');
+  for(const id of ['mitsubishi','sccustom'])assert.equal(registry.status(id),'unset');
 });
 
 test('unset brands cannot print placeholder or imported per-job brand marks', () => {
-  for(const brandId of [null,'elfen','mitsubishi','custom','unknown']){
-    const j={...newJob(),brandId,customBrandLogo:'data:image/png;base64,unused'};
-    assert.throws(()=>openPdfPrint(j,'proof'),/กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้ว/);
-    assert.throws(()=>openPdfPrint(j,'production'),/กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้ว/);
+  for(const brand of ['Mitsubishi','Unconfigured']){
+    const j=newJob();
+    j.productSpec.brand=brand;
+    j.brandId='quantum';
+    j.customBrandLogo='data:image/png;base64,unused';
+    assert.throws(()=>openPdfPrint(j,'proof'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
+    assert.throws(()=>openPdfPrint(j,'production'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
   }
 });

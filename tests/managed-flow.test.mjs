@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-test('configured logo is selected for both A4 documents without affecting the uploaded artwork', async t => {
+test('Product Master supplies the logo for both A4 documents without affecting the uploaded artwork', async t => {
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
@@ -14,17 +14,19 @@ test('configured logo is selected for both A4 documents without affecting the up
   }
   const config=join(dir,'config','brand-logos.js');
   await writeFile(config, "export const BRAND_LOGO_FILES = {elfen:'assets/brand-logos/test.svg',quantum:'assets/brand-logos/test-quantum.svg',elephant:'assets/brand-logos/missing.png'};");
-  const {newJob}=await import(pathToFileURL(join(dir,'data.js')));
+  const {newJob,saveProductMaster}=await import(pathToFileURL(join(dir,'data.js')));
   const j={...newJob(),brandId:'custom',customBrandLogo:'data:image/png;base64,LEGACY_TEST',customer:'Customer Test'};
   j.logo={sourceType:'svg',name:'logo.svg',vector:true,palette:['#000000'],aspect:4,viewBox:'0 0 8 2',markup:'<path fill="#000000" d="M1 0 L8 0 L1 2Z"/>'};
   const artworkBefore=JSON.stringify(j.logo);
   const listeners={};
   const app={innerHTML:'',addEventListener(type,callback){listeners[type]=callback;}};
   let saved=JSON.stringify({jobs:[j],jobIndex:0});
-  globalThis.localStorage={getItem:k=>k==='sccustom-artwork-studio-v1'?saved:null,setItem(k,v){if(k==='sccustom-artwork-studio-v1')saved=v;}};
-  let focusedId='';
-  const currentPicker={focus(){focusedId='template-brand';}};
-  globalThis.document={baseURI:'https://example.github.io/Sccustom/',querySelector:sel=>sel==='#app'?app:sel==='#template-brand'?currentPicker:null,querySelectorAll:()=>[]};
+  const storage=new Map();
+  globalThis.localStorage={getItem:k=>k==='sccustom-artwork-studio-v1'?saved:storage.get(k),setItem(k,v){if(k==='sccustom-artwork-studio-v1')saved=v;else storage.set(k,v);}};
+  const elfen={...j.productSpec,id:'EFN-TEST',brand:'Elfen',model:'TEST',name:'Elfen TEST'};
+  saveProductMaster(elfen);
+  const toast={classList:{remove(){}}};
+  globalThis.document={baseURI:'https://example.github.io/Sccustom/',querySelector:sel=>sel==='#app'?app:sel==='#toast'?toast:null,querySelectorAll:()=>[]};
   globalThis.Image=class {
     set src(url){
       this.naturalWidth=this.naturalHeight=/\/test(?:-quantum)?\.svg$/.test(url)?50:0;
@@ -37,43 +39,33 @@ test('configured logo is selected for both A4 documents without affecting the up
   let html='';
   globalThis.window={open:()=>({document:{open(){},write(s){html=s;},close(){},querySelector(){return logo;},getElementById:id=>id==='proof-print'?printButton:status},focus(){}})};
   await import(pathToFileURL(join(dir,'app.js')));
-  // Early workflow steps must no longer render the duplicate export template.
-  assert.doesNotMatch(app.innerHTML,/class="template-preview panel"/);
-  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'4'}})}});
-  assert.match(app.innerHTML,/งานเดิมใช้โลโก้หัวเอกสารที่อัปโหลดเอง/);
-  assert.match(app.innerHTML,/เปิดไฟล์โลโก้ไม่ได้/);
-  assert.match(app.innerHTML,/data-action="proof" disabled/);
+  const click=(action,dataset={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset}})}});
+  const change=(selector,value)=>listeners.change({target:{matches:s=>s===selector,value}});
+  assert.doesNotMatch(app.innerHTML,/class="template-preview panel"|id="template-brand"/);
+  await change('[data-product-brand]','Master Art');
+  await click('goto-step',{step:'4'});
+  assert.match(app.innerHTML,/data-step="1" aria-current="step"/);
+  assert.match(toast.innerHTML,/ยังไม่มีรุ่นของ Master Art/);
+  assert.equal(JSON.parse(saved).jobs[0].productSpec.brand,'Quantum');
 
-  const change=async (value,disabled=false)=>{
-    const target={matches:s=>s==='[data-brand]',value,disabled};
-    document.activeElement=target;
-    await listeners.change({target});
-  };
-  await change('elephant');
-  assert.equal(JSON.parse(saved).jobs[0].brandId,'custom');
-  assert.match(app.innerHTML,/<option value="elfen">Elfen<\/option>/);
-  assert.match(app.innerHTML,/<option value="elephant" disabled>/);
-  assert.match(app.innerHTML,/<option value="" disabled selected>/);
-  assert.ok(app.innerHTML.indexOf('class="workflow-brand-first')<app.innerHTML.indexOf('class="workflow-tabs"'));
-
-  for(const [id, name, asset] of [['elfen','Elfen','test.svg'],['quantum','Quantum','test-quantum.svg']]){
-    await change(id);
-    assert.equal(focusedId,'template-brand');
-    assert.equal(JSON.parse(saved).jobs[0].brandId,id);
-    assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
-    assert.ok(app.innerHTML.includes(`<option value="${id}" selected>${name}</option>`));
+  for(const [name, model, asset] of [['Elfen','EFN-TEST','test.svg'],['Quantum','QTM-341224','test-quantum.svg']]){
+    await change('[data-product-brand]',name);
     const expectedUrl=`https://example.github.io/Sccustom/assets/brand-logos/${asset}`;
-    assert.match(app.innerHTML,/<div class="brand-first-selected">/);
-    assert.ok(app.innerHTML.includes(`<img src="${expectedUrl}" alt=""><span>${name}</span>`));
+    assert.ok(app.innerHTML.includes(`class="product-brand-logo" src="${expectedUrl}"`));
+    await change('[data-product]',model);
+    assert.equal(JSON.parse(saved).jobs[0].productSpec.brand,name);
+    assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
+    await click('goto-step',{step:'4'});
     assert.ok(app.innerHTML.includes(`<div class="review-sheet-head"><div><img alt="" src="${expectedUrl}">`));
     assert.doesNotMatch(app.innerHTML,/data-action="proof" disabled/);
     for(const action of ['proof','prod-pdf']){
-      await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action}})}});
+      await click(action);
       assert.ok(html.includes(`<img src="${expectedUrl}"`));
       assert.match(html,/Customer Test/);
       assert.doesNotMatch(html,/LEGACY_TEST/);
       assert.equal(printButton.disabled,false);
     }
+    await click('goto-step',{step:'1'});
   }
   // Label handling is job-specific, saved, and shown in the actual proof document.
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'1'}})}});
@@ -120,7 +112,6 @@ test('configured logo is selected for both A4 documents without affecting the up
   assert.match(app.innerHTML,/data-logo-drop/);
   assert.match(app.innerHTML,/data-logo-drop-overlay/);
   assert.match(app.innerHTML,/ลากไฟล์โลโก้มาวาง|เปลี่ยนไฟล์โลโก้/);
-  const messages=[];globalThis.alert=message=>messages.push(message);
   globalThis.FileReader=class {readAsDataURL(){this.result='data:image/png;base64,AAAA';queueMicrotask(()=>this.onload());}};
   globalThis.Image=class {set src(value){this.naturalWidth=100;this.naturalHeight=25;queueMicrotask(()=>this.onload());}};
   let prevented=false;
@@ -128,7 +119,7 @@ test('configured logo is selected for both A4 documents without affecting the up
   const raster={name:'dropped-logo.png',size:100,type:'image/png'};
   await drop([{...raster,name:'invalid.exe',type:'application/octet-stream'}]);
   assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
-  await drop([raster,raster]);assert.match(messages.at(-1),/ครั้งละ 1/);
+  await drop([raster,raster]);assert.match(toast.innerHTML,/ครั้งละ 1/);
   await drop([raster]);assert.equal(prevented,true);
   assert.equal(JSON.parse(saved).jobs[0].logo.name,'dropped-logo.png');
   assert.equal(JSON.parse(saved).jobs[0].logo.vector,false);

@@ -1,4 +1,5 @@
-import { BRAND_LOGO_FILES } from './config/brand-logos.js';
+import { CATALOG_BRANDS, productCatalog } from './data.js';
+import { BRAND_LOGO_FILES } from './config/brand-logos.js?v=20261214-brand-sheet01';
 
 export const BRANDS = Object.freeze([
   ['quantum', 'Quantum'], ['elephant', 'Elephant'], ['elfen', 'Elfen'],
@@ -6,7 +7,7 @@ export const BRANDS = Object.freeze([
   ['ultimatum', 'Ultimatum'], ['artifact', 'Artifact'], ['cross', 'CROSS'], ['sccustom', 'SCCUSTOM'],
 ].map(([id, name]) => Object.freeze({ id, name })));
 
-export const BRAND_LOGO_REQUIRED = 'กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้วก่อนเปิดเอกสาร หากไม่มีโลโก้พร้อมใช้ ให้ติดต่อผู้ดูแล';
+export const BRAND_LOGO_REQUIRED = 'ยังไม่มีโลโก้แบรนด์สินค้าพร้อมใช้สำหรับเอกสารทางการ กรุณาติดต่อผู้ดูแล';
 export const isBrandLogoPath = path => typeof path === 'string'
   && /^assets\/brand-logos\/[a-z0-9][a-z0-9._-]*\.(svg|png|webp)$/i.test(path);
 
@@ -49,3 +50,18 @@ export function createBrandLogoRegistry(files = BRAND_LOGO_FILES, checkImage = l
 }
 
 export const brandLogos = createBrandLogoRegistry();
+
+export function productBrandLogo(name){
+  const brand=CATALOG_BRANDS.find(brand=>brand.name===name);
+  return brandLogos.get(brand?.id);
+}
+
+export function documentBrandName(job){
+  if(job.productSpec?.brand)return job.productSpec.brand;
+  const catalog=productCatalog();
+  return (catalog.find(product=>product.id===job.productId)||catalog[0]).brand;
+}
+
+export function brandLogoForJob(job){
+  return productBrandLogo(documentBrandName(job));
+}

@@ -1,9 +1,9 @@
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
 import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
-import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
+import { brandLogoForJob, BRAND_LOGO_REQUIRED } from './brand-logos.js?v=20261214-brand-sheet01';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
-import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261211-flip01';
+import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261214-brand-sheet01';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
 export function preflight(job){
@@ -125,7 +125,7 @@ export function exportDesignReview(job){
   recordExportAudit(audit);
 }
 function brandHeader(job){
-  const logo=brandLogos.get(job.brandId);
+  const logo=brandLogoForJob(job);
   if(!logo)throw Error(BRAND_LOGO_REQUIRED);
   return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" class="brand-img"/>`;
 }
@@ -152,7 +152,7 @@ ${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพล�
 }
 export function openPdfPrint(job,mode){
   if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending')throw Error('กำลังเตรียมภาพลอกสติ๊กเกอร์ กรุณารอสักครู่แล้วเปิด PDF อีกครั้ง');
-  if(!brandLogos.get(job.brandId))throw Error(BRAND_LOGO_REQUIRED);
+  if(!brandLogoForJob(job))throw Error(BRAND_LOGO_REQUIRED);
   if(mode==='proof'&&printInkSummary(job).kind==='review')throw Error('ตรวจจำนวนสีและสีหมึกก่อนออก Customer Proof ทางการ · ยังส่งออกฉบับร่างได้');
   const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
   if(mode!=='proof'&&isEngraving(job))throw Error('ยังไม่เปิดไฟล์ผลิต Engraving จนกว่าโรงงานจะยืนยันสเปก');

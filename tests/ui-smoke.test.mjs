@@ -21,9 +21,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/<div class="rail-footer" aria-label="Workspace preferences">/);
   assert.match(app.innerHTML,/Quantum/);
   assert.match(app.innerHTML,/จัดวางอาร์ตเวิร์ค[\s\S]*เลือกสีด้ามปากกา[\s\S]*ตรวจแบบ \/ ส่งออก/);
-  assert.match(app.innerHTML,/<select id="template-brand"[^>]+data-brand="1"/);
-  assert.match(app.innerHTML,/<option value="elfen" disabled>/);
-  assert.match(app.innerHTML,/<option value="" disabled selected>เลือกแบรนด์/);
+  assert.match(app.innerHTML,/data-product-brand="1"/);
+  assert.doesNotMatch(app.innerHTML,/template-brand|CREATIVE WORKSPACE/);
   assert.doesNotMatch(app.innerHTML,/name="brand"|role="radiogroup"/);
   assert.doesNotMatch(app.innerHTML,/data-action="proof"/);
   assert.match(app.innerHTML,/data-action="open-preview"/);
@@ -98,10 +97,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/class="studio-workspace"[\s\S]*class="panel studio-preview"[\s\S]*class="panel studio-inspector"[\s\S]*class="panel studio-setup"/);
   assert.match(app.innerHTML,/<div class="editor-page studio-page"><main class="studio-shell">/);
   assert.match(app.innerHTML,/<nav class="workflow-tabs" aria-label="Artwork steps">/);
-  assert.ok(app.innerHTML.indexOf('class="workflow-brand-first')<app.innerHTML.indexOf('class="workflow-tabs'));
   assert.match(app.innerHTML,/data-step="3" aria-current="step"/);
   assert.equal((app.innerHTML.match(/aria-current="step"/g)||[]).length,1);
-  assert.equal((app.innerHTML.match(/id="template-brand"/g)||[]).length,1);
+  assert.doesNotMatch(app.innerHTML,/template-brand|workflow-brand-first/);
   assert.doesNotMatch(app.innerHTML,/class="studio-steps"|class="studio-brand-tag"/);
   assert.match(app.innerHTML,/class="ribbon-context"[\s\S]*?data-action="save"/);
   assert.match(app.innerHTML,/data-action="studio-view" data-value="product" aria-pressed="true"/);

@@ -1,9 +1,9 @@
 import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261211-flip01';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
-import {downloadBlob} from './exporter.js?v=20261211-flip01';
+import {downloadBlob} from './exporter.js?v=20261214-brand-sheet01';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
-import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261211-flip01';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261214-brand-sheet01';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
@@ -58,7 +58,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   // Separate outlined logo and title, matching the supplied example.
   box(8,8,65,27);box(78,8,124,27);
   if(brand)picture(brand,12,12,57,19);
-  else text('SCCUSTOM',40.5,24.5,{size:8.6,weight:800,align:'center',max:57});
+  else text(plan.brandName||'',40.5,24.5,{size:8.6,weight:800,align:'center',max:57});
   text('ARTWORK FOR '+String(plan.process||'SILKSCREEN').toUpperCase(),140,24.5,{size:7,weight:800,align:'center',max:116});
   const field=(label,value,x,y,labelW,w)=>{
     text(label,x,y,{size:4.1,weight:700,max:labelW-1});
