@@ -76,12 +76,6 @@
     height:auto;
     font-size:16px;
   }
-  .editor-page .ribbon-context { justify-content:flex-end; }
-  .editor-page .ribbon-job {
-    flex:1 1 0;
-    max-width:none;
-  }
-  .editor-page .ribbon-job b { min-width:0; }
   .editor-page .ribbon-context :is(.ribbon-save,.ribbon-preview) {
     flex:none;
     min-width:44px;
