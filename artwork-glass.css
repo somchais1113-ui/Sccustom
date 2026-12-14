@@ -26,7 +26,7 @@
   pointer-events:none;z-index:-1;
 }
 .editor-page .workflow-topline {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  display:grid;grid-template-columns:minmax(0,1fr);
   align-items:stretch;gap:10px;min-width:0;
 }
 .editor-page .workflow-brand-first {

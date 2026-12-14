@@ -1,6 +1,6 @@
 # SCCUSTOM — Smart Artwork Studio v1.1.5 (GitHub Pages)
 
-**GitHub Pages-ready static website.** This is an upgrade of SCCUSTOM v1.0, retaining its existing design, brand-logo selector, 6-color mixed-pen variants, existing jobs, 1:1 SVG output and A4 proof layouts.
+**GitHub Pages-ready static website.** This is an upgrade of SCCUSTOM v1.0, retaining its existing design, product-brand document headers, 6-color mixed-pen variants, existing jobs, 1:1 SVG output and A4 proof layouts.
 
 ## v1.1.5 — Language selector + upright logo
 
@@ -33,7 +33,7 @@
 ## ตั้งค่าโลโก้หัวเอกสารจากไฟล์กลาง
 
 - ผู้ดูแลวาง SVG, PNG หรือ WebP ใน `assets/brand-logos/` และใส่พาธใน `config/brand-logos.js` แล้ว commit ขึ้น GitHub
-- Sale เลือกได้เฉพาะโลโก้ที่ตั้งค่าและโหลดได้จริง ไม่มีปุ่มอัปโหลดโลโก้หัวเอกสารรายงาน
+- หัวเอกสารใช้โลโก้จากแบรนด์สินค้าของรุ่นที่เลือกใน Product Master
 - แพ็กเกจนี้ยังไม่มีไฟล์โลโก้ปัจจุบันที่ยืนยันแล้ว จึงเริ่มต้นด้วยทุกแบรนด์ยังไม่ตั้งค่า รวมถึง Quantum ตัวเก่า จะเปิด Customer Proof หรือ Production Spec ได้หลังเลือกโลโก้กลางที่พร้อมใช้
 - งานเดิมยังเปิดแก้ได้ ถ้าเคยใช้โลโก้รายงานหรือโลโก้ที่ยังไม่ตั้งค่า ให้เลือกโลโก้กลางใหม่ก่อนเปิด PDF ส่วนโลโก้ลูกค้าสำหรับสกรีนยังอัปโหลดได้ในขั้นที่ 3
 - ดู [คู่มือตั้งโลโก้และแยกโฟลเดอร์รูปสินค้า](docs/BRAND_LOGO_SETUP.md)
@@ -42,7 +42,7 @@
 
 - **Text Artwork:** in Step 2 (Place artwork), choose Text or Logo + Text. Enter up to three centred lines of Thai or English and choose a font. Three lines may be difficult to read on the barrel, so inspect a full-size proof before production.
 - **Optional Create Outlines:** for production, click **แปลงข้อความเป็นเส้นเวกเตอร์** and select a licensed **TTF/OTF file that you provide**. The browser fetches the pinned `fontkit@2.0.4` JS engine on demand and creates SVG `<path>` outlines. Exact shaping and Thai marks must be checked visually and approved in prepress. No fonts are included in this package or saved in the project.
-- **8 product brands:** Quantum, Elephant, Elfen, Uni, Mitsubishi, Master Art, Ultimatum, Artifact. The library includes **only the existing Quantum 341224 example**; other brands have empty catalog slots, not fabricated products or logos.
+- **9 product brands:** Quantum, Elephant, Elfen, Uni, Mitsubishi, Master Art, Ultimatum, Artifact, CROSS. The library includes **only the existing Quantum 341224 example**; other brands have empty catalog slots, not fabricated products or logos.
 - **Product Master Admin (local pilot):** add product model, nib, length, real print area, and upload multiple color-variant images. The app fits images into **1600×533 WebP previews** and assigns predictable names such as `qtm_341224_skyblue_side_web_v001.webp`. Data is saved in your browser. Export/Import product catalog as JSON.
 - **Optional Google Drive Sync:** in the Dashboard add a Google OAuth **Web Client ID** from your own Google Cloud project, connect your Google account, then Save / Find / Open jobs via Drive. Scope is `drive.file` and files are saved in folders under `SCCUSTOM_DATA/02_CUSTOMER_JOBS/<year>/<job-id>/`. Requires setup; no secrets in GitHub. See `docs/GOOGLE_DRIVE_SETUP.md`.
 - **JSON remains editable:** text content, font selection, product metadata, artwork outline paths, positions, mixed variants and revision are retained in project JSON. This enables reopening without preserving the font file.
@@ -64,7 +64,7 @@ Local test: `python3 -m http.server 8000` from this folder and open `http://loca
 3. When text changes, the old outline is invalidated and production export is blocked until conversion is run again. The original editable text is still stored. **Thai text and marks must be checked before production.** Raster images are **proof only**.
 4. Custom product images currently save only in **local browser storage** and in exported Product Catalog JSON. The Product Library admin is **not** a cloud product database and does not yet write catalog assets into Google Drive. Add a real database and admin access control before team-wide use.
 5. Google Drive Sync is optional and only runs once you configure OAuth on **your own Google Cloud project**. Each authorized user can access app-created Drive files permitted by their Google account. It does not provide central login, company role controls or automatic shared-team access. The `drive.file` scope is intentionally narrow.
-6. Brand header logo and product brand are **different**. Configure approved assets via `config/brand-logos.js`. Changing the header logo does not change the customer print artwork.
+6. The document header uses the selected product brand’s approved logo from `config/brand-logos.js`. The customer’s artwork stays in the pen print area.
 7. User data stored in browser localStorage can be lost when clearing site data or switching computers. Save JSON backups and use a managed Drive workflow for real work.
 8. The image overlay position is visual-only and calibrated only approximately for the demo Quantum image; **validate each new product's print area** against actual product measurements before relying on the preview.
 9. Printing proof PDF uses browser Print / Save as PDF. Choose 100%, turn off Fit to Page and verify output dimensions. Production vector output uses standalone SVG.
