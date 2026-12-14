@@ -3,7 +3,7 @@ import { BRAND_LOGO_FILES } from './config/brand-logos.js';
 export const BRANDS = Object.freeze([
   ['quantum', 'Quantum'], ['elephant', 'Elephant'], ['elfen', 'Elfen'],
   ['uni', 'Uni'], ['mitsubishi', 'Mitsubishi'], ['master-art', 'Master Art'],
-  ['ultimatum', 'Ultimatum'], ['artifact', 'Artifact'], ['sccustom', 'SCCUSTOM'],
+  ['ultimatum', 'Ultimatum'], ['artifact', 'Artifact'], ['cross', 'CROSS'], ['sccustom', 'SCCUSTOM'],
 ].map(([id, name]) => Object.freeze({ id, name })));
 
 export const BRAND_LOGO_REQUIRED = 'กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้วก่อนเปิดเอกสาร หากไม่มีโลโก้พร้อมใช้ ให้ติดต่อผู้ดูแล';
