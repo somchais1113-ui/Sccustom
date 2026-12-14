@@ -50,6 +50,9 @@
 .order-product-fields { display:grid;gap:15px; }
 .order-product-fields label { display:grid;gap:6px;min-width:0;font-weight:650;font-size:.94rem;overflow-wrap:anywhere; }
 .department-field { min-width:0; }
+.department-catalog { display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-block-start:8px; }
+.department-catalog small { flex:1 1 9rem;color:var(--op-muted);font-size:.82rem; }
+.department-catalog .outline-btn { display:inline-flex;align-items:center;gap:6px;min-height:38px; }
 .department-other { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:6px 10px;margin-block-start:10px; }
 .department-other[hidden] { display:none; }
 .department-other small { grid-column:1/-1;color:var(--op-muted);font-size:.82rem;overflow-wrap:anywhere; }
