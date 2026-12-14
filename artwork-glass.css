@@ -136,8 +136,6 @@
 .review-stage>.review-grid {
   display:flex;flex-direction:column;gap:16px;min-width:0;
 }
-.review-stage>.review-grid .output-panel {order:0}
-.review-stage>.review-grid .approval-panel {order:1}
 .review-stage .output-panel,.review-stage .approval-panel{
   min-height:0;padding:21px;border-radius:20px;
 }
@@ -550,41 +548,96 @@ html[data-theme="dark"] .studio-workspace>.studio-preview .studio-preview-header
 
 .pen-photo-flipped { transform:scaleY(-1); }
 
-/* Workflow guidance stays on the next badge so labels and controls remain steady. */
+/* Status labels supplement the color of each step. */
+.editor-page .workflow-tabs {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  overflow:visible;
+}
+.editor-page .workflow-tab {
+  width:100%;min-width:0;
+  --step-fg:#39465a;--step-meta:#526074;--step-bg:#f4f6f9;--step-border:#d2d8e1;
+  --step-badge:#e4e9f1;--step-badge-fg:#39465a;
+  color:var(--step-fg);background:var(--step-bg);border-color:var(--step-border);
+  box-shadow:none;
+}
+.editor-page .workflow-tab.is-current {
+  --step-fg:#fff;--step-meta:#e2ecff;--step-bg:#183b72;--step-border:#183b72;
+  --step-badge:#fff;--step-badge-fg:#183b72;
+}
+.editor-page .workflow-tab.is-next {
+  --step-fg:#633b06;--step-meta:#75450a;--step-bg:#fff3d9;--step-border:#c98722;
+  --step-badge:#8c5209;--step-badge-fg:#fff;
+}
 .editor-page .workflow-tab.is-completed {
-  background:linear-gradient(125deg,#e0f5e9,#f4fcf7);
-  border-color:#b7dfc7;
+  --step-fg:#155139;--step-meta:#285d49;--step-bg:#e8f5ed;--step-border:#9bc8ae;
+  --step-badge:#d1ecdc;--step-badge-fg:#155139;
 }
-.editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) {
-  background:linear-gradient(125deg,#d7f4e4,#effbf3);
-  border-color:#8dccaa;
-  color:#135c3e;
+html[data-theme="dark"] .editor-page .workflow-tab {
+  --step-fg:#e2e8f0;--step-meta:#becadb;--step-bg:#303744;--step-border:#5a6575;
+  --step-badge:#455166;--step-badge-fg:#fff;
 }
-.editor-page .workflow-tab.is-current:not([data-step="4"]) { border-color:#389b65; }
-.editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) .workflow-tab-label strong { color:#135c3e; }
-.editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) .workflow-tab-label small { color:#32634c; }
-.editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) .workflow-index {
-  background:linear-gradient(145deg,#208654,#11623d);
-  color:white;
+html[data-theme="dark"] .editor-page .workflow-tab.is-current {
+  --step-fg:#fff;--step-meta:#e8f0ff;--step-bg:#244b83;--step-border:#b0ccff;
+  --step-badge:#e2edff;--step-badge-fg:#183b72;
+}
+html[data-theme="dark"] .editor-page .workflow-tab.is-next {
+  --step-fg:#ffebc7;--step-meta:#ffe0a6;--step-bg:#53350c;--step-border:#dead5d;
+  --step-badge:#ffe0a6;--step-badge-fg:#4b2e09;
 }
 html[data-theme="dark"] .editor-page .workflow-tab.is-completed {
-  background:linear-gradient(125deg,#183f30,#235b43);
+  --step-fg:#dcf3e7;--step-meta:#b9e7d0;--step-bg:#214435;--step-border:#73a78b;
+  --step-badge:#c9eedc;--step-badge-fg:#17432f;
 }
-html[data-theme="dark"] .editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) {
-  background:linear-gradient(125deg,#194d37,#256348);
-  border-color:#62aa81;
+html .editor-page .workflow-tab:is(.is-current,.is-completed,.is-next),
+html[data-theme="dark"] .editor-page .workflow-tab {
+  color:var(--step-fg);background:var(--step-bg);border-color:var(--step-border);
 }
-html[data-theme="dark"] .editor-page .workflow-tab:is(.is-current,.is-next):not([data-step="4"]) .workflow-tab-label :is(strong,small) { color:#e0f8e9; }
-@keyframes workflow-next-nudge {
-  0%,52%,100% { transform:translateY(0); }
-  18% { transform:translateY(-3px); }
-  35% { transform:translateY(-1px); }
+html .editor-page .workflow-tab .workflow-tab-label strong { color:var(--step-fg); }
+html .editor-page .workflow-tab .workflow-tab-label small {
+  display:block;color:var(--step-meta);font-size:.72rem;white-space:nowrap;
 }
-@media (prefers-reduced-motion:no-preference) {
-  .editor-page .workflow-tab.is-next .workflow-index {
-    animation:workflow-next-nudge 1.6s ease-in-out 3;
-  }
+html .editor-page .workflow-tab .workflow-index {
+  color:var(--step-badge-fg);background:var(--step-badge);box-shadow:none;
 }
+.editor-page .workflow-tab:focus-visible { outline:2px solid #2e71ca;outline-offset:2px; }
+@media(max-width:700px) {
+  .editor-page .workflow-tab .workflow-tab-label small { font-size:.62rem; }
+}
+
+.sheet-preview { width:min(100%,680px);aspect-ratio:210/297;margin-inline:auto; }
+.artwork-preview-paper .sheet-preview { width:min(100%,530px); }
+.sheet-preview canvas {
+  display:block;width:100%;height:auto;aspect-ratio:210/297;background:#fff;
+  border:1px solid #cbd3df;border-radius:2px;box-shadow:0 4px 18px #15223a15;
+}
+.sheet-preview [hidden],.text-editor [hidden] { display:none!important; }
+.sheet-preview .review-sheet-mini { box-sizing:border-box;min-height:auto; }
+.sheet-preview .review-sheet-pens .pen-preview { min-height:0;aspect-ratio:10/1; }
+.sheet-preview .review-sheet-pens .pen-photo { object-fit:contain; }
+.review-stage .approval-panel { min-height:0; }
+.review-stage .export-card--proof { grid-column:1/-1; }
+.review-stage .template-header > span:first-child {
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;
+}
+.review-stage .production-options,.artwork-email {
+  border-top:1px solid var(--studio-border,#d8dde6);margin-top:14px;padding-top:9px;
+}
+.review-stage :is(.production-options,.artwork-email) > summary {
+  min-height:44px;padding-block:10px;cursor:pointer;font-size:.9rem;font-weight:700;
+}
+.artwork-email summary svg { vertical-align:middle; }
+.artwork-email form { display:grid;gap:10px; }
+.artwork-email form>label { display:grid;gap:4px;font-size:.85rem;font-weight:650; }
+.artwork-email input:is([type="text"],[type="email"]) {
+  width:100%;min-width:0;min-height:44px;padding:8px 10px;font-size:16px;
+  border:1px solid var(--studio-border,#b8c3d4);border-radius:8px;
+}
+.artwork-email fieldset { min-width:0;border:0;padding:0;margin:0; }
+.artwork-email legend { padding:0;font-size:.85rem;font-weight:700; }
+.artwork-email fieldset label { display:inline-flex;gap:4px;align-items:center;min-height:44px;margin-inline-end:9px;font-size:.78rem;cursor:pointer; }
+.artwork-email [data-email-status] { margin:0;overflow-wrap:anywhere; }
+.artwork-email [data-state="error"] { color:#a72d39; }
+html[data-theme="dark"] .artwork-email [data-state="error"] { color:#ffacb6; }
 
 /* Regional shortcuts appear above the existing full language grid. */
 .language-aec {

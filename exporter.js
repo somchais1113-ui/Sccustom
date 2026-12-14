@@ -51,12 +51,17 @@ export function zipFile(entries){
 }
 export function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export function downloadText(text,name,type='image/svg+xml'){downloadBlob(new Blob([text],{type}),name);}
-export function exportSvg(job){
+export function createProductionSvgFile(job){
   if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
   const active=activeVariants(job);const variant=active.find(v=>v.id===job.selectedVariant)||active[0];
   if(!variant)throw Error('ยังไม่ได้เลือกสีด้าม');
   const audit=createExportAudit(job,'production-svg',{variantId:variant.id});
-  downloadText(embedSvgExportAudit(artworkSvg(job,variant.id),audit),safeFilename(job.id)+'-'+variant.id+'-1to1.svg');
+  const blob=new Blob([embedSvgExportAudit(artworkSvg(job,variant.id),audit)],{type:'image/svg+xml'});
+  return {blob,name:safeFilename(job.id)+'-'+variant.id+'-1to1.svg',audit};
+}
+export function exportSvg(job){
+  const {blob,name,audit}=createProductionSvgFile(job);
+  downloadBlob(blob,name);
   recordExportAudit(audit);
 }
 export function exportProductionZip(job){

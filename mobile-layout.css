@@ -95,3 +95,27 @@
 @media (max-width:900px) and (max-height:560px) and (orientation:landscape) {
   .editor-page .workflow-ribbon,.studio-actionbar { position:relative; inset:auto; }
 }
+
+/* Tablet: keep the pen canvas above the editing controls and leave room for the document. */
+@media (min-width:740px) and (max-width:1180px) {
+  .editor-page .studio-workspace {
+    grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
+    grid-template-areas:"preview preview" "inspector setup";
+    gap:14px;
+  }
+  .editor-page .studio-workspace > .studio-preview { position:static; }
+  .editor-page .studio-canvas-product .studio-pen { max-width:750px;margin-inline:auto;width:100%; }
+  .editor-page .review-stage { grid-template-columns:minmax(0,1fr) minmax(275px,38%); }
+  .editor-page .review-stage>.template-preview { align-self:start; }
+  .editor-page .studio-preview-toggle button,.editor-page .compose-modes button,
+  .editor-page .studio-actionbar button,.editor-page .bottom-controls button { min-height:44px; }
+  .editor-page .studio-actionbar { grid-template-columns:minmax(0,1fr) auto auto; }
+}
+@media (pointer:coarse) and (min-width:740px) and (max-width:1366px) {
+  .editor-page :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select,textarea) {
+    font-size:16px;
+  }
+  .editor-page :is(.studio-swatches button,.zoom-tools button,.physical-control button,.print-side-options label) {
+    min-height:44px;min-width:44px;
+  }
+}

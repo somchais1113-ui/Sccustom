@@ -139,6 +139,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/id="logo-file"/);
   await click('artwork-mode',{value:'text'});
   assert.match(app.innerHTML,/data-text-value/);
+  assert.match(app.innerHTML,/data-font-family/);
+  assert.match(app.innerHTML,/data-font-weight/);
+  assert.match(app.innerHTML,/data-range-fit/);
   assert.match(app.innerHTML,/แปลงข้อความเป็นเส้นเวกเตอร์/);
   await click('artwork-mode',{value:'both'});
   assert.match(app.innerHTML,/id="logo-file"/);
@@ -165,6 +168,10 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('next-step');
   assert.equal(focused,'review-heading');
   assert.match(app.innerHTML,/id="review-heading"/);
+  assert.match(app.innerHTML,/data-sheet-preview>[\s\S]*?<canvas hidden/);
+  assert.match(app.innerHTML,/<details class="production-options" data-production-options>/);
+  assert.match(app.innerHTML,/<form data-artwork-email>/);
+  assert.match(app.innerHTML,/name="format" value="svg" disabled/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="pdf"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="png"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);
