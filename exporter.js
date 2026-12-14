@@ -1,5 +1,5 @@
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
-import {artworkParts, layoutFingerprint} from './print-layout.js';
+import {artworkParts,layoutFingerprint,printableText,textLineCount} from './print-layout.js';
 import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
@@ -17,8 +17,10 @@ export function preflight(job){
   if(!parts.length||(layout.mode==='both'&&parts.length!==2))issues.push({level:'block',code:'artwork',text:'แบบยังไม่ครบ กรุณาใส่โลโก้และ/หรือข้อความตามโหมดที่เลือก'});
   if(parts.some(p=>!p.asset.vector))issues.push({level:'block',code:'vector',text:'โลโก้ต้องเป็น SVG เวกเตอร์ และข้อความต้องแปลงเป็นเส้นก่อนส่งออกไฟล์ผลิต'});
   if(parts.some(p=>p.kind==='text'&&p.asset.vector&&
-    (p.asset.text!==job.textArtwork?.text||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
+    (p.asset.text!==printableText(job.textArtwork)||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
     issues.push({level:'block',code:'vector',text:'ข้อความหรือช่องไฟไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+  if(parts.some(p=>p.kind==='text')&&textLineCount(job.textArtwork)===3)
+    issues.push({level:'warn',code:'text-lines',text:'ข้อความ 3 บรรทัดอาจเล็กมาก เสี่ยงสกรีนแล้วอ่านยาก กรุณาตรวจตัวอย่างที่ขนาดจริง'});
   const inkCheck=printInkSummary(job);
   if(inkCheck.kind==='review')issues.push({level:'block',code:'inks',text:inkCheck.detail});
   if(job.designReview?.status==='pending')issues.push({level:'block',code:'design',text:'รอ Design ตรวจรายละเอียด กรุณาบันทึกว่าได้รับผลตรวจแล้วก่อนส่งออกไฟล์ผลิต'});

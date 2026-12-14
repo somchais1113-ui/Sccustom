@@ -600,6 +600,30 @@ html .editor-page .workflow-tab .workflow-index {
   color:var(--step-badge-fg);background:var(--step-badge);box-shadow:none;
 }
 .editor-page .workflow-tab:focus-visible { outline:2px solid #2e71ca;outline-offset:2px; }
+@media(prefers-reduced-motion:no-preference) {
+  .editor-page .workflow-tab.just-completed .workflow-index {
+    position:relative;
+    animation:step-check-in .42s cubic-bezier(.18,.75,.23,1) both;
+  }
+  .editor-page .workflow-tab.just-completed .workflow-index::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    border:2px solid currentColor;
+    border-radius:inherit;
+    pointer-events:none;
+    animation:step-check-ring .55s ease-out both;
+  }
+}
+@keyframes step-check-in {
+  0% { transform:scale(.75);opacity:.45; }
+  58% { transform:scale(1.13);opacity:1; }
+  100% { transform:scale(1);opacity:1; }
+}
+@keyframes step-check-ring {
+  from { transform:scale(.8);opacity:.6; }
+  to { transform:scale(1.4);opacity:0; }
+}
 @media(max-width:700px) {
   .editor-page .workflow-tab .workflow-tab-label small { font-size:.62rem; }
 }
@@ -611,10 +635,32 @@ html .editor-page .workflow-tab .workflow-index {
   border:1px solid #cbd3df;border-radius:2px;box-shadow:0 4px 18px #15223a15;
 }
 .sheet-preview [hidden],.text-editor [hidden] { display:none!important; }
+.text-editor .font-sample { white-space:pre-wrap;overflow-wrap:anywhere; }
+.text-editor .text-line-picker { min-inline-size:0;border:0;margin:0 0 8px;padding:0; }
+.text-line-picker legend { font-size:.86rem;font-weight:700;margin-bottom:5px; }
+.text-line-picker > div { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px; }
+.text-line-picker label { position:relative;min-width:0; }
+.text-line-picker input[type="radio"] { position:absolute;opacity:0;inline-size:100%;block-size:100%;inset:0;margin:0;cursor:pointer; }
+.text-line-picker label span {
+  display:grid;place-items:center;min-height:44px;padding:4px;border:1px solid var(--studio-border,#cbd5e1);
+  border-radius:8px;font-size:.8rem;font-weight:650;text-align:center;
+}
+.text-line-picker input:checked + span { background:#183b72;color:#fff;border-color:#183b72; }
+.text-line-picker input:focus-visible + span { outline:2px solid #7ba5f0;outline-offset:2px; }
+.text-line-warning {
+  display:flex;align-items:flex-start;gap:8px;margin:2px 0 10px;padding:9px 10px;
+  background:#fff3d9;color:#633b06;border:1px solid #dfb875;border-radius:8px;font-size:.82rem;line-height:1.5;
+}
+.text-line-warning svg { flex:none;margin-top:2px; }
+html[data-theme="dark"] .text-line-warning { background:#53350c;color:#ffebc7;border-color:#dead5d; }
 .sheet-preview .review-sheet-mini { box-sizing:border-box;min-height:auto; }
 .sheet-preview .review-sheet-pens .pen-preview { min-height:0;aspect-ratio:10/1; }
 .sheet-preview .review-sheet-pens .pen-photo { object-fit:contain; }
 .review-stage .approval-panel { min-height:0; }
+.review-heading-row { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px; }
+.review-heading-row h3 { margin:0; }
+.review-heading-row .artwork-email-cta { min-height:44px;gap:7px;padding:7px 12px;font-size:.82rem; }
+.review-heading-row .artwork-email-cta svg { flex:none; }
 .review-stage .export-card--proof { grid-column:1/-1; }
 .review-stage .template-header > span:first-child {
   display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;
@@ -622,10 +668,16 @@ html .editor-page .workflow-tab .workflow-index {
 .review-stage .production-options,.artwork-email {
   border-top:1px solid var(--studio-border,#d8dde6);margin-top:14px;padding-top:9px;
 }
-.review-stage :is(.production-options,.artwork-email) > summary {
-  min-height:44px;padding-block:10px;cursor:pointer;font-size:.9rem;font-weight:700;
+.review-stage :is(.production-options,.artwork-email) > h4 {
+  margin:6px 0 10px;font-size:.94rem;font-weight:750;
 }
-.artwork-email summary svg { vertical-align:middle; }
+.production-options { container-type:inline-size; }
+@container (max-width:315px) {
+  .review-stage .production-options .export-card-grid { grid-template-columns:minmax(0,1fr); }
+}
+.artwork-email { scroll-margin-top:260px; }
+.artwork-email[hidden] { display:none!important; }
+.artwork-email form > button { min-height:44px;justify-content:center; }
 .artwork-email form { display:grid;gap:10px; }
 .artwork-email form>label { display:grid;gap:4px;font-size:.85rem;font-weight:650; }
 .artwork-email input:is([type="text"],[type="email"]) {

@@ -22,6 +22,25 @@ test('email includes the selected files and the Thai recipient in MIME form',asy
     assert.deepEqual(contents(part),Buffer.from(await file.blob.arrayBuffer()));
   }
   await assert.rejects(artworkEmailMessage({to:'recipient@example.com\r\nBcc: other@example.com',subject:'Artwork',body,files}));
+  const draft=await artworkEmailMessage({to:'recipient@example.com',subject:'Artwork',body,files,draft:true});
+  assert.match(draft,/\r\nX-Unsent: 1\r\n/);
+  assert.match(draft,/filename="artwork\.png"/);
+  assert.doesNotMatch(message,/X-Unsent/);
+});
+
+test('Google sign-in distinguishes access denied from blocked and closed popups',async t=>{
+  const google=globalThis.google;
+  t.after(()=>{globalThis.google=google;});
+  let respond;
+  globalThis.google={accounts:{oauth2:{
+    initTokenClient(options){return {requestAccessToken(){respond(options);}};},
+  }}};
+  respond=options=>options.callback({error:'access_denied'});
+  await assert.rejects(authorizeArtworkEmail('client'),/Test users/);
+  respond=options=>options.error_callback({type:'popup_failed_to_open'});
+  await assert.rejects(authorizeArtworkEmail('client'),/อนุญาตป๊อปอัป/);
+  respond=options=>options.error_callback({type:'popup_closed'});
+  await assert.rejects(authorizeArtworkEmail('client'),/Access blocked/);
 });
 
 test('Gmail handoff requests send-only permission, uploads once and reports uncertain delivery',async t=>{

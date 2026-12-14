@@ -1,4 +1,5 @@
 import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving,printInkSummary} from './data.js';
+import {printableText} from './print-layout.js';
 
 const VECTOR_TAGS=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line']);
 const SHAPE_TAGS=new Set(['path','rect','circle','ellipse','polygon','polyline','line']);
@@ -80,11 +81,12 @@ function partSvg(part,job,inks,layer){
   }
   if(layer>=0)return '';
   if(kind==='text'){
-    const content=escapeHtml(job.textArtwork?.text||'');
+    const rows=printableText(job.textArtwork).split('\n');
     const family=escapeHtml(job.textArtwork?.family||'sans-serif');
     const weight=[400,500,700].includes(+job.textArtwork?.weight)?+job.textArtwork.weight:700;
     const tracking=Math.max(0,Math.min(.35,Number(job.textArtwork?.trackingEm)||0));
-    return `<svg ${bounds} overflow="hidden"><text x="50%" y="72%" text-anchor="middle" font-size="${height*.70}" font-family="${family},sans-serif" font-weight="${weight}" letter-spacing="${tracking}em" fill="${inks[0]?.hex||'#111111'}">${content}</text></svg>`;
+    const content=rows.map((row,i)=>`<tspan x="50%" y="${((i+.72)/rows.length)*100}%">${escapeHtml(row)}</tspan>`).join('');
+    return `<svg ${bounds} overflow="hidden"><text text-anchor="middle" font-size="${height*.70/rows.length}" font-family="${family},sans-serif" font-weight="${weight}" letter-spacing="${tracking}em" fill="${inks[0]?.hex||'#111111'}">${content}</text></svg>`;
   }
   if(asset.data)return `<image ${bounds} href="${escapeHtml(asset.data)}" preserveAspectRatio="xMidYMid meet"/>`;
   return `<svg ${bounds} viewBox="0 0 50 10"><text x="25" y="7.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.3" font-weight="800" fill="${inks[0]?.hex||'#111111'}">MARDOZIA</text></svg>`;
