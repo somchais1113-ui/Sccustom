@@ -9,7 +9,7 @@ import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTi
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
-import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-picker01';
+import {departmentCodes, importDepartmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-local01';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
@@ -371,6 +371,12 @@ function departmentField(j){
       <label for="department-other-name"><span>ชื่อแผนก</span><input id="department-other-name" data-department-input="name" maxlength="160" autocomplete="off" value="${e(draft?.name)}" aria-describedby="department-other-help"></label>
       <small id="department-other-help" aria-live="polite">กรอกทั้งสองช่อง แล้วกด Enter หรือออกจากช่องเพื่อบันทึก</small>
     </div>
+    <details class="department-catalog"><summary>นำเข้ารายการรหัสแผนก</summary>
+      <label for="department-code-file">เลือกไฟล์รายการรหัสแผนก (.json)
+        <input id="department-code-file" type="file" accept=".json,application/json">
+      </label>
+      <p class="small-footnote">รายการนี้เก็บในเบราว์เซอร์ที่นำเข้า</p>
+    </details>
   </div>`;
 }
 function completeOtherDepartment(j,explicit=false){
@@ -1145,6 +1151,15 @@ app.addEventListener('focusout',ev=>{
 app.addEventListener('change',async ev=>{
   const t=ev.target,j=job();
   try{
+    if(t.matches('#department-code-file')){
+      const file=t.files?.[0];
+      if(!file)return;
+      t.value='';
+      if(file.size>250_000)throw Error('ไฟล์รายการรหัสแผนกมีขนาดเกิน 250 KB');
+      const count=importDepartmentCodes(await file.text());
+      render();document.getElementById('department-code')?.focus({preventScroll:true});
+      notify('นำเข้ารหัสแผนกแล้ว '+count+' รายการ');return;
+    }
     if(t.matches('[data-department-code]')){
       const entries=departmentCodes(addedDepartments);
       if(t.value===OTHER_DEPARTMENT){

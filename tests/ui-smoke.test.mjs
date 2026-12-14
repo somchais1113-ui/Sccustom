@@ -74,8 +74,19 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.ok(orderCard>=0 && productCard>orderCard);
   assert.match(app.innerHTML.slice(orderCard,productCard),/data-field="customer".*?[\s\S]*data-field="representative"[\s\S]*data-field="po"[\s\S]*data-field="ext"/);
   assert.match(app.innerHTML.slice(orderCard,productCard),/ผู้ขอใช้บริการ \(Representative\)/);
-  assert.match(app.innerHTML.slice(orderCard,productCard),/<select id="department-code" data-department-code>[\s\S]*1214022 · CROSS MARKETING EXPENSE[\s\S]*Other \/ อื่น ๆ/);
-  assert.doesNotMatch(app.innerHTML,/<datalist|id="department-code-file"/);
+  assert.match(app.innerHTML.slice(orderCard,productCard),/<select id="department-code" data-department-code>[\s\S]*Other \/ อื่น ๆ/);
+  assert.doesNotMatch(app.innerHTML,/<datalist|<option value="\d{7}"/);
+  assert.match(app.innerHTML,/id="department-code-file"/);
+  const privateCatalog=JSON.stringify({app:'SCCUSTOM-DEPARTMENT-CODES',departments:[{code:'0000001',name:'Synthetic QA'}]});
+  const importTarget={value:'selected.json',files:[{size:privateCatalog.length,text:async()=>privateCatalog}],matches:sel=>sel==='#department-code-file'};
+  const previousAlert=globalThis.alert;
+  const notices=[];
+  globalThis.alert=message=>notices.push(message);
+  try{await listeners.change({target:importTarget});}
+  finally{globalThis.alert=previousAlert;}
+  assert.deepEqual(notices,['นำเข้ารหัสแผนกแล้ว 1 รายการ']);
+  assert.equal(storage.get('sccustom-department-codes-v1'),privateCatalog);
+  assert.match(app.innerHTML,/<option value="0000001">0000001 · Synthetic QA<\/option>/);
   assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-standard"[^>]+value="standard"/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-opposite"[^>]+ checked/);
