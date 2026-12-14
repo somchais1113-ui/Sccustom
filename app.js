@@ -2,7 +2,7 @@ import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhoto
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261214-production01';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261214-converter02';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
@@ -10,15 +10,14 @@ import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,p
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
-import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-production01';
+import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {createDraftFile,downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-production01';
+import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-converter02';
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261211-flip01';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,createProductionSvgFile,downloadBlob,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-production01';
-import {artworkEmailMessage,authorizeArtworkEmail,isArtworkEmail,sendArtworkEmail} from './artwork-email.js?v=20261214-production01';
-import {bindConverter,converterPage} from './converter-ui.js';
+import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-converter02';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261214-converter02';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -50,7 +49,6 @@ function checkScale(){if(screenScaleKey!==displaySignature(window)){resetScale()
 // UI-only export feedback; never affects production approval.
 const draftExportStates=new WeakMap();
 let draftExportBusy=false;
-const mailDrafts=new WeakMap();
 const outlineStates=new WeakMap();
 const uploadedFonts=new WeakMap();
 const completedSteps=new WeakMap();
@@ -86,7 +84,6 @@ function inkSlot(j,i,variant=''){
 }
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
 function icon(name,size=18){const paths={
-  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   convert:'<path d="M3 7h16m-4-4 4 4-4 4M21 17H5m4-4-4 4 4 4"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
@@ -623,10 +620,7 @@ function proofStep(){
   const j=job(),a=activeVariants(j),p=position(j),issues=preflight(j),ready=canExportProduction(j);
   const listed=issues.filter(i=>!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel">
-    <div class="review-heading-row">
-      <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
-      <button type="button" class="primary-btn artwork-email-cta" data-action="open-artwork-email" aria-controls="artwork-email-panel" aria-expanded="${Boolean(mailDrafts.get(j)?.open)}">${icon('mail',18)} ส่งไฟล์ทางอีเมล</button>
-    </div>
+    <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
     <div class="review-metrics"><span>${icon('ruler',15)} ขนาดอาร์ตเวิร์ค ${p.parts.length?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm':'—'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
   </section><section class="panel output-panel"><h3>Export</h3>
   <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ต้องเลือกแบรนด์</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
@@ -637,30 +631,7 @@ function proofStep(){
     <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${isEngraving(j)?'disabled':documentGate(j)} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>${isEngraving(j)?'รอยืนยันสเปกโรงงาน':'สเปกผลิต'}</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>เวกเตอร์ · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>แยกสีหมึก</small></span>${icon('download',17)}</button></div>
   </section>
   <details class="review-note"><summary>${icon('info',15)} วิธีพิมพ์ PDF</summary><p>พิมพ์ 100% / Actual Size ปิด Fit to Page แล้ววัดขนาดบนเอกสาร</p></details>
-  ${artworkEmailForm(j,a.length,ready)}
   </section></div>`;
-}
-
-function artworkEmailForm(j,hasVariants,ready){
-  const state=mailDrafts.get(j)||{};
-  const formats=state.formats||['pdf'];
-  return `<section id="artwork-email-panel" class="artwork-email" aria-labelledby="artwork-email-heading"${state.open?'':' hidden'}>
-    <h4 id="artwork-email-heading" tabindex="-1">ส่งอาร์ตเวิร์คทางอีเมล</h4>
-    <form data-artwork-email>
-      <label>ชื่อผู้รับ<input type="text" name="recipientName" autocomplete="off" maxlength="120" value="${e(state.name??j.customer??'')}" required></label>
-      <label>อีเมลผู้รับ<input type="email" name="to" inputmode="email" autocapitalize="off" maxlength="254" value="${e(state.to||'')}" required></label>
-      <small>เลือกบัญชีผู้ส่งที่ได้รับอนุญาตในหน้าต่าง Google</small>
-      <fieldset><legend>ไฟล์แนบ</legend>
-        <label><input type="checkbox" name="format" value="pdf"${formats.includes('pdf')?' checked':''}> AW (PDF)</label>
-        <label><input type="checkbox" name="format" value="png"${formats.includes('png')?' checked':''}> PNG</label>
-        <label><input type="checkbox" name="format" value="svg"${formats.includes('svg')&&ready?' checked':''}${ready?'':' disabled'}> SVG 1:1</label>
-      </fieldset>
-      ${ready?'':'<small>SVG 1:1 เปิดให้แนบเมื่อผ่านการตรวจไฟล์ผลิต</small>'}
-      <button type="submit" name="delivery" value="gmail" class="primary-btn"${state.busy||!hasVariants?' disabled':''}>ส่งผ่าน Gmail</button>
-      <p data-email-status role="status" data-state="${e(state.phase||'')}" ${state.message?'':'hidden'}>${e(state.message||'')}</p>
-      <button type="submit" name="delivery" value="eml" class="outline-btn"${state.busy||!hasVariants?' disabled':''}>${icon('download',16)} ดาวน์โหลดอีเมลพร้อมไฟล์แนบ (.eml)</button>
-    </form>
-  </section>`;
 }
 
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} บันทึกเฉพาะเบราว์เซอร์นี้ · ไม่ได้แชร์ข้ามเครื่อง</div><button type="button" class="outline-btn backup-job-btn" data-action="backup-current-job">${icon('download',15)} สำรอง Project JSON</button><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป · '+WORKFLOW_NAMES[WORKFLOW_STAGES.indexOf(step)+1]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
@@ -805,11 +776,6 @@ async function resizeProductImage(file){
   return {data:cvs.toDataURL('image/webp',.82),sourceWidth:img.naturalWidth,sourceHeight:img.naturalHeight};
 }
 app.addEventListener('submit',async ev=>{
-  if(ev.target.matches?.('[data-artwork-email]')){
-    ev.preventDefault();
-    await submitArtworkEmail(ev.target,ev.submitter?.value);
-    return;
-  }
   if(ev.target.id!=='product-admin-form')return;ev.preventDefault();
   const form=ev.target,info=Object.fromEntries(new FormData(form)),fileList=[...(form.querySelector('#product-assets')?.files||[])];
   try{
@@ -829,68 +795,6 @@ app.addEventListener('submit',async ev=>{
     saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
-function rememberEmailForm(form,j){
-  const data=new FormData(form);
-  const state=mailDrafts.get(j)||{};
-  Object.assign(state,{name:String(data.get('recipientName')||''),to:String(data.get('to')||''),
-    formats:data.getAll('format'),open:true});
-  mailDrafts.set(j,state);
-  return state;
-}
-function refreshEmailStatus(j,state){
-  if(job()!==j)return;
-  const form=document.querySelector('[data-artwork-email]');
-  if(!form)return;
-  const status=form.querySelector('[data-email-status]');
-  status.dataset.state=state.phase;
-  status.textContent=state.message;
-  status.hidden=false;
-  for(const button of form.querySelectorAll('[type="submit"]')){
-    button.disabled=state.busy||!activeVariants(j).length;
-  }
-}
-async function submitArtworkEmail(form,delivery){
-  const j=job(),state=rememberEmailForm(form,j);
-  if(state.busy)return;
-  const draft=delivery==='eml';
-  const to=state.to.trim(),name=state.name.trim(),formats=state.formats;
-  const stamp=j.modifiedAt,id=PRODUCT.id;
-  const assertCurrent=()=>{
-    if(job()!==j||j.modifiedAt!==stamp||PRODUCT.id!==id)throw Error('แบบเปลี่ยนระหว่างเตรียมไฟล์ กรุณาตรวจแบบแล้วส่งใหม่');
-  };
-  try{
-    if(!name||!isArtworkEmail(to))throw Error('กรุณาตรวจชื่อและอีเมลผู้รับ');
-    if(!formats.length)throw Error('เลือกไฟล์แนบอย่างน้อย 1 ประเภท');
-    if(!activeVariants(j).length)throw Error('เลือกสีด้ามอย่างน้อย 1 สี');
-    if(formats.includes('svg')&&!canExportProduction(j))throw Error('SVG 1:1 ยังไม่ผ่านการตรวจไฟล์ผลิต');
-    state.busy=true;state.phase='busy';
-    state.message=draft?'กำลังสร้างอีเมลพร้อมไฟล์แนบ…':'กรุณาเลือกบัญชี Gmail ผู้ส่ง';
-    refreshEmailStatus(j,state);
-    const token=draft?null:await authorizeArtworkEmail(PROFILE_GOOGLE_CLIENT_ID||getClientId(),googleProfile()?.email);
-    assertCurrent();
-    if(!draft){state.message='กำลังสร้างไฟล์แนบและส่งอีเมล…';refreshEmailStatus(j,state);}
-    const files=[];
-    for(const format of formats){
-      files.push(format==='svg'?createProductionSvgFile(j):await createDraftFile(j,format));
-      assertCurrent();
-    }
-    const jobCode=String(j.id).replace(/[^A-Za-z0-9._-]/g,'-').slice(0,75);
-    const message=await artworkEmailMessage({
-      to,subject:'SCCUSTOM Artwork - '+jobCode,
-      body:`เรียน ${name}\n\nขอส่งอาร์ตเวิร์ค ${PRODUCT.name}\nงาน ${j.id} · Rev. ${j.revision}\nกรุณาตรวจแบบจากไฟล์แนบ\n\nขอบคุณครับ`,files,draft,
-    });
-    assertCurrent();
-    if(draft)downloadBlob(new Blob([message],{type:'message/rfc822'}),jobCode+'-artwork.eml');
-    else await sendArtworkEmail(token,message);
-    files.forEach(file=>recordExportAudit(file.audit));
-    state.phase='success';
-    state.message=draft?'ดาวน์โหลดไฟล์ .eml พร้อมไฟล์แนบแล้ว':'ส่งอีเมลพร้อมไฟล์แนบแล้ว · '+to;
-  }catch(error){
-    state.phase='error';state.message=error.message||'ส่งอีเมลไม่สำเร็จ';
-  }finally{
-    state.busy=false;refreshEmailStatus(j,state);
-  }
-}
 function logoDropOverlay(){
   return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
 }
@@ -962,16 +866,6 @@ app.addEventListener('click',async ev=>{
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
     if(action==='open-preview'){artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
-    if(action==='open-artwork-email'){
-      const panel=document.querySelector('#artwork-email-panel');
-      if(!panel)return;
-      const state=mailDrafts.get(j)||{};
-      state.open=true;mailDrafts.set(j,state);
-      panel.hidden=false;btn.setAttribute('aria-expanded','true');
-      panel.scrollIntoView({block:'start',behavior:window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches?'smooth':'instant'});
-      panel.querySelector('h4')?.focus({preventScroll:true});
-      return;
-    }
     if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}
     if(action==='toggle-theme'){toggleVisualTheme();render();return;}
     if(action==='backup-current-job'){copyProject(j);notify('ดาวน์โหลดไฟล์ JSON สำรองสำหรับเปิดงานต่อในเครื่องอื่นแล้ว');return;}
@@ -1123,8 +1017,6 @@ app.addEventListener('click',async ev=>{
 });
 app.addEventListener('input',ev=>{
   const t=ev.target,j=job();
-  const emailForm=t.closest?.('[data-artwork-email]');
-  if(emailForm){rememberEmailForm(emailForm,j);return;}
   if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);return;}
   if(t.matches('[data-text-value]')){
     const rows=textRows(j.textArtwork);
