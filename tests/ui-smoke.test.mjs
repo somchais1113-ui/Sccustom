@@ -180,10 +180,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/id="review-heading"/);
   assert.match(app.innerHTML,/data-sheet-preview>[\s\S]*?<canvas hidden/);
   assert.match(app.innerHTML,/<section class="production-options" aria-labelledby="production-heading">/);
-  assert.match(app.innerHTML,/data-action="open-artwork-email" aria-controls="artwork-email-panel" aria-expanded="false"/);
-  assert.ok(app.innerHTML.indexOf('id="production-heading"')<app.innerHTML.indexOf('id="artwork-email-panel"'));
-  assert.match(app.innerHTML,/<form data-artwork-email>/);
-  assert.match(app.innerHTML,/name="format" value="svg" disabled/);
+  assert.doesNotMatch(app.innerHTML,/data-artwork-email|open-artwork-email/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="pdf"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="png"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="proof" disabled/);
@@ -227,6 +224,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   await click('go-view',{view:'converter'});
   assert.match(app.innerHTML,/data-file-converter/);
+  assert.match(app.innerHTML,/data-converter-overlay/);
+  assert.match(app.innerHTML,/<details class="converter-picker" data-converter-picker>/);
   assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp"/);
   await click('go-view',{view:'library'});
   assert.match(app.innerHTML,/Product Master/);
