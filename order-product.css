@@ -50,11 +50,9 @@
 .order-product-fields { display:grid;gap:15px; }
 .order-product-fields label { display:grid;gap:6px;min-width:0;font-weight:650;font-size:.94rem;overflow-wrap:anywhere; }
 .department-field { min-width:0; }
-.department-field small,.department-catalog { color:var(--op-muted);font-size:.85rem;overflow-wrap:anywhere; }
-.department-field small:not(:empty) { display:block;margin-block-start:5px; }
-.department-catalog { margin-block-start:5px; }
-.department-catalog summary { cursor:pointer;min-height:34px;padding-block:7px; }
-.department-catalog label { margin-block-start:7px; }
+.department-other { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:6px 10px;margin-block-start:10px; }
+.department-other[hidden] { display:none; }
+.department-other small { grid-column:1/-1;color:var(--op-muted);font-size:.82rem;overflow-wrap:anywhere; }
 .product-master-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:16px; }
 .product-master-heading h3 { margin:0;min-width:0;overflow-wrap:anywhere; }
 .product-brand-logo { display:block;flex:none;width:clamp(66px,28%,156px);height:auto;object-fit:contain;border-radius:clamp(6px,1.45cqi,14px); }

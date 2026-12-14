@@ -9,7 +9,7 @@ import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTi
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
-import {departmentCodes, importDepartmentCodes} from './config/department-codes.js';
+import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-picker01';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
@@ -53,17 +53,29 @@ let draftExportBusy=false;
 const outlineStates=new WeakMap();
 const uploadedFonts=new WeakMap();
 const completedSteps=new WeakMap();
+const OTHER_DEPARTMENT='other';
+const departmentDrafts=new WeakMap();
+let addedDepartments=new Map();
 function persist(){
-  try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex}));localSaveState='saved';return true;}
+  try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex,addedDepartments:[...addedDepartments]}));localSaveState='saved';return true;}
   catch(err){localSaveState='failed';notify('พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณา Export Project JSON สำรอง',true);return false;}
 }
 try{
   const stored=JSON.parse(localStorage.getItem(STORE)||'null');
+  addedDepartments=savedDepartmentEntries(stored?.addedDepartments);
   if(stored?.jobs?.length&&Array.isArray(stored.jobs)){jobs=stored.jobs;jobIndex=Math.min(Math.max(0,stored.jobIndex||0),jobs.length-1);}
 }catch(e){console.warn('Saved state could not be opened',e);}
 if(!jobs.length){jobs=[newJob()];jobIndex=0;persist();}else{localSaveState='saved';}
 activateJobProduct(jobs[jobIndex]);
 const job=()=>jobs[jobIndex];
+window.addEventListener?.('storage',event=>{
+  if(event.key!==STORE||!event.newValue)return;
+  try{
+    for(const [code,name] of savedDepartmentEntries(JSON.parse(event.newValue)?.addedDepartments)){
+      if(!addedDepartments.has(code))addedDepartments.set(code,name);
+    }
+  }catch{/* Keep the current catalogue if another tab writes invalid data. */}
+});
 let cloudJobs=[],pendingBrand='',lastFontFile=null;
 function e(s){return escapeHtml(s);}
 function select(options,selected,attrs=''){
@@ -186,14 +198,20 @@ function workflowRibbon(){
   const currentIndex=WORKFLOW_STAGES.indexOf(step);
   const completed=completedSteps.get(j);
   const doneLabel=currentLanguage()==='th'?'เสร็จแล้ว':'Done';
+  const brand=brandLogoForJob(j);
   return `<section class="workflow-ribbon" aria-label="Artwork workflow">
     <div class="workflow-topline">
       <div class="ribbon-context" role="group" aria-label="Job actions">
-        <span class="ribbon-job">${icon('file',16)} <b>${e(j.id)}</b></span>
-        <span class="ribbon-status">${pill(j.status,j.customerApproved?'success':'warning')}</span>
-        <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
-        <button type="button" class="outline-btn ribbon-save" data-action="save" aria-label="บันทึกร่าง">${icon('save',17)} <span>บันทึกร่าง</span></button>
-        <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
+        <div class="ribbon-identity">
+          ${brand?`<img class="ribbon-brand-logo" src="${e(brand.url)}" alt="${e(brand.name)}" width="2048" height="864">`:''}
+          <span class="ribbon-job" title="${e(j.id)}">${icon('file',20)} <b>${e(j.id)}</b></span>
+          <span class="ribbon-status">${pill(j.status,j.customerApproved?'success':'warning')}</span>
+        </div>
+        <div class="ribbon-actions">
+          <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
+          <button type="button" class="outline-btn ribbon-save" data-action="save" aria-label="บันทึกร่าง">${icon('save',17)} <span>บันทึกร่าง</span></button>
+          <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
+        </div>
       </div>
     </div>
     <nav class="workflow-tabs" aria-label="Artwork steps">
@@ -334,21 +352,60 @@ function sideChooser(j,{preview=false}={}){
     </label>`).join('')}
   </fieldset>`;
 }
-function departmentField(code){
-  const codes=departmentCodes();
+function departmentOptions(j,draft,entries){
+  const current=String(j.departmentCode??'').trim();
+  const options=[{value:'',label:'เลือกรหัสแผนก'}];
+  for(const [code,name] of entries)options.push({value:code,label:code+' · '+name});
+  if(current&&!entries.has(current))options.push({value:current,label:current+' · '+(j.departmentName||'รหัสจากงานเดิม')});
+  options.push({value:OTHER_DEPARTMENT,label:'Other / อื่น ๆ'});
+  return options.map(({value,label})=>`<option value="${e(value)}"${value===(draft?OTHER_DEPARTMENT:current)?' selected':''}>${e(label)}</option>`).join('');
+}
+function departmentField(j){
+  const draft=departmentDrafts.get(j);
   return `<div class="department-field">
     <label for="department-code"><span>รหัสแผนก (Department Code)</span>
-      <input id="department-code" data-field="departmentCode" value="${e(code)}"${codes.size?' list="department-code-options"':''} placeholder="${codes.size?'ค้นหาจากรหัสหรือชื่อแผนก':'ระบุรหัสแผนก'}" aria-describedby="department-code-name" autocomplete="off" spellcheck="false">
+      <select id="department-code" data-department-code>${departmentOptions(j,draft,departmentCodes(addedDepartments))}</select>
     </label>
-    <datalist id="department-code-options">${Array.from(codes,([code,name])=>`<option value="${e(code)}" label="${e(name)}"></option>`).join('')}</datalist>
-    <small id="department-code-name" aria-live="polite">${e(codes.get(String(code??'').trim())||'')}</small>
-    <details class="department-catalog"><summary>นำเข้ารายการรหัสแผนก${codes.size?` (${codes.size})`:''}</summary>
-      <label for="department-code-file">เลือกไฟล์รายการรหัสแผนก (.json)
-        <input id="department-code-file" type="file" accept=".json,application/json">
-      </label>
-      <p class="small-footnote">รายการนี้เก็บในเบราว์เซอร์ที่นำเข้า</p>
-    </details>
+    <div class="department-other" data-department-other${draft?'':' hidden'}>
+      <label for="department-other-code"><span>รหัสใหม่</span><input id="department-other-code" data-department-input="code" inputmode="numeric" maxlength="7" autocomplete="off" value="${e(draft?.code)}" aria-describedby="department-other-help"></label>
+      <label for="department-other-name"><span>ชื่อแผนก</span><input id="department-other-name" data-department-input="name" maxlength="160" autocomplete="off" value="${e(draft?.name)}" aria-describedby="department-other-help"></label>
+      <small id="department-other-help" aria-live="polite">กรอกทั้งสองช่อง แล้วกด Enter หรือออกจากช่องเพื่อบันทึก</small>
+    </div>
   </div>`;
+}
+function completeOtherDepartment(j,explicit=false){
+  const draft=departmentDrafts.get(j);
+  if(!draft||(!draft.code.trim()&&!draft.name.trim()))return true;
+  const hint=document.getElementById('department-other-help');
+  const entry=normalizeDepartment(draft.code,draft.name);
+  if(!entry){
+    if(hint)hint.textContent='กรุณากรอกรหัสแผนก 7 หลักและชื่อแผนกให้ครบ';
+    return false;
+  }
+  const [code,name]=entry;
+  const entries=departmentCodes(addedDepartments);
+  const existing=entries.get(code);
+  if(existing&&existing!==name){
+    if(hint)hint.textContent='รหัสนี้มีอยู่แล้ว กรุณาเลือก '+code+' · '+existing+' จากรายการ';
+    return false;
+  }
+  const priorCode=j.departmentCode,priorName=j.departmentName,priorModified=j.modifiedAt;
+  if(!existing)addedDepartments.set(code,name);
+  j.departmentCode=code;j.departmentName=name;j.modifiedAt=new Date().toISOString();
+  if(!persist()){
+    if(!existing)addedDepartments.delete(code);
+    j.departmentCode=priorCode;j.departmentName=priorName;j.modifiedAt=priorModified;
+    if(hint)hint.textContent='บันทึกรหัสแผนกไม่ได้ กรุณาลองอีกครั้ง';
+    return false;
+  }
+  departmentDrafts.delete(j);
+  const picker=document.getElementById('department-code');
+  if(picker)picker.innerHTML=departmentOptions(j,null,departmentCodes(addedDepartments));
+  const panel=document.querySelector('[data-department-other]');
+  if(panel)panel.hidden=true;
+  if(explicit)picker?.focus();
+  notify(existing?'เลือกรหัสแผนก '+code+' แล้ว':'เพิ่มรหัสแผนก '+code+' ลงในรายการแล้ว');
+  return true;
 }
 
 function productStep(){
@@ -367,7 +424,7 @@ function productStep(){
       <div class="order-product-fields">
         ${orderField('customer','ชื่อลูกค้า / บริษัท (Customer Name)','พิมพ์ชื่อลูกค้า หรือชื่อบริษัท')}
         ${orderField('representative','ผู้ขอใช้บริการ (Representative)','ระบุชื่อผู้ขอใช้บริการ')}
-        ${departmentField(j.departmentCode)}
+        ${departmentField(j)}
         <div class="order-reference-fields">
           ${orderField('po','เลขที่ใบสั่งซื้อ (P.O. Number)','PO / เลขที่ใบสั่งซื้อ')}
           ${orderField('ext','เลขอ้างอิง (EXT. / Reference)','Reference')}
@@ -633,7 +690,7 @@ function editorFooter(){return `<footer class="legal-inline">ระบบ Pilot:
 function editor(){if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
 function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
 <div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card"><small>Draft</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>Sales-side record</span></div><div class="stat-card"><small>Product Masters</small><strong>${productCatalog().length}</strong><span>${CATALOG_BRANDS.length} แบรนด์ที่รองรับ</span></div></div>
-<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${e(j.productSpec?.brand||'Quantum')} / ${e(j.productSpec?.model||'341224')}</small></td><td>${e(j.departmentCode||'—')}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
+<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${e(j.productSpec?.brand||'Quantum')} / ${e(j.productSpec?.model||'341224')}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
 <section class="panel workspace-save-notice" aria-label="Job storage and backup">
   <div class="save-notice-icon">${icon('save',21)}</div>
   <div><h3>งานที่เห็นอยู่ถูกบันทึกในเบราว์เซอร์เครื่องนี้</h3>
@@ -890,6 +947,7 @@ app.addEventListener('click',async ev=>{
     if(action==='prev-step'){goToStage(WORKFLOW_STAGES[Math.max(0,WORKFLOW_STAGES.indexOf(step)-1)]);return;}
     if(action==='next-step'){goToStage(step===4?3:WORKFLOW_STAGES[WORKFLOW_STAGES.indexOf(step)+1],true);return;}
     if(action==='save'){
+      completeOtherDepartment(j);
       const ok=persist();refreshStudioSave();
       if(!ok)return;
       if(!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
@@ -1019,14 +1077,12 @@ app.addEventListener('click',async ev=>{
 });
 app.addEventListener('input',ev=>{
   const t=ev.target,j=job();
-  if(t.matches('[data-field]')){
-    j[t.dataset.field]=t.value;
-    if(t.dataset.field==='departmentCode'){
-      const name=document.getElementById('department-code-name');
-      if(name)name.textContent=departmentCodes().get(t.value.trim())||'';
-    }
-    changed(false);return;
+  if(t.matches('[data-department-input]')){
+    const draft=departmentDrafts.get(j);
+    if(draft)draft[t.dataset.departmentInput]=t.value;
+    return;
   }
+  if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);return;}
   if(t.matches('[data-text-value]')){
     const rows=textRows(j.textArtwork);
     rows[Number(t.dataset?.textValue||1)-1]=t.value;
@@ -1082,9 +1138,27 @@ app.addEventListener('drop',async ev=>{
   await uploadLogoFile(files[0]);
 });
 window.addEventListener?.('blur',clearLogoDrop);
+app.addEventListener('focusout',ev=>{
+  if(!ev.target.matches('[data-department-input]')||ev.relatedTarget?.matches?.('[data-department-input],[data-department-code]'))return;
+  completeOtherDepartment(job());
+});
 app.addEventListener('change',async ev=>{
   const t=ev.target,j=job();
   try{
+    if(t.matches('[data-department-code]')){
+      const entries=departmentCodes(addedDepartments);
+      if(t.value===OTHER_DEPARTMENT){
+        const code=String(j.departmentCode??'').trim();
+        const isLegacy=code&&!entries.has(code);
+        departmentDrafts.set(j,{code:isLegacy?code:'',name:isLegacy?(j.departmentName||''):''});
+        render();document.getElementById('department-other-code')?.focus();return;
+      }
+      departmentDrafts.delete(j);
+      if(!t.value||entries.has(t.value)){
+        j.departmentCode=t.value;j.departmentName=entries.get(t.value)||'';changed(false);
+      }
+      render();document.getElementById('department-code')?.focus({preventScroll:true});return;
+    }
     if(t.matches('[data-print-side]')){
       if(!t.checked||!PRINT_SIDE_OPTIONS.some(o=>o.value===t.value)||printSide(j)===t.value)return;
       const focus=t.id;j.printSide=t.value;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.ackNotes=false;
@@ -1151,15 +1225,6 @@ app.addEventListener('change',async ev=>{
       uploadedFonts.set(j,file);
       outlineStates.delete(j);
       normalizePlacement(j);afterCritical();notify('แปลงเป็นเส้นแล้ว กรุณาตรวจสระ วรรณยุกต์ และรายละเอียดที่ขนาดจริง');return;
-    }
-    if(t.matches('#department-code-file')){
-      const file=t.files?.[0];
-      if(!file)return;
-      t.value='';
-      if(file.size>250_000)throw Error('ไฟล์รายการรหัสแผนกมีขนาดเกิน 250 KB');
-      const count=importDepartmentCodes(await file.text());
-      render();document.getElementById('department-code')?.focus({preventScroll:true});
-      notify('นำเข้ารหัสแผนกแล้ว '+count+' รายการ');return;
     }
     if(t.matches('#catalog-import-file')){
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');
@@ -1249,6 +1314,9 @@ if(startupSplash){
 }
 
 app.addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'&&!ev.isComposing&&ev.target?.matches?.('[data-department-input]')){
+    ev.preventDefault();completeOtherDepartment(job(),true);return;
+  }
   if(artworkPreviewOpen){
     if(ev.key==='Escape'){
       ev.preventDefault();artworkPreviewOpen=false;render();

@@ -56,17 +56,21 @@
 .editor-page .brand-first-selected span {max-width:77px;font-size:.7rem}
 .editor-page .brand-first-selected img {max-width:52px;max-height:34px}
 .editor-page .ribbon-context {
-  display:flex;align-items:center;justify-content:flex-end;gap:8px;
-  padding:6px 7px 6px 10px;min-height:62px;min-width:0;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:7px 10px;min-height:62px;min-width:0;
   border:1px solid rgba(146,93,110,.14);border-radius:13px;
   background:rgba(255,255,255,.57);
 }
+.editor-page .ribbon-identity,.editor-page .ribbon-actions { display:flex;align-items:center;gap:8px; }
+.editor-page .ribbon-identity { min-width:0; }
+.editor-page .ribbon-actions { flex:none;margin-inline-start:auto; }
+.editor-page .ribbon-brand-logo { display:block;flex:none;width:clamp(76px,8.5vw,138px);height:auto;object-fit:contain;border-radius:10px; }
 .editor-page .ribbon-job {
-  display:inline-flex;gap:6px;align-items:center;min-width:0;
-  padding:0 7px;color:#5b4351;font-size:.75rem;white-space:nowrap;
+  display:inline-flex;gap:7px;align-items:center;min-width:0;
+  color:#5b4351;font-size:clamp(.88rem,1.2vw,1.13rem);white-space:nowrap;
 }
 .editor-page .ribbon-job svg{flex:0 0 auto;color:#956577}
-.editor-page .ribbon-job b{max-width:164px;overflow:hidden;text-overflow:ellipsis}
+.editor-page .ribbon-job b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .editor-page .ribbon-context .pill{padding:5px 9px;font-size:.76rem}
 .editor-page .ribbon-save-state {display:none;font-size:.74rem;color:#687785;white-space:nowrap}
 .editor-page .ribbon-save,.editor-page .ribbon-preview {
@@ -246,7 +250,7 @@ html.artwork-preview-open,html.artwork-preview-open body{overflow:hidden!importa
 /* Keep full-page sticky hierarchy from fighting the mobile primary navigation. */
 @media(max-width:1530px) {
   .editor-page .workflow-topline {grid-template-columns:minmax(0,1fr)}
-  .editor-page .ribbon-context {min-height:43px;justify-content:flex-end;padding:4px 7px}
+  .editor-page .ribbon-context {min-height:48px;padding:5px 7px}
 }
 @media(max-width:1250px) {
   .review-stage {grid-template-columns:minmax(270px,.85fr) minmax(0,1.1fr)}
@@ -283,7 +287,9 @@ html.artwork-preview-open,html.artwork-preview-open body{overflow:hidden!importa
   .editor-page .ribbon-context {
     min-height:40px;gap:5px;padding:3px 4px;justify-content:space-between;
   }
-  .editor-page .ribbon-job {font-size:.7rem;padding:0 3px}
+  .editor-page .ribbon-identity,.editor-page .ribbon-actions {gap:5px}
+  .editor-page .ribbon-brand-logo {width:clamp(49px,13vw,78px);border-radius:6px}
+  .editor-page .ribbon-job {font-size:.74rem}
   .editor-page .ribbon-job svg {display:none}
   .editor-page .ribbon-status {display:none}
   .editor-page .ribbon-save,.editor-page .ribbon-preview {
@@ -305,8 +311,7 @@ html.artwork-preview-open,html.artwork-preview-open body{overflow:hidden!importa
   .artwork-preview-dialog-head{padding:12px 15px}
 }
 @media(max-width:420px) {
-  .editor-page .ribbon-job {max-width:115px;font-size:.65rem}
-  .editor-page .ribbon-job b {max-width:110px}
+  .editor-page .ribbon-job {font-size:.68rem}
   .editor-page .ribbon-save span {display:none}
   .editor-page .ribbon-save {width:35px;padding:5px}
   .editor-page .workflow-tab .workflow-tab-label strong {font-size:.64rem}
