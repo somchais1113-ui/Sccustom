@@ -46,6 +46,12 @@ for(const code of Object.keys(PACKS)){
   if(PACKS[code].length!==FIELDS.length)throw Error('Invalid translation pack: '+code);
 }
 const extras={
+  'แปลงไฟล์':'Convert files',
+  'เตรียมไฟล์เวกเตอร์และไฟล์ภาพสำหรับทีมผลิต':'Prepare vector and image files for production',
+  'เลือกไฟล์':'Choose files',
+  'หรือลากไฟล์มาวางที่นี่':'Or drop files here',
+  'ไฟล์ที่เลือก':'Selected files',
+  'ขนาด (%)':'Size (%)',
   'เลือกสินค้า และใส่ข้อมูล':'Select product and enter details',
   'เลือกสีด้ามปากกา':'Select pen colours',
   'ตรวจแบบก่อนส่ง':'Review before sending',

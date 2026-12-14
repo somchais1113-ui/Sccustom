@@ -82,6 +82,26 @@ test('multiline text centres paths in one print frame and preserves hidden rows 
   assert.equal(printableText(spec),asset.text);
 });
 
+test('row size affects single-line height and independently scales each outline',()=>{
+  const font={unitsPerEm:1000,layout:text=>({
+    glyphs:[...text].map(()=>({id:1,path:{toSVG:()=>'M0 0H100V100Z'},bbox:{minX:0,minY:0,maxX:100,maxY:100}})),
+    positions:[...text].map(()=>({xAdvance:120,yAdvance:0})),
+  })};
+  const j={...newJob(),layoutMode:'text',textArtwork:{text:'AB'},printLocationId:'clip'};
+  j.logo=outlineText(font,'AB',0,[100]);
+  const base=layoutFor(j,PRODUCT,[profile]).parts[0].height;
+  j.logo=outlineText(font,'AB',0,[50]);
+  near(layoutFor(j,PRODUCT,[profile]).parts[0].height,base/2);
+  j.textArtwork={text:'AB\nTH',lineCount:2,lineSizes:[80,140]};
+  j.logo=outlineText(font,'AB\nTH',0,[80,140]);
+  const frame=layoutFor(j,PRODUCT,[profile]);
+  near(j.logo.lineHeights[1]/j.logo.lineHeights[0],140/80);
+  assert.ok(frame.height<=frame.safe.height);
+  assert.equal(preflight(j).filter(i=>i.code==='vector').length,0);
+  j.textArtwork.lineSizes[0]=75;
+  assert.ok(preflight(j).some(i=>i.code==='vector'&&i.text.includes('ขนาดฟอนต์')));
+});
+
 test('verified combined artwork exports at location size and text belongs to ink 1',()=>{
   PRINT_PROFILES.push(profile);
   try{
