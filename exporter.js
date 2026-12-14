@@ -1,5 +1,5 @@
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
-import {artworkParts,layoutFingerprint,printableText,textLineCount} from './print-layout.js';
+import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
 import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
@@ -19,6 +19,10 @@ export function preflight(job){
   if(parts.some(p=>p.kind==='text'&&p.asset.vector&&
     (p.asset.text!==printableText(job.textArtwork)||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
     issues.push({level:'block',code:'vector',text:'ข้อความหรือช่องไฟไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+  const rowSizes=printableRows(job.textArtwork).map(row=>row.size);
+  if(parts.some(p=>p.kind==='text'&&p.asset.vector&&rowSizes.some((size,i)=>size!==(p.asset.lineSizes?.[i]??100)))){
+    issues.push({level:'block',code:'vector',text:'ขนาดฟอนต์ไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+  }
   if(parts.some(p=>p.kind==='text')&&textLineCount(job.textArtwork)===3)
     issues.push({level:'warn',code:'text-lines',text:'ข้อความ 3 บรรทัดอาจเล็กมาก เสี่ยงสกรีนแล้วอ่านยาก กรุณาตรวจตัวอย่างที่ขนาดจริง'});
   const inkCheck=printInkSummary(job);

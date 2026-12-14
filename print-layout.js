@@ -44,13 +44,33 @@ export function textLineCount(spec){
   const count=Number(spec?.lineCount);
   return [1,2,3].includes(count)?count:textRows(spec).length;
 }
-export function printableText(spec){
+export function fontLineSize(value){
+  return clamp(Math.round(Number(value)||100),25,200);
+}
+export function printableRows(spec){
   const rows=textRows(spec).slice(0,textLineCount(spec));
-  if(rows.length===1)return rows[0];
   const first=rows.findIndex(row=>row.trim());
-  if(first===-1)return '';
+  if(first===-1)return [];
   while(!rows.at(-1).trim())rows.pop();
-  return rows.slice(first).join('\n');
+  return rows.slice(first).map((text,i)=>({text,index:first+i,size:fontLineSize(spec?.lineSizes?.[first+i])}));
+}
+export function printableText(spec){
+  const rows=printableRows(spec);
+  return rows.length?rows.map(row=>row.text).join('\n'):textLineCount(spec)===1?textRows(spec)[0]:'';
+}
+export function sizeTextRows(rows,gap){
+  const baseWidth=Math.max(...rows.map(row=>row.width));
+  const baseHeight=Math.max(...rows.map(row=>row.height));
+  const width=Math.max(...rows.map(row=>row.width*row.scale));
+  let y=0;
+  const placed=rows.map(row=>{
+    const widthScaled=row.width*row.scale,height=row.height*row.scale;
+    const result={...row,x:(width-widthScaled)/2,y:y+(baseHeight*row.scale-height)/2,height};
+    y+=baseHeight*row.scale+gap;
+    return result;
+  });
+  const height=y-gap;
+  return {width,height,rows:placed,widthScale:width/baseWidth,heightScale:height/(baseHeight*rows.length+gap*(rows.length-1))};
 }
 export function artworkParts(job){
   const mode=artworkMode(job);
@@ -71,18 +91,29 @@ export function layoutFor(job,product,profiles=PRINT_PROFILES){
   const gap=parts.length>1?roundMm(clamp(finite(job.gapMm,Math.max(.8,minGap)),minGap,maxGap)):0;
   const fit=clamp(finite(job.fit,94),10,100)/100;
   const relative=parts.map(p=>mode==='both'&&p.kind==='text'?clamp(finite(job.textHeightPct,75),30,150)/100:1);
-  const maxRelative=Math.max(1e-6,...relative);
-  const ratios=parts.map((p,i)=>clamp(finite(p.asset.aspect,4)||4,.001,1000)*relative[i]/maxRelative);
-  const sum=ratios.reduce((a,b)=>a+b,0);
-  const h=parts.length?Math.max(0,Math.min(safe.height,(safe.width-gap)/sum)*fit):0;
-  const w=parts.length?sum*h+gap:0;
+  const dimensions=parts.map((part,i)=>{
+    const widthScale=part.kind==='text'?clamp(finite(part.asset.widthScale,1),.25,2):1;
+    const heightScale=part.kind==='text'?clamp(finite(part.asset.heightScale,1),.25,2):1;
+    const height=relative[i],aspect=clamp(finite(part.asset.aspect,4)||4,.001,1000);
+    const width=aspect*height*heightScale/widthScale;
+    return {width,height,scaledWidth:width*widthScale,scaledHeight:height*heightScale};
+  });
+  const totalWidth=dimensions.reduce((total,part)=>total+part.scaledWidth,0);
+  const baseWidth=dimensions.reduce((total,part)=>total+part.width,0);
+  const maxHeight=Math.max(1e-6,...dimensions.map(part=>part.scaledHeight));
+  const baseHeight=Math.max(1e-6,...relative);
+  const scale=parts.length?Math.max(0,Math.min(
+    Math.min(safe.height/baseHeight,(safe.width-gap)/baseWidth)*fit,
+    safe.height/maxHeight,(safe.width-gap)/totalWidth
+  )):0;
+  const h=maxHeight*scale,w=parts.length?totalWidth*scale+gap:0;
   const roomX=Math.max(0,(safe.width-w)/2),roomY=Math.max(0,(safe.height-h)/2);
   const offsetX=clamp(finite(job.offsetX),-roomX,roomX),offsetY=clamp(finite(job.offsetY),-roomY,roomY);
   const x=safe.x+roomX+offsetX,y=safe.y+roomY+offsetY;
   let nextX=x;
   parts=parts.map((part,i)=>{
-    const width=h*ratios[i];
-    const height=h*relative[i]/maxRelative;
+    const width=scale*dimensions[i].scaledWidth;
+    const height=scale*dimensions[i].scaledHeight;
     const rect={...part,x:roundMm(nextX),y:roundMm(y+(h-height)/2),width:roundMm(width),height:roundMm(height)};
     nextX+=width+gap;
     return rect;

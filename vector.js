@@ -85,7 +85,11 @@ function partSvg(part,job,inks,layer){
     const family=escapeHtml(job.textArtwork?.family||'sans-serif');
     const weight=[400,500,700].includes(+job.textArtwork?.weight)?+job.textArtwork.weight:700;
     const tracking=Math.max(0,Math.min(.35,Number(job.textArtwork?.trackingEm)||0));
-    const content=rows.map((row,i)=>`<tspan x="50%" y="${((i+.72)/rows.length)*100}%">${escapeHtml(row)}</tspan>`).join('');
+    const content=rows.map((row,i)=>{
+      const y=asset.lineBaselines?.[i]??(i+.72)/rows.length;
+      const h=asset.lineHeights?.[i]??1/rows.length;
+      return `<tspan x="50%" y="${y*100}%" font-size="${height*.70*h}">${escapeHtml(row)}</tspan>`;
+    }).join('');
     return `<svg ${bounds} overflow="hidden"><text text-anchor="middle" font-size="${height*.70/rows.length}" font-family="${family},sans-serif" font-weight="${weight}" letter-spacing="${tracking}em" fill="${inks[0]?.hex||'#111111'}">${content}</text></svg>`;
   }
   if(asset.data)return `<image ${bounds} href="${escapeHtml(asset.data)}" preserveAspectRatio="xMidYMid meet"/>`;

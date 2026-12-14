@@ -140,6 +140,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('artwork-mode',{value:'text'});
   assert.match(app.innerHTML,/data-text-value/);
   assert.match(app.innerHTML,/data-font-family/);
+  assert.match(app.innerHTML,/data-line-size="1"/);
   assert.match(app.innerHTML,/data-font-weight/);
   assert.match(app.innerHTML,/data-range-fit/);
   assert.match(app.innerHTML,/แปลงข้อความเป็นเส้นเวกเตอร์/);
@@ -224,6 +225,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/class="studio-shell"/);
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
+  await click('go-view',{view:'converter'});
+  assert.match(app.innerHTML,/data-file-converter/);
+  assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp"/);
   await click('go-view',{view:'library'});
   assert.match(app.innerHTML,/Product Master/);
   assert.match(app.innerHTML,/Master Art/);
