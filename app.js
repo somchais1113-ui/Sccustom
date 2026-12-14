@@ -9,7 +9,7 @@ import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTi
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
-import {departmentCodes, importDepartmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-local01';
+import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
@@ -355,30 +355,22 @@ function sideChooser(j,{preview=false}={}){
 function departmentOptions(j,draft,entries){
   const current=String(j.departmentCode??'').trim();
   const options=[{value:'',label:'เลือกรหัสแผนก'}];
-  for(const [code,name] of entries)options.push({value:code,label:code+' · '+name});
-  if(current&&!entries.has(current))options.push({value:current,label:current+' · '+(j.departmentName||'รหัสจากงานเดิม')});
+  for(const [code,name] of entries)options.push({value:code,label:code+' - '+name});
+  if(current&&!entries.has(current))options.push({value:current,label:current+' - '+(j.departmentName||'รหัสจากงานเดิม')});
   options.push({value:OTHER_DEPARTMENT,label:'Other / อื่น ๆ'});
   return options.map(({value,label})=>`<option value="${e(value)}"${value===(draft?OTHER_DEPARTMENT:current)?' selected':''}>${e(label)}</option>`).join('');
-}
-function departmentCatalogStatus(count){
-  return count?`${count} รหัสในเบราว์เซอร์นี้`:'ยังไม่มีรายการรหัสแผนกในเบราว์เซอร์นี้';
 }
 function departmentField(j){
   const draft=departmentDrafts.get(j);
   const entries=departmentCodes(addedDepartments);
   return `<div class="department-field">
     <label for="department-code"><span>รหัสแผนก (Department Code)</span>
-      <select id="department-code" data-department-code aria-describedby="department-catalog-status">${departmentOptions(j,draft,entries)}</select>
+      <select id="department-code" data-department-code>${departmentOptions(j,draft,entries)}</select>
     </label>
     <div class="department-other" data-department-other${draft?'':' hidden'}>
       <label for="department-other-code"><span>รหัสใหม่</span><input id="department-other-code" data-department-input="code" inputmode="numeric" maxlength="7" autocomplete="off" value="${e(draft?.code)}" aria-describedby="department-other-help"></label>
       <label for="department-other-name"><span>ชื่อแผนก</span><input id="department-other-name" data-department-input="name" maxlength="160" autocomplete="off" value="${e(draft?.name)}" aria-describedby="department-other-help"></label>
       <small id="department-other-help" aria-live="polite">กรอกทั้งสองช่อง แล้วกด Enter หรือออกจากช่องเพื่อบันทึก</small>
-    </div>
-    <div class="department-catalog">
-      <small id="department-catalog-status" aria-live="polite">${departmentCatalogStatus(entries.size)}</small>
-      <button type="button" class="outline-btn small" data-action="department-import">${icon('upload',15)} นำเข้ารหัสแผนก (.json)</button>
-      <input id="department-code-file" type="file" accept=".json,application/json" hidden>
     </div>
   </div>`;
 }
@@ -409,10 +401,7 @@ function completeOtherDepartment(j,explicit=false){
   }
   departmentDrafts.delete(j);
   const picker=document.getElementById('department-code');
-  const updatedEntries=departmentCodes(addedDepartments);
-  if(picker)picker.innerHTML=departmentOptions(j,null,updatedEntries);
-  const status=document.getElementById('department-catalog-status');
-  if(status)status.textContent=departmentCatalogStatus(updatedEntries.size);
+  if(picker)picker.innerHTML=departmentOptions(j,null,departmentCodes(addedDepartments));
   const panel=document.querySelector('[data-department-other]');
   if(panel)panel.hidden=true;
   if(explicit)picker?.focus();
@@ -1043,7 +1032,6 @@ app.addEventListener('click',async ev=>{
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }
-    if(action==='department-import'){document.getElementById('department-code-file')?.click();return;}
     if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
@@ -1158,15 +1146,6 @@ app.addEventListener('focusout',ev=>{
 app.addEventListener('change',async ev=>{
   const t=ev.target,j=job();
   try{
-    if(t.matches('#department-code-file')){
-      const file=t.files?.[0];
-      if(!file)return;
-      t.value='';
-      if(file.size>250_000)throw Error('ไฟล์รายการรหัสแผนกมีขนาดเกิน 250 KB');
-      const count=importDepartmentCodes(await file.text());
-      render();document.getElementById('department-code')?.focus({preventScroll:true});
-      notify('นำเข้ารหัสแผนกแล้ว '+count+' รายการ');return;
-    }
     if(t.matches('[data-department-code]')){
       const entries=departmentCodes(addedDepartments);
       if(t.value===OTHER_DEPARTMENT){

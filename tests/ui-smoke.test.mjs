@@ -74,22 +74,12 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.ok(orderCard>=0 && productCard>orderCard);
   assert.match(app.innerHTML.slice(orderCard,productCard),/data-field="customer".*?[\s\S]*data-field="representative"[\s\S]*data-field="po"[\s\S]*data-field="ext"/);
   assert.match(app.innerHTML.slice(orderCard,productCard),/ผู้ขอใช้บริการ \(Representative\)/);
-  assert.match(app.innerHTML.slice(orderCard,productCard),/<select id="department-code" data-department-code aria-describedby="department-catalog-status">[\s\S]*Other \/ อื่น ๆ/);
-  assert.doesNotMatch(app.innerHTML,/<datalist|<option value="\d{7}"/);
-  assert.match(app.innerHTML,/id="department-catalog-status"[^>]*>ยังไม่มีรายการรหัสแผนก/);
-  assert.match(app.innerHTML,/<button[^>]*data-action="department-import"[\s\S]*?<\/button>/);
-  assert.match(app.innerHTML,/id="department-code-file"[^>]*hidden/);
-  const privateCatalog=JSON.stringify({app:'SCCUSTOM-DEPARTMENT-CODES',departments:[{code:'0000001',name:'Synthetic QA'}]});
-  const importTarget={value:'selected.json',files:[{size:privateCatalog.length,text:async()=>privateCatalog}],matches:sel=>sel==='#department-code-file'};
-  const previousAlert=globalThis.alert;
-  const notices=[];
-  globalThis.alert=message=>notices.push(message);
-  try{await listeners.change({target:importTarget});}
-  finally{globalThis.alert=previousAlert;}
-  assert.deepEqual(notices,['นำเข้ารหัสแผนกแล้ว 1 รายการ']);
-  assert.equal(storage.get('sccustom-department-codes-v1'),privateCatalog);
-  assert.match(app.innerHTML,/<option value="0000001">0000001 · Synthetic QA<\/option>/);
-  assert.match(app.innerHTML,/id="department-catalog-status"[^>]*>1 รหัสในเบราว์เซอร์นี้/);
+  const departmentPicker=app.innerHTML.match(/<select id="department-code" data-department-code>([\s\S]*?)<\/select>/)?.[1];
+  assert.ok(departmentPicker);
+  assert.equal((departmentPicker.match(/<option value="\d{7}"/g)||[]).length,99);
+  assert.match(departmentPicker,/<option value="1214022">1214022 - CROSS MARKETING EXPENSE<\/option><option value="1214023">1214023 - ARTIFACT MARKETING EXPENSE<\/option>/);
+  assert.match(departmentPicker,/<option value="1009070">1009070 - OFFICE OF DIRECTOR \(TAR\)<\/option><option value="other">Other \/ อื่น ๆ<\/option>$/);
+  assert.doesNotMatch(app.innerHTML,/id="department-code-file"|data-action="department-import"/);
   assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-standard"[^>]+value="standard"/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-opposite"[^>]+ checked/);
