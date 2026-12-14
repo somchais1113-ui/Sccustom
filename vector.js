@@ -14,7 +14,7 @@ function normColor(c){
   if(rgb)return '#'+rgb.slice(1).map(n=>Math.max(0,Math.min(255,+n)).toString(16).padStart(2,'0')).join('');
   throw Error('พบสีหรือเอฟเฟกต์ที่ยังไม่รองรับ: '+c+' กรุณาแปลงเป็นสีทึบ RGB/HEX และ Vector Paths');
 }
-export function parseSafeSvg(svgText){
+export function parseSafeSvg(svgText,{maxColors=3}={}){
   const doc=new DOMParser().parseFromString(svgText,'image/svg+xml');
   if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg')throw Error('ไฟล์ SVG ไม่ถูกต้อง');
   const root=doc.documentElement;
@@ -56,7 +56,7 @@ export function parseSafeSvg(svgText){
   const viewBox=vb.length===4&&vb[2]>0&&vb[3]>0?vb.join(' '):`0 0 ${width} ${height}`;
   const markup=[...root.children].map(el=>clean(el,root.getAttribute('fill')||'#000000',root.getAttribute('stroke')||'none')).join('');
   if(!shapeCount)throw Error('SVG ไม่มี Vector Paths ที่ใช้งานได้');
-  if(palette.length>3)throw Error('SVG มีสีทึบมากกว่า 3 สี กรุณาจัดกลุ่มหรือแยกสีใน Illustrator ก่อน');
+  if(palette.length>maxColors)throw Error('SVG มีสีทึบมากกว่า 3 สี กรุณาจัดกลุ่มหรือแยกสีใน Illustrator ก่อน');
   return {sourceType:'svg',name:'',markup,viewBox,aspect:width/height,palette,vector:true,notes:[]};
 }
 function coloredMarkup(asset,inks,layer,kind){
