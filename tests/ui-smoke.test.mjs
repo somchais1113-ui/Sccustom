@@ -74,9 +74,11 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.ok(orderCard>=0 && productCard>orderCard);
   assert.match(app.innerHTML.slice(orderCard,productCard),/data-field="customer".*?[\s\S]*data-field="representative"[\s\S]*data-field="po"[\s\S]*data-field="ext"/);
   assert.match(app.innerHTML.slice(orderCard,productCard),/ผู้ขอใช้บริการ \(Representative\)/);
-  assert.match(app.innerHTML.slice(orderCard,productCard),/<select id="department-code" data-department-code>[\s\S]*Other \/ อื่น ๆ/);
+  assert.match(app.innerHTML.slice(orderCard,productCard),/<select id="department-code" data-department-code aria-describedby="department-catalog-status">[\s\S]*Other \/ อื่น ๆ/);
   assert.doesNotMatch(app.innerHTML,/<datalist|<option value="\d{7}"/);
-  assert.match(app.innerHTML,/id="department-code-file"/);
+  assert.match(app.innerHTML,/id="department-catalog-status"[^>]*>ยังไม่มีรายการรหัสแผนก/);
+  assert.match(app.innerHTML,/<button[^>]*data-action="department-import"[\s\S]*?<\/button>/);
+  assert.match(app.innerHTML,/id="department-code-file"[^>]*hidden/);
   const privateCatalog=JSON.stringify({app:'SCCUSTOM-DEPARTMENT-CODES',departments:[{code:'0000001',name:'Synthetic QA'}]});
   const importTarget={value:'selected.json',files:[{size:privateCatalog.length,text:async()=>privateCatalog}],matches:sel=>sel==='#department-code-file'};
   const previousAlert=globalThis.alert;
@@ -87,6 +89,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.deepEqual(notices,['นำเข้ารหัสแผนกแล้ว 1 รายการ']);
   assert.equal(storage.get('sccustom-department-codes-v1'),privateCatalog);
   assert.match(app.innerHTML,/<option value="0000001">0000001 · Synthetic QA<\/option>/);
+  assert.match(app.innerHTML,/id="department-catalog-status"[^>]*>1 รหัสในเบราว์เซอร์นี้/);
   assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-standard"[^>]+value="standard"/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-opposite"[^>]+ checked/);

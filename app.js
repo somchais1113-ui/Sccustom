@@ -360,23 +360,26 @@ function departmentOptions(j,draft,entries){
   options.push({value:OTHER_DEPARTMENT,label:'Other / อื่น ๆ'});
   return options.map(({value,label})=>`<option value="${e(value)}"${value===(draft?OTHER_DEPARTMENT:current)?' selected':''}>${e(label)}</option>`).join('');
 }
+function departmentCatalogStatus(count){
+  return count?`${count} รหัสในเบราว์เซอร์นี้`:'ยังไม่มีรายการรหัสแผนกในเบราว์เซอร์นี้';
+}
 function departmentField(j){
   const draft=departmentDrafts.get(j);
+  const entries=departmentCodes(addedDepartments);
   return `<div class="department-field">
     <label for="department-code"><span>รหัสแผนก (Department Code)</span>
-      <select id="department-code" data-department-code>${departmentOptions(j,draft,departmentCodes(addedDepartments))}</select>
+      <select id="department-code" data-department-code aria-describedby="department-catalog-status">${departmentOptions(j,draft,entries)}</select>
     </label>
     <div class="department-other" data-department-other${draft?'':' hidden'}>
       <label for="department-other-code"><span>รหัสใหม่</span><input id="department-other-code" data-department-input="code" inputmode="numeric" maxlength="7" autocomplete="off" value="${e(draft?.code)}" aria-describedby="department-other-help"></label>
       <label for="department-other-name"><span>ชื่อแผนก</span><input id="department-other-name" data-department-input="name" maxlength="160" autocomplete="off" value="${e(draft?.name)}" aria-describedby="department-other-help"></label>
       <small id="department-other-help" aria-live="polite">กรอกทั้งสองช่อง แล้วกด Enter หรือออกจากช่องเพื่อบันทึก</small>
     </div>
-    <details class="department-catalog"><summary>นำเข้ารายการรหัสแผนก</summary>
-      <label for="department-code-file">เลือกไฟล์รายการรหัสแผนก (.json)
-        <input id="department-code-file" type="file" accept=".json,application/json">
-      </label>
-      <p class="small-footnote">รายการนี้เก็บในเบราว์เซอร์ที่นำเข้า</p>
-    </details>
+    <div class="department-catalog">
+      <small id="department-catalog-status" aria-live="polite">${departmentCatalogStatus(entries.size)}</small>
+      <button type="button" class="outline-btn small" data-action="department-import">${icon('upload',15)} นำเข้ารหัสแผนก (.json)</button>
+      <input id="department-code-file" type="file" accept=".json,application/json" hidden>
+    </div>
   </div>`;
 }
 function completeOtherDepartment(j,explicit=false){
@@ -406,7 +409,10 @@ function completeOtherDepartment(j,explicit=false){
   }
   departmentDrafts.delete(j);
   const picker=document.getElementById('department-code');
-  if(picker)picker.innerHTML=departmentOptions(j,null,departmentCodes(addedDepartments));
+  const updatedEntries=departmentCodes(addedDepartments);
+  if(picker)picker.innerHTML=departmentOptions(j,null,updatedEntries);
+  const status=document.getElementById('department-catalog-status');
+  if(status)status.textContent=departmentCatalogStatus(updatedEntries.size);
   const panel=document.querySelector('[data-department-other]');
   if(panel)panel.hidden=true;
   if(explicit)picker?.focus();
@@ -1037,6 +1043,7 @@ app.addEventListener('click',async ev=>{
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }
+    if(action==='department-import'){document.getElementById('department-code-file')?.click();return;}
     if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
