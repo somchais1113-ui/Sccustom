@@ -1,9 +1,32 @@
-/* SCCUSTOM / outline text from user-supplied .ttf/.otf. No fonts are distributed.
+/* SCCUSTOM / outline text from the font catalog or a user-supplied TTF/OTF.
  * Fontkit is loaded only on demand via a pinned external ESM service. The
  * rendered paths are then stored in the editable project JSON alongside text.
  * Must still be verified by factory prepress, especially Thai mark positioning.
  */
 let fontkitPromise;
+const catalogRevision='97b86ff6f36da243cc5de16185f9e82eebec2970';
+const fontNames={
+  Prompt:'Prompt',Kanit:'Kanit',Sarabun:'Sarabun',
+  'IBM Plex Sans Thai':'IBMPlexSansThai',Mitr:'Mitr','Bai Jamjuree':'BaiJamjuree',
+};
+export const ARTWORK_FONTS=Object.keys(fontNames);
+const fontCache=new Map();
+
+export async function outlineCatalogText({family,weight,text,trackingEm}){
+  const name=fontNames[ARTWORK_FONTS.includes(family)?family:'Prompt'];
+  const style={400:'Regular',500:'Medium',700:'Bold'}[weight]||'Bold';
+  const filename=name+'-'+style+'.ttf';
+  if(!fontCache.has(filename)){
+    const url='https://raw.githubusercontent.com/google/fonts/'+catalogRevision+'/ofl/'+name.toLowerCase()+'/'+filename;
+    const loading=Promise.all([loadFontEngine(),fetch(url,{signal:AbortSignal.timeout(12000)})]).then(async ([kit,r])=>{
+      if(!r.ok)throw Error('โหลดฟอนต์ที่เลือกไม่สำเร็จ กรุณาลองใหม่หรืออัปโหลดไฟล์ฟอนต์');
+      return kit.create(new Uint8Array(await r.arrayBuffer()));
+    }).catch(error=>{fontCache.delete(filename);throw error;});
+    fontCache.set(filename,loading);
+  }
+  const font=await fontCache.get(filename);
+  return {...outlineRun(font,text,trackingEm||0),fontFamily:font.familyName||family,fontFileName:filename};
+}
 export async function loadFontEngine(){
   if(!fontkitPromise)fontkitPromise=import('https://esm.sh/fontkit@2.0.4?bundle').catch(err=>{fontkitPromise=null;throw Error('โหลดเครื่องมือแปลงฟอนต์ไม่ได้ (ต้องมี Internet): '+err.message);});
   return fontkitPromise;
