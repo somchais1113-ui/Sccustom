@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newJob,PRODUCT,position} from '../data.js';
 import {PRINT_PROFILES} from '../config/print-profiles.js';
-import {getPrintFrame,layoutFor,layoutFingerprint,artInkCount} from '../print-layout.js';
-import {glyphTrackingSlots,outlineRun} from '../text-outline.js';
+import {getPrintFrame,layoutFor,layoutFingerprint,artInkCount,printableText} from '../print-layout.js';
+import {glyphTrackingSlots,outlineRun,outlineText} from '../text-outline.js';
 import {artworkSvg} from '../vector.js';
 import {canExportProduction,designReviewEntries,exportSvg,preflight} from '../exporter.js';
 
@@ -53,6 +53,33 @@ test('tracking keeps Thai accents and leading vowels attached and does not split
   assert.match(o.markup,/translate\(220 0\)/);
   assert.equal(o.viewBox,'0 -100 320 100');
   assert.equal(o.trackingEm,.1);
+});
+
+test('multiline text centres paths in one print frame and preserves hidden rows when switching counts',()=>{
+  const font={unitsPerEm:1000,layout:row=>({
+    glyphs:[...row].map(char=>({id:1,codePoints:[char.codePointAt(0)],
+      path:{toSVG:()=>'M0 0H100V100Z'},bbox:{minX:0,minY:0,maxX:100,maxY:100}})),
+    positions:[...row].map(()=>({xAdvance:120,yAdvance:0})),
+  })};
+  const spec={text:'THAI\nA\nTH',lineCount:3,trackingEm:0};
+  const asset=outlineText(font,printableText(spec));
+  assert.equal(asset.viewBox,'0 0 460 620');
+  assert.match(asset.markup,/translate\(180 360\)/);
+  assert.match(asset.markup,/translate\(120 620\)/);
+  assert.throws(()=>outlineText(font,'A\nB\nC\nD'),/3 บรรทัด/);
+  const job={...newJob(),textArtwork:spec,layoutMode:'text',logo:asset,printLocationId:'clip'};
+  const positioned=layoutFor(job,PRODUCT,[profile]);
+  assert.equal(positioned.parts.length,1);
+  assert.ok(positioned.height<=positioned.safe.height);
+  assert.match(artworkSvg(job,'sky'),/viewBox="0 0 460 620"/);
+  assert.ok(preflight(job).some(issue=>issue.level==='warn'&&issue.code==='text-lines'));
+  job.logo={...asset,vector:false};
+  assert.equal((artworkSvg(job,'sky').match(/<tspan /g)||[]).length,3);
+  spec.lineCount=1;
+  assert.equal(printableText(spec),'THAI');
+  assert.equal((artworkSvg(job,'sky').match(/<tspan /g)||[]).length,1);
+  spec.lineCount=3;
+  assert.equal(printableText(spec),asset.text);
 });
 
 test('verified combined artwork exports at location size and text belongs to ink 1',()=>{

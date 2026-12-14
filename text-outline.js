@@ -25,7 +25,7 @@ export async function outlineCatalogText({family,weight,text,trackingEm}){
     fontCache.set(filename,loading);
   }
   const font=await fontCache.get(filename);
-  return {...outlineRun(font,text,trackingEm||0),fontFamily:font.familyName||family,fontFileName:filename};
+  return {...outlineText(font,text,trackingEm||0),fontFamily:font.familyName||family,fontFileName:filename};
 }
 export async function loadFontEngine(){
   if(!fontkitPromise)fontkitPromise=import('https://esm.sh/fontkit@2.0.4?bundle').catch(err=>{fontkitPromise=null;throw Error('โหลดเครื่องมือแปลงฟอนต์ไม่ได้ (ต้องมี Internet): '+err.message);});
@@ -86,12 +86,36 @@ export function outlineRun(font,text,trackingEm=0){
   const width=maxX-minX,height=maxY-minY;
   return {sourceType:'text',name:'Outlined text',text,markup:shapes.join(''),viewBox:[minX,minY,width,height].map(v=>+v.toFixed(3)).join(' '),aspect:width/height,palette:['#000000'],vector:true,notes:['Outlined glyph paths from uploaded font; verify Thai character marks and prepress minimum strokes.'],fontOutlined:true,trackingEm};
 }
+export function outlineText(font,text,trackingEm=0){
+  const rows=String(text??'').replace(/\r\n?/g,'\n').split('\n');
+  if(rows.length===1)return outlineRun(font,rows[0],trackingEm);
+  if(rows.length>3)throw Error('รองรับข้อความไม่เกิน 3 บรรทัด');
+  const outlined=rows.map(row=>{
+    if(!row.trim())return null;
+    const outline=outlineRun(font,row,trackingEm);
+    const [x,y,width,height]=outline.viewBox.split(' ').map(Number);
+    return {outline,x,y,width,height};
+  });
+  const visible=outlined.filter(Boolean);
+  if(!visible.length)throw Error('กรุณาใส่ข้อความก่อนแปลงเวกเตอร์');
+  const width=Math.max(...visible.map(row=>row.width));
+  const rowHeight=Math.max(...visible.map(row=>row.height));
+  const gap=font.unitsPerEm>0?font.unitsPerEm*.16:rowHeight*.16;
+  const height=rowHeight*rows.length+gap*(rows.length-1);
+  const markup=outlined.map((row,index)=>{
+    if(!row)return '';
+    const x=(width-row.width)/2-row.x;
+    const y=index*(rowHeight+gap)+(rowHeight-row.height)/2-row.y;
+    return `<g transform="translate(${+x.toFixed(3)} ${+y.toFixed(3)})">${row.outline.markup}</g>`;
+  }).join('');
+  return {...visible[0].outline,text:rows.join('\n'),markup,viewBox:`0 0 ${width} ${height}`,aspect:width/height};
+}
 export async function convertTextToOutlines(fontFile,text,trackingEm=0){
   if(!fontFile||!/\.(ttf|otf)$/i.test(fontFile.name))throw Error('กรุณาอัปโหลดไฟล์ฟอนต์ TTF หรือ OTF ที่ได้รับอนุญาต');
   if(fontFile.size>6_000_000)throw Error('ไฟล์ฟอนต์ต้องมีขนาดไม่เกิน 6 MB');
   const kit=await loadFontEngine();
   const bytes=new Uint8Array(await fontFile.arrayBuffer());
   const font=kit.create(bytes);
-  const res=outlineRun(font,text,trackingEm);
+  const res=outlineText(font,text,trackingEm);
   return {...res,fontFamily:font.familyName||font.postscriptName||fontFile.name,fontFileName:fontFile.name};
 }

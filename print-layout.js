@@ -37,13 +37,28 @@ export function getPrintFrame(product,locationId,profiles=PRINT_PROFILES){
 export function artworkMode(job){
   return job.logo?.sourceType==='text'?(job.layoutMode==='both'?'both':'text'):'logo';
 }
+export function textRows(spec){
+  return String(spec?.text??'').replace(/\r\n?/g,'\n').split('\n').slice(0,3);
+}
+export function textLineCount(spec){
+  const count=Number(spec?.lineCount);
+  return [1,2,3].includes(count)?count:textRows(spec).length;
+}
+export function printableText(spec){
+  const rows=textRows(spec).slice(0,textLineCount(spec));
+  if(rows.length===1)return rows[0];
+  const first=rows.findIndex(row=>row.trim());
+  if(first===-1)return '';
+  while(!rows.at(-1).trim())rows.pop();
+  return rows.slice(first).join('\n');
+}
 export function artworkParts(job){
   const mode=artworkMode(job);
   if(mode==='both')return [
     ...(job.savedLogo&&job.savedLogo.sourceType!=='demo'&&job.savedLogo.sourceType!=='text'?[{kind:'logo',asset:job.savedLogo}]:[]),
-    ...(job.textArtwork?.text?.trim()?[{kind:'text',asset:job.logo}]:[]),
+    ...(printableText(job.textArtwork).trim()?[{kind:'text',asset:job.logo}]:[]),
   ];
-  if(mode==='text'&&!job.textArtwork?.text?.trim()&&!job.logo?.vector)return [];
+  if(mode==='text'&&!printableText(job.textArtwork).trim()&&!job.logo?.vector)return [];
   return job.logo?[{kind:mode,asset:job.logo}]:[];
 }
 export function layoutFor(job,product,profiles=PRINT_PROFILES){

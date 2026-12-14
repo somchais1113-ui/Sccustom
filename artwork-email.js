@@ -14,9 +14,15 @@ export function authorizeArtworkEmail(clientId,emailHint){
       client_id:clientId,scope:SEND_SCOPE,include_granted_scopes:false,login_hint:emailHint||'',
       callback:result=>{
         if(result?.access_token&&oauth.hasGrantedAllScopes(result,SEND_SCOPE))resolve(result.access_token);
+        else if(result?.error==='access_denied')reject(Error('Google ปฏิเสธสิทธิ์ส่งอีเมล หากแอปอยู่ในโหมด Testing ให้เจ้าของโปรเจกต์เพิ่มบัญชี Google ผู้ส่งใน Test users'));
         else reject(Error('Google ยังไม่ได้รับอนุญาตให้ส่งอีเมลจากบัญชีนี้'));
       },
-      error_callback:()=>reject(Error('เปิดหน้าต่าง Google ไม่สำเร็จหรือถูกยกเลิก')),
+      error_callback:error=>{
+        const message=error?.type==='popup_failed_to_open'
+          ?'เปิดหน้าต่าง Google ไม่ได้ กรุณาอนุญาตป๊อปอัปหรือดาวน์โหลดอีเมลเป็น .eml'
+          :'หน้าต่าง Google ปิดก่อนเชื่อมต่อ หากขึ้น Access blocked ให้ตรวจบัญชีผู้ส่งใน Test users ของโปรเจกต์ Google';
+        reject(Error(message));
+      },
     });
     client.requestAccessToken({prompt:'select_account'});
   });
@@ -34,7 +40,7 @@ function mimeBase64(bytes){
   return base64(bytes).match(/.{1,76}/g)?.join(CRLF)||'';
 }
 
-export async function artworkEmailMessage({to,subject,body,files}){
+export async function artworkEmailMessage({to,subject,body,files,draft=false}){
   if(!isArtworkEmail(to)||/[^\x20-\x7e]/.test(subject)||!files.length)throw Error('ข้อมูลอีเมลหรือไฟล์แนบไม่ถูกต้อง');
   const boundary='SCCUSTOM-'+crypto.randomUUID();
   const encoder=new TextEncoder();
@@ -48,7 +54,8 @@ export async function artworkEmailMessage({to,subject,body,files}){
     ].join(CRLF);
   }));
   return [
-    'To: '+to,'Subject: '+subject,'MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+boundary+'"','',
+    'To: '+to,'Subject: '+subject,...(draft?['X-Unsent: 1']:[]),
+    'MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+boundary+'"','',
     '--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',
     mimeBase64(encoder.encode(body)),...attachments,'--'+boundary+'--','',
   ].join(CRLF);

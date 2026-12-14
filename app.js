@@ -2,22 +2,22 @@ import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhoto
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261214-workflow01';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261214-multiline01';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
-import {artworkMode, layoutFingerprint, profilesFor, roundMm} from './print-layout.js';
+import {artworkMode,layoutFingerprint,printableText,profilesFor,roundMm,textLineCount,textRows} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
-import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-workflow01';
+import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-multiline01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {createDraftFile,downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-workflow01';
+import {createDraftFile,downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-multiline01';
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261211-flip01';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,createProductionSvgFile,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-workflow01';
-import {artworkEmailMessage,authorizeArtworkEmail,isArtworkEmail,sendArtworkEmail} from './artwork-email.js';
+import {preflight,canExportProduction,createProductionSvgFile,downloadBlob,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-multiline01';
+import {artworkEmailMessage,authorizeArtworkEmail,isArtworkEmail,sendArtworkEmail} from './artwork-email.js?v=20261214-multiline01';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -51,7 +51,7 @@ const draftExportStates=new WeakMap();
 let draftExportBusy=false;
 const mailDrafts=new WeakMap();
 const outlineStates=new WeakMap();
-const expandedProductionJobs=new WeakSet();
+const completedSteps=new WeakMap();
 function persist(){
   try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex}));localSaveState='saved';return true;}
   catch(err){localSaveState='failed';notify('พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณา Export Project JSON สำรอง',true);return false;}
@@ -206,6 +206,8 @@ function workflowRibbon(){
   const j=job(),logo=brandLogos.get(j.brandId);
   const stageLabels=currentLanguage()==='th'?['ก่อนหน้า','กำลังทำ','ถัดไป']:['Previous','Current','Next'];
   const currentIndex=WORKFLOW_STAGES.indexOf(step);
+  const completed=completedSteps.get(j);
+  const doneLabel=currentLanguage()==='th'?'เสร็จแล้ว':'Done';
   return `<section class="workflow-ribbon" aria-label="Artwork workflow">
     <div class="workflow-topline">
     <div class="workflow-brand-first ${logo?'brand-ready':'brand-needs-selection'}">
@@ -222,10 +224,13 @@ function workflowRibbon(){
       </div>
     </div>
     <nav class="workflow-tabs" aria-label="Artwork steps">
-    ${WORKFLOW_NAMES.map((name,i)=>`<button type="button" class="workflow-tab ${currentIndex===i?'is-current':''} ${currentIndex>i?'is-completed':''}${i===currentIndex+1?' is-next':''}" data-action="goto-step" data-step="${WORKFLOW_STAGES[i]}" ${currentIndex===i?'aria-current="step"':''}>
-       <span class="workflow-index">${String(i+1).padStart(2,'0')}</span>
-       <span class="workflow-tab-label"><strong>${name}</strong>${i<=currentIndex+1?`<small>${stageLabels[i<currentIndex?0:i===currentIndex?1:2]}</small>`:''}</span>
-    </button>`).join('')}
+    ${WORKFLOW_NAMES.map((name,i)=>{
+      const id=WORKFLOW_STAGES[i],done=currentIndex>i&&completed?.has(id);
+      return `<button type="button" class="workflow-tab ${currentIndex===i?'is-current':''} ${currentIndex>i?'is-completed':''}${i===currentIndex+1?' is-next':''}" data-action="goto-step" data-step="${id}" ${currentIndex===i?'aria-current="step"':''}>
+       <span class="workflow-index">${done?icon('check',17):String(i+1).padStart(2,'0')}</span>
+       <span class="workflow-tab-label"><strong>${name}</strong>${i<=currentIndex+1?`<small>${done?doneLabel:stageLabels[i<currentIndex?0:i===currentIndex?1:2]}</small>`:''}</span>
+      </button>`;
+    }).join('')}
     </nav>
     <h1 class="visually-hidden" id="studio-heading" tabindex="-1">${step===3?'จัดแบบพิมพ์':'ขั้นตอนการสร้าง Artwork'}</h1>
   </section>`;
@@ -406,14 +411,20 @@ function textEditorControls(j){
   const tracking=Math.max(0,Math.min(.35,Number(t.trackingEm)||0));
   const family=ARTWORK_FONTS.includes(t.family)?t.family:'Prompt';
   const weight=[400,500,700].includes(+t.weight)?String(+t.weight):'700';
+  const count=textLineCount(t),rows=textRows(t);
   return `<div class="text-editor">
-    <label class="control-label">ข้อความที่จะพิมพ์ <input type="text" maxlength="120" data-text-value="1" value="${e(t.text||'')}" placeholder="พิมพ์ข้อความไทยหรืออังกฤษ"></label>
+    <fieldset class="text-line-picker">
+      <legend>จำนวนบรรทัด</legend>
+      <div>${[1,2,3].map(n=>`<label><input type="radio" name="print-line-count" data-text-line-count value="${n}"${n===count?' checked':''}><span>${n} บรรทัด</span></label>`).join('')}</div>
+    </fieldset>
+    ${count===3?`<p class="text-line-warning" role="status">${icon('alert',17)} <span><strong>ข้อความ 3 บรรทัดอาจเล็กมาก</strong> เสี่ยงสกรีนแล้วอ่านยาก ควรตรวจตัวอย่างที่ขนาดจริงก่อนส่งผลิต</span></p>`:''}
+    ${Array.from({length:count},(_,i)=>`<label class="control-label">${count===1?'ข้อความที่จะพิมพ์':`ข้อความบรรทัดที่ ${i+1}`} <input type="text" maxlength="120" data-text-value="${i+1}" value="${e(rows[i]||'')}" placeholder="พิมพ์ข้อความไทยหรืออังกฤษ"></label>`).join('')}
     <div class="two-inputs">
       <label>ฟอนต์${select(ARTWORK_FONTS.map(f=>({value:f,label:f})),family,'data-font-family="1"')}</label>
       <label>น้ำหนัก${select([{value:'400',label:'ปกติ'},{value:'500',label:'กลาง'},{value:'700',label:'หนา'}],weight,'data-font-weight="1"')}</label>
     </div>
     <label>ช่องไฟตัวอักษร (%)<input type="number" min="0" max="35" step="1" data-tracking value="${Math.round(tracking*100)}"></label>
-    <div class="font-sample" style="font-family:'${family}',sans-serif;font-weight:${weight};letter-spacing:${tracking}em">${e(t.text||'ตัวอย่างข้อความ')}</div>
+    <div class="font-sample" style="font-family:'${family}',sans-serif;font-weight:${weight};letter-spacing:${tracking}em">${e(printableText(t)||'ตัวอย่างข้อความ')}</div>
     <p class="small-footnote" data-outline-status role="status">${e(textOutlineStatus(j))}</p>
     <button type="button" class="outline-btn full" data-action="apply-catalog-font"${t.customFont||outlineStates.get(j)?.retry?'':' hidden'}>${icon('pen',16)} ใช้ฟอนต์ที่เลือกกับแบบ</button>
     <input id="outline-font-file" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden>
@@ -588,6 +599,7 @@ function compactIssue(issue){
     variants:'เลือกสีด้าม',profile:'ยืนยันสเปก Print Area',artwork:'ใส่ Artwork ให้ครบ',
     inks:'แก้จำนวนสีหมึก',design:'รอผลตรวจ Design',approval:'ขออนุมัติแบบปัจจุบันใหม่'
   };
+  if(issue.code==='text-lines')return issue.text;
   if(issue.code==='vector')return issue.text.includes('ช่องไฟ')?'แปลงข้อความเป็นเส้นใหม่':'ใช้ SVG / Outline text';
   if(!issue.code){
     if(issue.text.includes('ชื่อลูกค้า'))return 'ระบุชื่อลูกค้า';
@@ -600,26 +612,29 @@ function proofStep(){
   const j=job(),a=activeVariants(j),p=position(j),issues=preflight(j),ready=canExportProduction(j);
   const listed=issues.filter(i=>!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel">
-    <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
+    <div class="review-heading-row">
+      <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
+      <button type="button" class="primary-btn artwork-email-cta" data-action="open-artwork-email" aria-controls="artwork-email-panel" aria-expanded="${Boolean(mailDrafts.get(j)?.open)}">${icon('mail',18)} ส่งไฟล์ทางอีเมล</button>
+    </div>
     <div class="review-metrics"><span>${icon('ruler',15)} ขนาดอาร์ตเวิร์ค ${p.parts.length?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm':'—'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
   </section><section class="panel output-panel"><h3>Export</h3>
   <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ต้องเลือกแบรนด์</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
-  ${artworkEmailForm(j,a.length,ready)}
-  <details class="production-options" data-production-options${expandedProductionJobs.has(j)?' open':''}>
-    <summary>ไฟล์ผลิตและการตรวจสำหรับทีม</summary>
+  <section class="production-options" aria-labelledby="production-heading">
+    <h4 id="production-heading">ไฟล์ผลิตและการตรวจสอบสำหรับทีม</h4>
     ${listed.length?`<ul class="compact-checks">${listed.map(i=>`<li class="${i.level==='block'?'block':'warn'}" title="${e(i.text)}">${icon('alert',15)} <span>${e(compactIssue(i))}</span></li>`).join('')}</ul>`:''}
     <div class="approval-box compact-approval"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> รับทราบข้อควรระวัง</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ลูกค้าอนุมัติ Rev. ${j.revision}</label></div>
     <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${isEngraving(j)?'disabled':documentGate(j)} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>${isEngraving(j)?'รอยืนยันสเปกโรงงาน':'สเปกผลิต'}</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>เวกเตอร์ · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>แยกสีหมึก</small></span>${icon('download',17)}</button></div>
-  </details>
+  </section>
   <details class="review-note"><summary>${icon('info',15)} วิธีพิมพ์ PDF</summary><p>พิมพ์ 100% / Actual Size ปิด Fit to Page แล้ววัดขนาดบนเอกสาร</p></details>
+  ${artworkEmailForm(j,a.length,ready)}
   </section></div>`;
 }
 
 function artworkEmailForm(j,hasVariants,ready){
   const state=mailDrafts.get(j)||{};
   const formats=state.formats||['pdf'];
-  return `<details class="artwork-email" data-email-options${state.open?' open':''}>
-    <summary>${icon('mail',17)} ส่งอาร์ตเวิร์คทางอีเมล</summary>
+  return `<section id="artwork-email-panel" class="artwork-email" aria-labelledby="artwork-email-heading"${state.open?'':' hidden'}>
+    <h4 id="artwork-email-heading" tabindex="-1">ส่งอาร์ตเวิร์คทางอีเมล</h4>
     <form data-artwork-email>
       <label>ชื่อผู้รับ<input type="text" name="recipientName" autocomplete="off" maxlength="120" value="${e(state.name??j.customer??'')}" required></label>
       <label>อีเมลผู้รับ<input type="email" name="to" inputmode="email" autocapitalize="off" maxlength="254" value="${e(state.to||'')}" required></label>
@@ -629,10 +644,11 @@ function artworkEmailForm(j,hasVariants,ready){
         <label><input type="checkbox" name="format" value="svg"${formats.includes('svg')&&ready?' checked':''}${ready?'':' disabled'}> SVG 1:1</label>
       </fieldset>
       ${ready?'':'<small>SVG 1:1 เปิดให้แนบเมื่อผ่านการตรวจไฟล์ผลิต</small>'}
-      <button type="submit" class="primary-btn"${state.busy||!hasVariants?' disabled':''}>ส่งผ่าน Gmail</button>
+      <button type="submit" name="delivery" value="gmail" class="primary-btn"${state.busy||!hasVariants?' disabled':''}>ส่งผ่าน Gmail</button>
       <p data-email-status role="status" data-state="${e(state.phase||'')}" ${state.message?'':'hidden'}>${e(state.message||'')}</p>
+      <button type="submit" name="delivery" value="eml" class="outline-btn"${state.busy||!hasVariants?' disabled':''}>${icon('download',16)} ดาวน์โหลดอีเมลพร้อมไฟล์แนบ (.eml)</button>
     </form>
-  </details>`;
+  </section>`;
 }
 
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} บันทึกเฉพาะเบราว์เซอร์นี้ · ไม่ได้แชร์ข้ามเครื่อง</div><button type="button" class="outline-btn backup-job-btn" data-action="backup-current-job">${icon('download',15)} สำรอง Project JSON</button><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป · '+WORKFLOW_NAMES[WORKFLOW_STAGES.indexOf(step)+1]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
@@ -676,10 +692,11 @@ function auditTrailPanel(){
 function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid stat-grid-colored"><div class="stat-card kpi-jobs"><small>งานทั้งหมด</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card kpi-draft"><small>งานที่ยังไม่อนุมัติ</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong><span>Draft / ต้องดำเนินการต่อ</span></div><div class="stat-card kpi-approved"><small>บันทึกว่าอนุมัติแล้ว</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>สถานะจาก Sales เท่านั้น</span></div><div class="stat-card kpi-quantity"><small>จำนวนชิ้นโดยประมาณ</small><strong>${total.toLocaleString('en-US')}</strong><span>ไม่ใช่ยอดผลิตที่ยืนยัน</span></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
 function help(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">USER GUIDE / SAFE PRODUCTION</div><h1>คู่มือและข้อกำหนดการใช้งาน</h1><p>สิ่งที่ Sales ต้องตรวจสอบทุกครั้งก่อนส่ง Artwork ให้ลูกค้าหรือโรงงาน</p></div></div><div class="panel help-panel"><h3>Artwork & Printing Notes</h3>${NOTICES.map((t,i)=>`<div class="help-row"><span>${i+1}</span><p>${e(t)}</p></div>`).join('')}<h3>Workflow ที่แนะนำ</h3><p>เลือกสินค้า → เลือกสีด้าม → ตั้งค่า 1–3 สีสกรีน → อัปโหลดโลโก้ SVG → Auto Fit / ปรับตำแหน่ง → Customer Proof → อนุมัติ Revision → Export SVG/Separation ZIP → ให้ Prepress ตรวจงาน</p><h3>ข้อจำกัดของ Pilot นี้</h3><p>ไม่มี Login, Cloud Database, การแชร์งานข้ามเครื่อง, การเชื่อมต่อ ERP, ลายเซ็นดิจิทัล หรือ Preflight ระดับโรงงาน การบันทึก Draft อยู่ใน LocalStorage ของเครื่องและเบราว์เซอร์ที่เปิดใช้งานเท่านั้น</p><p>ไฟล์ SVG จากระบบเป็นเวกเตอร์จริงหน่วยมิลลิเมตรสำหรับงานที่อัปโหลดเป็น SVG Path และผ่านเงื่อนไขในระบบ แต่การอ้างอิงชื่อ Spot Colour ยังคงอยู่ใน Manifest/สเปก ไม่ใช่ Spot Separation ใน PDF แบบ Native; โรงงานต้องตรวจและกำหนด Spot Colours ใหม่ก่อนผลิต</p><p>การสร้าง PDF ใช้คำสั่ง Print / Save as PDF ของเบราว์เซอร์ ตั้ง Scale = 100%, ปิด Fit to Page และตรวจวัดขนาดบนไฟล์ที่ได้</p><button class="outline-btn" data-action="go-view" data-view="editor">${icon('back',16)} กลับไป Artwork Studio</button></div></main>`;}
 function draftText(t){
-  const txt=String(t?.text||'');
+  const txt=printableText(t),rows=txt.split('\n');
   const em=Math.max(0,Math.min(.35,Number(t?.trackingEm)||0));
-  const clusters=[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(txt)].length||1;
-  return {sourceType:'text',name:'ข้อความยังไม่แปลงเป็นเส้น',text:txt,vector:false,aspect:Math.max(1,clusters*(.72+em)),palette:['#000000'],markup:null,notes:[]};
+  const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+  const clusters=Math.max(1,...rows.map(row=>[...segmenter.segment(row)].length));
+  return {sourceType:'text',name:'ข้อความยังไม่แปลงเป็นเส้น',text:txt,vector:false,aspect:Math.max(1,clusters*(.72+em))/rows.length,palette:['#000000'],markup:null,notes:[]};
 }
 function updateText(j,field,value){
   const customFont=j.textArtwork?.customFont??Boolean(j.textArtwork?.fontFileName);
@@ -690,14 +707,14 @@ function updateText(j,field,value){
   const pending=outlineStates.get(j);
   clearTimeout(pending?.timer);
   outlineStates.delete(j);
-  if(j.textArtwork.text?.trim()&&!j.textArtwork.customFont){
+  if(printableText(j.textArtwork).trim()&&!j.textArtwork.customFont){
     const spec=j.textArtwork;
     outlineStates.set(j,{spec,label:'กำลังเตรียมฟอนต์…',timer:setTimeout(()=>void applyCatalogFont(j,spec),300)});
   }
 }
 function textOutlineStatus(j){
   const spec=j.textArtwork;
-  if(!spec?.text?.trim())return 'พิมพ์ข้อความเพื่อดูตัวอย่างบนด้าม';
+  if(!printableText(spec).trim())return 'พิมพ์ข้อความเพื่อดูตัวอย่างบนด้าม';
   if(j.logo.vector)return 'ใช้ฟอนต์ '+(spec.fontFileName||j.logo.fontFamily||spec.family);
   return outlineStates.get(j)?.label||(spec.customFont?'เลือกไฟล์ฟอนต์เดิมเพื่ออัปเดตข้อความ':'ตัวอย่างข้อความ');
 }
@@ -709,7 +726,7 @@ async function applyCatalogFont(j,spec){
   outlineStates.set(j,attempt);
   updateLive();
   try{
-    const result=await outlineCatalogText(spec);
+    const result=await outlineCatalogText({...spec,text:printableText(spec)});
     if(!isCurrent()||outlineStates.get(j)!==attempt)return;
     j.logo=result;j.textArtwork={...spec,customFont:false,fontFileName:result.fontFileName,status:'outlined'};
     normalizePlacement(j);changed(true);outlineStates.delete(j);
@@ -769,7 +786,7 @@ async function resizeProductImage(file){
 app.addEventListener('submit',async ev=>{
   if(ev.target.matches?.('[data-artwork-email]')){
     ev.preventDefault();
-    await submitArtworkEmail(ev.target);
+    await submitArtworkEmail(ev.target,ev.submitter?.value);
     return;
   }
   if(ev.target.id!=='product-admin-form')return;ev.preventDefault();
@@ -807,11 +824,14 @@ function refreshEmailStatus(j,state){
   status.dataset.state=state.phase;
   status.textContent=state.message;
   status.hidden=false;
-  form.querySelector('[type="submit"]').disabled=state.busy||!activeVariants(j).length;
+  for(const button of form.querySelectorAll('[type="submit"]')){
+    button.disabled=state.busy||!activeVariants(j).length;
+  }
 }
-async function submitArtworkEmail(form){
+async function submitArtworkEmail(form,delivery){
   const j=job(),state=rememberEmailForm(form,j);
   if(state.busy)return;
+  const draft=delivery==='eml';
   const to=state.to.trim(),name=state.name.trim(),formats=state.formats;
   const stamp=j.modifiedAt,id=PRODUCT.id;
   const assertCurrent=()=>{
@@ -822,11 +842,12 @@ async function submitArtworkEmail(form){
     if(!formats.length)throw Error('เลือกไฟล์แนบอย่างน้อย 1 ประเภท');
     if(!activeVariants(j).length)throw Error('เลือกสีด้ามอย่างน้อย 1 สี');
     if(formats.includes('svg')&&!canExportProduction(j))throw Error('SVG 1:1 ยังไม่ผ่านการตรวจไฟล์ผลิต');
-    state.busy=true;state.phase='busy';state.message='กรุณาเลือกบัญชี Gmail ผู้ส่ง';
+    state.busy=true;state.phase='busy';
+    state.message=draft?'กำลังสร้างอีเมลพร้อมไฟล์แนบ…':'กรุณาเลือกบัญชี Gmail ผู้ส่ง';
     refreshEmailStatus(j,state);
-    const token=await authorizeArtworkEmail(PROFILE_GOOGLE_CLIENT_ID||getClientId(),googleProfile()?.email);
+    const token=draft?null:await authorizeArtworkEmail(PROFILE_GOOGLE_CLIENT_ID||getClientId(),googleProfile()?.email);
     assertCurrent();
-    state.message='กำลังสร้างไฟล์แนบและส่งอีเมล…';refreshEmailStatus(j,state);
+    if(!draft){state.message='กำลังสร้างไฟล์แนบและส่งอีเมล…';refreshEmailStatus(j,state);}
     const files=[];
     for(const format of formats){
       files.push(format==='svg'?createProductionSvgFile(j):await createDraftFile(j,format));
@@ -835,30 +856,20 @@ async function submitArtworkEmail(form){
     const jobCode=String(j.id).replace(/[^A-Za-z0-9._-]/g,'-').slice(0,75);
     const message=await artworkEmailMessage({
       to,subject:'SCCUSTOM Artwork - '+jobCode,
-      body:`เรียน ${name}\n\nขอส่งอาร์ตเวิร์ค ${PRODUCT.name}\nงาน ${j.id} · Rev. ${j.revision}\nกรุณาตรวจแบบจากไฟล์แนบ\n\nขอบคุณครับ`,files,
+      body:`เรียน ${name}\n\nขอส่งอาร์ตเวิร์ค ${PRODUCT.name}\nงาน ${j.id} · Rev. ${j.revision}\nกรุณาตรวจแบบจากไฟล์แนบ\n\nขอบคุณครับ`,files,draft,
     });
     assertCurrent();
-    await sendArtworkEmail(token,message);
+    if(draft)downloadBlob(new Blob([message],{type:'message/rfc822'}),jobCode+'-artwork.eml');
+    else await sendArtworkEmail(token,message);
     files.forEach(file=>recordExportAudit(file.audit));
-    state.phase='success';state.message='ส่งอีเมลพร้อมไฟล์แนบแล้ว · '+to;
+    state.phase='success';
+    state.message=draft?'ดาวน์โหลดไฟล์ .eml พร้อมไฟล์แนบแล้ว':'ส่งอีเมลพร้อมไฟล์แนบแล้ว · '+to;
   }catch(error){
     state.phase='error';state.message=error.message||'ส่งอีเมลไม่สำเร็จ';
   }finally{
     state.busy=false;refreshEmailStatus(j,state);
   }
 }
-app.addEventListener('toggle',ev=>{
-  const details=ev.target;
-  if(!details.isConnected)return;
-  if(details.matches('[data-production-options]')){
-    if(details.open)expandedProductionJobs.add(job());
-    else expandedProductionJobs.delete(job());
-  }
-  if(details.matches('[data-email-options]')){
-    const j=job(),state=mailDrafts.get(j)||{};
-    state.open=details.open;mailDrafts.set(j,state);
-  }
-},true);
 function logoDropOverlay(){
   return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
 }
@@ -897,13 +908,27 @@ function copyProject(j){
 }
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
-function goToStage(next){
+function goToStage(next,advance=false){
+  const previous=step,j=job();
   const moved=step!==next;
+  let celebrate=false;
+  if(advance&&WORKFLOW_STAGES.indexOf(next)===WORKFLOW_STAGES.indexOf(previous)+1){
+    const parts=previous===3?position(j).parts:[];
+    const complete=previous===1?Boolean(PRODUCT.id):previous===2?activeVariants(j).length>0:
+      parts.length===(artworkMode(j)==='both'?2:1)&&parts.every(part=>part.asset.sourceType!=='demo');
+    if(complete){
+      const done=completedSteps.get(j)||new Set();
+      celebrate=!done.has(previous);
+      done.add(previous);completedSteps.set(j,done);
+    }
+  }
   artworkPreviewOpen=false;step=next;render();
   if(moved)window.scrollTo?.({top:0,behavior:'instant'});
   const selectors={2:'#variants-heading',3:'#studio-heading',4:'#review-heading'};
   document.querySelector(selectors[step]||'[aria-current="step"]')?.focus({preventScroll:true});
-  if(moved&&window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
+  if(celebrate){
+    document.querySelector(`.workflow-tab[data-step="${previous}"]`)?.classList.add('just-completed');
+  }else if(moved&&window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){
     document.querySelector('.workflow-tab.is-next .workflow-index')?.animate?.(
       [{opacity:.55},{opacity:1}],{duration:180,easing:'ease-out'}
     );
@@ -914,6 +939,16 @@ app.addEventListener('click',async ev=>{
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
     if(action==='open-preview'){artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
+    if(action==='open-artwork-email'){
+      const panel=document.querySelector('#artwork-email-panel');
+      if(!panel)return;
+      const state=mailDrafts.get(j)||{};
+      state.open=true;mailDrafts.set(j,state);
+      panel.hidden=false;btn.setAttribute('aria-expanded','true');
+      panel.scrollIntoView({block:'start',behavior:window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches?'smooth':'instant'});
+      panel.querySelector('h4')?.focus({preventScroll:true});
+      return;
+    }
     if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}
     if(action==='toggle-theme'){toggleVisualTheme();render();return;}
     if(action==='backup-current-job'){copyProject(j);notify('ดาวน์โหลดไฟล์ JSON สำรองสำหรับเปิดงานต่อในเครื่องอื่นแล้ว');return;}
@@ -934,7 +969,7 @@ app.addEventListener('click',async ev=>{
       return;
     }
     if(action==='prev-step'){goToStage(WORKFLOW_STAGES[Math.max(0,WORKFLOW_STAGES.indexOf(step)-1)]);return;}
-    if(action==='next-step'){goToStage(step===4?3:WORKFLOW_STAGES[WORKFLOW_STAGES.indexOf(step)+1]);return;}
+    if(action==='next-step'){goToStage(step===4?3:WORKFLOW_STAGES[WORKFLOW_STAGES.indexOf(step)+1],true);return;}
     if(action==='save'){
       const ok=persist();refreshStudioSave();
       if(!ok)return;
@@ -964,7 +999,7 @@ app.addEventListener('click',async ev=>{
       j.selectedVariant=btn.dataset.variant;changed(false);render();
       document.querySelector('[data-action="studio-variant"][aria-pressed="true"]')?.focus({preventScroll:true});return;
     }
-    if(action==='studio-next'){goToStage(2);return;}
+    if(action==='studio-next'){goToStage(2,true);return;}
     if(action==='studio-resolve'){
       const target=btn.dataset.target;
       if(target==='variants'){step=2;render();document.querySelector('#variants-heading')?.focus();return;}
@@ -1002,9 +1037,9 @@ app.addEventListener('click',async ev=>{
       j.designReview={...j.designReview,status:'recorded',recordedAt:new Date().toISOString()};
       changed(false);render();notify('บันทึกว่าได้รับผลตรวจแล้ว');return;
     }
-    if(action==='outline-font'){const t=j.textArtwork||{};if(!t.text?.trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
+    if(action==='outline-font'){if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
     if(action==='apply-catalog-font'){
-      if(!j.textArtwork?.text?.trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
+      if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyCatalogFont(j,j.textArtwork);return;
     }
     if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
@@ -1068,7 +1103,11 @@ app.addEventListener('input',ev=>{
   const emailForm=t.closest?.('[data-artwork-email]');
   if(emailForm){rememberEmailForm(emailForm,j);return;}
   if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);return;}
-  if(t.matches('[data-text-value]')){updateText(j,'text',t.value);updateLive();return;}
+  if(t.matches('[data-text-value]')){
+    const rows=textRows(j.textArtwork);
+    rows[Number(t.dataset?.textValue||1)-1]=t.value;
+    updateText(j,'text',rows.join('\n'));updateLive();return;
+  }
   if(t.matches('[data-review-note]')){j.designReview={...j.designReview,note:t.value.slice(0,500)};changed(false);return;}
   if(t.matches('[data-range-fit]')){
     j.fit=Number(t.value);normalizePlacement(j);changed(true);
@@ -1157,6 +1196,13 @@ app.addEventListener('change',async ev=>{
     if(t.matches('[data-text-height]')){j.textHeightPct=Math.max(30,Math.min(150,Number(t.value)||75));normalizePlacement(j);afterCritical();return;}
     if(t.matches('[data-text-side]')){j.textSide=t.value==='left'?'left':'right';afterCritical();return;}
     if(t.matches('[data-tracking]')){updateText(j,'trackingEm',Math.max(0,Math.min(35,Number(t.value)||0))/100);normalizePlacement(j);render();return;}
+    if(t.matches('[data-text-line-count]')&&t.checked){
+      const count=Number(t.value);
+      if(![1,2,3].includes(count)||count===textLineCount(j.textArtwork))return;
+      updateText(j,'lineCount',count);normalizePlacement(j);render();
+      document.querySelector(`[data-text-line-count][value="${count}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if(t.matches('[data-font-family],[data-font-weight]')){
       const family=t.matches('[data-font-family]');
       updateText(j,family?'family':'weight',t.value);
@@ -1172,7 +1218,7 @@ app.addEventListener('change',async ev=>{
       const attempt={label:'กำลังอ่านไฟล์ฟอนต์…'};
       outlineStates.set(j,attempt);
       updateLive();
-      const result=await convertTextToOutlines(file,spec?.text||'',spec?.trackingEm||0);
+      const result=await convertTextToOutlines(file,printableText(spec),spec?.trackingEm||0);
       if(job()!==j||j.textArtwork!==spec||artworkMode(j)==='logo'||outlineStates.get(j)!==attempt)return;
       j.logo=result;j.textArtwork={...spec,customFont:true,fontFileName:result.fontFileName,status:'outlined'};
       outlineStates.delete(j);
@@ -1224,7 +1270,7 @@ function updateLive(){
   if(status)status.textContent=textOutlineStatus(j);
   const retry=document.querySelector('[data-action="apply-catalog-font"]');
   if(retry)retry.hidden=!(j.textArtwork?.customFont||outlineStates.get(j)?.retry);
-  const sample=document.querySelector('.font-sample');if(sample)sample.textContent=j.textArtwork?.text||'ข้อความตัวอย่าง SCCUSTOM 2026';
+  const sample=document.querySelector('.font-sample');if(sample)sample.textContent=printableText(j.textArtwork)||'ตัวอย่างข้อความ';
 }
 let drag=null;
 app.addEventListener('pointerdown',ev=>{
