@@ -9,6 +9,7 @@ import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTi
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
+import {departmentCodes, importDepartmentCodes} from './config/department-codes.js';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
@@ -361,8 +362,27 @@ function sideChooser(j,{preview=false}={}){
     </label>`).join('')}
   </fieldset>`;
 }
+function departmentField(code){
+  const codes=departmentCodes();
+  return `<div class="department-field">
+    <label for="department-code"><span>รหัสแผนก (Department Code)</span>
+      <input id="department-code" data-field="departmentCode" value="${e(code)}"${codes.size?' list="department-code-options"':''} placeholder="${codes.size?'ค้นหาจากรหัสหรือชื่อแผนก':'ระบุรหัสแผนก'}" aria-describedby="department-code-name" autocomplete="off" spellcheck="false">
+    </label>
+    <datalist id="department-code-options">${Array.from(codes,([code,name])=>`<option value="${e(code)}" label="${e(name)}"></option>`).join('')}</datalist>
+    <small id="department-code-name" aria-live="polite">${e(codes.get(String(code??'').trim())||'')}</small>
+    <details class="department-catalog"><summary>นำเข้ารายการรหัสแผนก${codes.size?` (${codes.size})`:''}</summary>
+      <label for="department-code-file">เลือกไฟล์รายการรหัสแผนก (.json)
+        <input id="department-code-file" type="file" accept=".json,application/json">
+      </label>
+      <p class="small-footnote">รายการนี้เก็บในเบราว์เซอร์ที่นำเข้า</p>
+    </details>
+  </div>`;
+}
+
 function productStep(){
   const j=job(),catalog=productCatalog(),brandName=pendingBrand||PRODUCT.brand;
+  const brand=CATALOG_BRANDS.find(item=>item.name===brandName);
+  const selectedBrandLogo=brandLogos.get(brand?.id);
   const byBrand=catalog.filter(p=>p.brand===brandName);
   const selected=byBrand.find(p=>p.id===j.productId);
   const modelOptions=byBrand.map(p=>`<option value="${e(p.id)}"${p===selected?' selected':''}>${e(p.model+' — '+p.nib)}</option>`).join('');
@@ -376,7 +396,7 @@ function productStep(){
       <div class="order-product-fields">
         ${orderField('customer','ชื่อลูกค้า / บริษัท (Customer Name)','พิมพ์ชื่อลูกค้า หรือชื่อบริษัท')}
         ${orderField('representative','ผู้ขอใช้บริการ (Representative)','ระบุชื่อผู้ขอใช้บริการ')}
-        ${orderField('departmentCode','รหัสแผนก (Department Code)','ระบุรหัสแผนก')}
+        ${departmentField(j.departmentCode)}
         <div class="order-reference-fields">
           ${orderField('po','เลขที่ใบสั่งซื้อ (P.O. Number)','PO / เลขที่ใบสั่งซื้อ')}
           ${orderField('ext','เลขอ้างอิง (EXT. / Reference)','Reference')}
@@ -387,7 +407,10 @@ function productStep(){
     <section class="order-product-card product-master" aria-labelledby="product-master-title">
       <h3 id="product-master-title">ข้อมูลสินค้า (Product Master)</h3>
       <div class="order-product-fields">
-        <label><span>แบรนด์สินค้า (Brand)</span>${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),brandName,'data-product-brand="1"')}</label>
+        <div class="product-brand-field${selectedBrandLogo?' has-logo':''}">
+          <label><span>แบรนด์สินค้า (Brand)</span>${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),brandName,'data-product-brand="1"')}</label>
+          ${selectedBrandLogo?`<img class="product-brand-logo" src="${e(selectedBrandLogo.url)}" alt="" width="104" height="44">`:''}
+        </div>
         <label><span>รุ่นปากกา (Model)</span><select data-product="1"${byBrand.length?'':' disabled'}><option value="" disabled${!selected?' selected':''}>${byBrand.length?'เลือกรุ่นปากกา':'ยังไม่มีสินค้าในแบรนด์นี้'}</option>${modelOptions}</select></label>
       </div>
       <section class="product-spec-card" aria-labelledby="product-spec-title">
@@ -1017,7 +1040,14 @@ app.addEventListener('click',async ev=>{
 });
 app.addEventListener('input',ev=>{
   const t=ev.target,j=job();
-  if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);return;}
+  if(t.matches('[data-field]')){
+    j[t.dataset.field]=t.value;
+    if(t.dataset.field==='departmentCode'){
+      const name=document.getElementById('department-code-name');
+      if(name)name.textContent=departmentCodes().get(t.value.trim())||'';
+    }
+    changed(false);return;
+  }
   if(t.matches('[data-text-value]')){
     const rows=textRows(j.textArtwork);
     rows[Number(t.dataset?.textValue||1)-1]=t.value;
@@ -1150,6 +1180,15 @@ app.addEventListener('change',async ev=>{
       uploadedFonts.set(j,file);
       outlineStates.delete(j);
       normalizePlacement(j);afterCritical();notify('แปลงเป็นเส้นแล้ว กรุณาตรวจสระ วรรณยุกต์ และรายละเอียดที่ขนาดจริง');return;
+    }
+    if(t.matches('#department-code-file')){
+      const file=t.files?.[0];
+      if(!file)return;
+      t.value='';
+      if(file.size>250_000)throw Error('ไฟล์รายการรหัสแผนกมีขนาดเกิน 250 KB');
+      const count=importDepartmentCodes(await file.text());
+      render();document.getElementById('department-code')?.focus({preventScroll:true});
+      notify('นำเข้ารหัสแผนกแล้ว '+count+' รายการ');return;
     }
     if(t.matches('#catalog-import-file')){
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');

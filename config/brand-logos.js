@@ -3,13 +3,14 @@
 // ตัวอย่าง: elfen: 'assets/brand-logos/elfen.svg',
 // null = ยังไม่ได้ตั้งค่าและ Sale จะเลือกไม่ได้
 export const BRAND_LOGO_FILES = Object.freeze({
-  quantum: null,
-  elephant: null,
+  quantum: 'assets/brand-logos/quantum.png',
+  elephant: 'assets/brand-logos/elephant.png',
   elfen: null,
-  uni: null,
+  uni: 'assets/brand-logos/uni.png',
   mitsubishi: null,
-  'master-art': null,
-  ultimatum: null,
-  artifact: null,
+  'master-art': 'assets/brand-logos/master-art.png',
+  ultimatum: 'assets/brand-logos/ultimatum.png',
+  artifact: 'assets/brand-logos/artifact.png',
+  cross: 'assets/brand-logos/cross.png',
   sccustom: null,
 });
