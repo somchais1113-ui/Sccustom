@@ -14,7 +14,7 @@ const fontNames={
 export const ARTWORK_FONTS=Object.keys(fontNames);
 const fontCache=new Map();
 
-export async function outlineCatalogText({family,weight,text,trackingEm,lineSizes}){
+export async function catalogTypeface(family,weight){
   const name=fontNames[ARTWORK_FONTS.includes(family)?family:'Prompt'];
   const style={400:'Regular',500:'Medium',700:'Bold'}[weight]||'Bold';
   const filename=name+'-'+style+'.ttf';
@@ -27,7 +27,10 @@ export async function outlineCatalogText({family,weight,text,trackingEm,lineSize
     fontCache.set(filename,loading);
   }
   const font=await fontCache.get(filename);
-  return {...outlineText(font,text,trackingEm||0,lineSizes),fontFamily:font.familyName||family,fontFileName:filename};
+  return {font,family:font.familyName||family,filename};
+}
+export async function outlineCatalogText({family,weight,text,trackingEm,lineSizes}){
+  return outlineWithTypeface(await catalogTypeface(family,weight),text,trackingEm||0,lineSizes);
 }
 export async function loadFontEngine(){
   if(!fontkitPromise)fontkitPromise=import('https://esm.sh/fontkit@2.0.4?bundle').catch(err=>{fontkitPromise=null;throw Error('โหลดเครื่องมือแปลงฟอนต์ไม่ได้ (ต้องมี Internet): '+err.message);});
@@ -113,12 +116,21 @@ export function outlineText(font,text,trackingEm=0,lineSizes=[]){
   return {...visible[0].outline,text:rows.join('\n'),markup,viewBox:`0 0 ${width} ${height}`,aspect:width/height,
     widthScale,heightScale,lineSizes:sizes,lineHeights:sized.rows.map(row=>row.height/height)};
 }
-export async function convertTextToOutlines(fontFile,text,trackingEm=0,lineSizes=[]){
-  if(!fontFile||!/\.(ttf|otf)$/i.test(fontFile.name))throw Error('กรุณาอัปโหลดไฟล์ฟอนต์ TTF หรือ OTF ที่ได้รับอนุญาต');
+export async function fileTypeface(fontFile){
+  if(!fontFile||!/\.(ttf|otf)$/i.test(fontFile.name))throw Error('กรุณาเลือกไฟล์ฟอนต์ TTF หรือ OTF');
   if(fontFile.size>6_000_000)throw Error('ไฟล์ฟอนต์ต้องมีขนาดไม่เกิน 6 MB');
   const kit=await loadFontEngine();
   const bytes=new Uint8Array(await fontFile.arrayBuffer());
   const font=kit.create(bytes);
-  const res=outlineText(font,text,trackingEm,lineSizes);
-  return {...res,fontFamily:font.familyName||font.postscriptName||fontFile.name,fontFileName:fontFile.name};
+  return {font,family:font.familyName||font.postscriptName||fontFile.name,filename:fontFile.name};
+}
+export function outlineWithTypeface(typeface,text,trackingEm=0,lineSizes=[]){
+  const missing=[...text].find(char=>!/[\s\u200c\u200d\ufe0e\ufe0f]/u.test(char)&&
+    !typeface.font.hasGlyphForCodePoint(char.codePointAt(0)));
+  if(missing)throw Error('ฟอนต์ '+typeface.family+' ไม่มีอักขระ “'+missing+'” กรุณาเลือกฟอนต์ที่รองรับ');
+  const result=outlineText(typeface.font,text,trackingEm,lineSizes);
+  return {...result,fontFamily:typeface.family,fontFileName:typeface.filename};
+}
+export async function convertTextToOutlines(fontFile,text,trackingEm=0,lineSizes=[]){
+  return outlineWithTypeface(await fileTypeface(fontFile),text,trackingEm,lineSizes);
 }

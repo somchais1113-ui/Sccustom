@@ -11,7 +11,10 @@ import {frameSummary, compositionControls, designReviewControls} from './compose
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
 import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
-import {ARTWORK_FONTS,convertTextToOutlines,outlineCatalogText} from './text-outline.js?v=20261214-converter02';
+import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
+import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
+import {sleeveWorkspace,initSleeve} from './sleeve-studio.js?v=20261214-sleeve-font01';
+import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-brand-sheet01';
@@ -51,7 +54,7 @@ function checkScale(){if(screenScaleKey!==displaySignature(window)){resetScale()
 const draftExportStates=new WeakMap();
 let draftExportBusy=false;
 const outlineStates=new WeakMap();
-const uploadedFonts=new WeakMap();
+const rosterPlans=new WeakMap();
 const completedSteps=new WeakMap();
 const OTHER_DEPARTMENT='other';
 const departmentDrafts=new WeakMap();
@@ -167,7 +170,7 @@ function accountPage(){
   <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
 function header(){
-  const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
+  const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['sleeve','bag','ปลอกสวมกล่อง'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/sc-custom-lockup-512.webp" alt="SC CUSTOM · Smart Artwork Studio · Version 2026" width="502" height="512" decoding="async"></a></div>
     <div class="rail-section-label">WORKSPACE</div>
@@ -446,7 +449,7 @@ function productStep(){
         <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
         ${selected?`<dl class="product-spec-grid">
           ${spec('pen','ประเภทหัวปากกา',selected.nib)}
-          <div class="product-spec-item product-method"><dt>${icon('layers',19)}<label for="production-method">ระบบการพิมพ์</label></dt><dd>${select(PRODUCTION_METHODS.map(value=>({value,label:value})),method,'id="production-method" data-production-method="1"')}</dd></div>
+          <div class="product-spec-item product-method"><dt>${icon('layers',19)}<label for="production-method">ระบบการพิมพ์</label></dt><dd>${select([...PRODUCTION_METHODS.map(value=>({value,label:value})),{value:'Sleeve',label:'ปลอกสวมกล่อง'}],method,'id="production-method" data-production-method="1"')}${engraving?'<button type="button" class="text-link" data-action="open-roster">จัดรายชื่อ Engraving</button>':''}</dd></div>
           ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
@@ -461,7 +464,7 @@ function productStep(){
 function textEditorControls(j){
   const t=j.textArtwork||{};
   const tracking=Math.max(0,Math.min(.35,Number(t.trackingEm)||0));
-  const family=ARTWORK_FONTS.includes(t.family)?t.family:'Prompt';
+  const family=t.family||'Prompt';
   const weight=[400,500,700].includes(+t.weight)?String(+t.weight):'700';
   const count=textLineCount(t),rows=textRows(t);
   return `<div class="text-editor">
@@ -476,18 +479,24 @@ function textEditorControls(j){
       <small data-line-mm="${i+1}"></small>
     </div>`).join('')}
     <div class="two-inputs">
-      <label>ฟอนต์${select(ARTWORK_FONTS.map(f=>({value:f,label:f})),family,'data-font-family="1"')}</label>
-      <label>น้ำหนัก${select([{value:'400',label:'ปกติ'},{value:'500',label:'กลาง'},{value:'700',label:'หนา'}],weight,'data-font-weight="1"')}</label>
+      ${artworkFontMenu(family,{weight})}
+      <label>น้ำหนัก${select([{value:'400',label:'ปกติ'},{value:'500',label:'กลาง'},{value:'700',label:'หนา'}],weight,'data-font-weight="1"'+(localArtworkFont(family)?' disabled':''))}</label>
     </div>
     <label>ช่องไฟตัวอักษร (%)<input type="number" min="0" max="35" step="1" data-tracking value="${Math.round(tracking*100)}"></label>
-    <div class="font-sample" style="font-family:'${family}',sans-serif;font-weight:${weight};letter-spacing:${tracking}em">${fontSample(t)}</div>
+    <div class="font-sample" style="font-family:${artworkFontCss(family)};font-weight:${localArtworkFont(family)?400:weight};letter-spacing:${tracking}em">${fontSample(t,j.logo)}</div>
     <p class="small-footnote" data-outline-status role="status">${e(textOutlineStatus(j))}</p>
     <button type="button" class="outline-btn full" data-action="apply-catalog-font"${t.customFont||outlineStates.get(j)?.retry?'':' hidden'}>${icon('pen',16)} ใช้ฟอนต์ที่เลือกกับแบบ</button>
     <input id="outline-font-file" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden>
-    <button type="button" class="text-link" data-action="outline-font">แปลงข้อความเป็นเส้นเวกเตอร์จากไฟล์ TTF / OTF</button>
+    <button type="button" class="text-link" data-action="outline-font">เพิ่มฟอนต์ TTF / OTF จากเครื่อง</button>
   </div>`;
 }
-function fontSample(spec){
+function fontSample(spec,asset){
+  const local=localArtworkFont(spec?.family);
+  if(local){
+    const outline=asset?.sourceType==='text'&&asset.vector&&asset.text===printableText(spec);
+    const preview=outline?outlinedFontPreview(asset):local.preview;
+    if(preview)return `<img class="art-local-font-sample" src="${e(preview)}" alt="${e(outline?asset.text:local.label)}">`;
+  }
   const rows=printableRows(spec);
   return rows.length?rows.map(row=>`<span style="display:block;font-size:${row.size}%">${e(row.text)||'&nbsp;'}</span>`).join(''):'ตัวอย่างข้อความ';
 }
@@ -589,8 +598,9 @@ function studioInspector(j,mode){
     <h2 id="studio-inspector-title">ปรับแบบ</h2>
     <div class="studio-segment">
       <h3>สิ่งที่จะพิมพ์บนด้าม</h3>
-      <div class="artwork-choice compose-modes" role="group" aria-label="องค์ประกอบงานพิมพ์">
+      <div class="artwork-choice compose-modes${isEngraving(j)?' has-roster':''}" role="group" aria-label="องค์ประกอบงานพิมพ์">
         ${[['logo','โลโก้'],['text','ข้อความ'],['both','โลโก้ + ข้อความ']].map(([id,label])=>`<button type="button" data-action="artwork-mode" data-value="${id}" aria-pressed="${mode===id}" class="${mode===id?'active':''}">${label}</button>`).join('')}
+        ${isEngraving(j)?'<button type="button" data-action="open-roster">รายชื่อ Engraving</button>':''}
       </div>
     </div>
     <div id="studio-content" class="studio-segment" tabindex="-1">
@@ -673,6 +683,7 @@ function proofStep(){
   const listed=issues.filter(i=>!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel">
     <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
+    ${isEngraving(j)?'<button type="button" class="outline-btn small" data-action="open-roster">ใบปรู๊ฟรายชื่อ Engraving</button>':''}
     <div class="review-metrics"><span>${icon('ruler',15)} ขนาดอาร์ตเวิร์ค ${p.parts.length?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm':'—'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
   </section><section class="panel output-panel"><h3>Export</h3>
   <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ${brandLogoForJob(j)?e(documentBrandName(j)):'รอโลโก้แบรนด์'}</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
@@ -740,15 +751,18 @@ function draftText(t){
     lineHeights:geometry.rows.map(row=>row.height/height),lineBaselines:geometry.rows.map(row=>(row.y+row.height*.72)/height)};
 }
 function updateText(j,field,value){
-  const customFont=j.textArtwork?.customFont??Boolean(j.textArtwork?.fontFileName);
-  j.textArtwork={...(j.textArtwork||{}),[field]:value,status:'not-generated',fontFileName:'',
-    customFont:!['family','weight'].includes(field)&&customFont};
+  const prior=j.textArtwork||{};
+  const family=field==='family'?value:prior.family;
+  const local=localArtworkFont(family);
+  const customFont=Boolean(local)||field!=='family'&&(prior.customFont===true||String(family||'').startsWith('SCFont'));
+  j.textArtwork={...prior,[field]:value,status:'not-generated',fontFileName:'',customFont,
+    ...(field==='family'&&local?{weight:400}:{})};
   j.logo=draftText(j.textArtwork);j.savedTextOutline=null;
   changed(true);
   const pending=outlineStates.get(j);
   clearTimeout(pending?.timer);
   outlineStates.delete(j);
-  if(printableText(j.textArtwork).trim()&&(!j.textArtwork.customFont||uploadedFonts.has(j))){
+  if(printableText(j.textArtwork).trim()&&(!j.textArtwork.customFont||localArtworkFont(j.textArtwork.family))){
     const spec=j.textArtwork;
     outlineStates.set(j,{spec,label:'กำลังเตรียมฟอนต์…',timer:setTimeout(()=>void applyArtworkFont(j,spec),300)});
   }
@@ -757,7 +771,7 @@ function textOutlineStatus(j){
   const spec=j.textArtwork;
   if(!printableText(spec).trim())return 'พิมพ์ข้อความเพื่อดูตัวอย่างบนด้าม';
   if(j.logo.vector)return 'ใช้ฟอนต์ '+(spec.fontFileName||j.logo.fontFamily||spec.family);
-  return outlineStates.get(j)?.label||(spec.customFont?'เลือกไฟล์ฟอนต์เดิมเพื่ออัปเดตข้อความ':'ตัวอย่างข้อความ');
+  return outlineStates.get(j)?.label||(spec.customFont?'เพิ่มไฟล์ฟอนต์เดิมจากเครื่องเพื่ออัปเดตข้อความ':'ตัวอย่างข้อความ');
 }
 async function applyArtworkFont(j,spec,catalog=false){
   const isCurrent=()=>job()===j&&j.textArtwork===spec&&artworkMode(j)!=='logo';
@@ -768,11 +782,12 @@ async function applyArtworkFont(j,spec,catalog=false){
   updateLive();
   try{
     const text=printableText(spec),lineSizes=printableRows(spec).map(row=>row.size);
-    const file=!catalog&&spec.customFont?uploadedFonts.get(j):null;
-    const result=file?await convertTextToOutlines(file,text,spec.trackingEm||0,lineSizes):
-      await outlineCatalogText({...spec,text,lineSizes});
+    const family=catalog&&!isArtworkFont(spec.family)?'Prompt':spec.family;
+    if(!catalog&&spec.customFont&&!localArtworkFont(family))throw Error('กรุณาเพิ่มไฟล์ฟอนต์เดิมจากเครื่อง');
+    const typeface=await artworkTypeface(family,spec.weight);
+    const result=outlineWithTypeface(typeface,text,spec.trackingEm||0,lineSizes);
     if(!isCurrent()||outlineStates.get(j)!==attempt)return;
-    j.logo=result;j.textArtwork={...spec,customFont:Boolean(file),fontFileName:result.fontFileName,status:'outlined'};
+    j.logo=result;j.textArtwork={...spec,family:family||'Prompt',customFont:Boolean(localArtworkFont(family)),fontFileName:result.fontFileName,status:'outlined'};
     normalizePlacement(j);changed(true);outlineStates.delete(j);
     if(view==='editor'){
       if(step!==3||artworkPreviewOpen)render();else updateLive();
@@ -858,10 +873,11 @@ function render(){
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='sleeve'?sleeveWorkspace():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   if(view==='editor'&&step===3)updateLineMeasurements();
   if(view==='converter')bindConverter(app.querySelector?.('[data-file-converter]'));
+  if(view==='sleeve')initSleeve(app.querySelector?.('[data-sleeve-workspace]'));
   const currentJob=job();
   const previews=[...app.querySelectorAll?.('[data-sheet-preview]')||[]];
   if(view==='editor'&&currentJob.stickerHandling==='remove'){
@@ -887,6 +903,42 @@ function copyProject(j){
 }
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
+function rosterProduct(j){
+  const active=activeVariants(j);
+  const variant=active.find(v=>v.id===j.selectedVariant)||active[0]||PRODUCT.variants[0];
+  const safe=position(j).safe;
+  return {jobId:j.id,customer:j.customer||'',model:PRODUCT.name,variant:variant.name,
+    photo:relFile(stickerPhoto(j,PRODUCT,variant)),flip:printSide(j)==='standard',
+    length:PRODUCT.lengthMm,width:safe.width,height:safe.height};
+}
+function renderRoster(j){
+  const product=rosterProduct(j);
+  return rosterWorkspace(j,product,currentRosterPlan(j,product));
+}
+function currentRosterPlan(j,product=rosterProduct(j)){
+  const saved=rosterPlans.get(j);
+  return saved?.spec===j.engravingRoster&&saved?.product===JSON.stringify(product)?saved.plan:null;
+}
+function editRoster(j,field,value){
+  j.engravingRoster={...rosterSettings(j.engravingRoster),[field]:value};
+  if(field==='family'&&localArtworkFont(value))j.engravingRoster.weight=400;
+  rosterPlans.delete(j);
+  changed(false);
+  const print=document.querySelector('[data-action="print-roster"]');
+  if(print)print.disabled=true;
+  const preview=document.querySelector('[data-roster-preview]');
+  if(preview)preview.hidden=true;
+  const count=document.querySelector('[data-roster-count]');
+  if(count)count.textContent=rosterNames(j.engravingRoster.names).length+' รายชื่อ';
+  const status=document.querySelector('[data-roster-status]');
+  if(status)status.textContent='';
+}
+function chooseArtworkFont(j,id,scope){
+  if(!isArtworkFont(id))return;
+  if(scope==='roster')editRoster(j,'family',id);
+  else if(artworkMode(j)!=='logo'){updateText(j,'family',id);normalizePlacement(j);}
+  render();document.querySelector('[data-font-family]')?.focus({preventScroll:true});
+}
 function needsProductModel(){
   if(!pendingBrand)return false;
   const model=document.querySelector('[data-product]:not(:disabled)');
@@ -940,7 +992,25 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(view==='profile')void verifyHubRole();return;}
+    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(view==='sleeve')window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
+    if(action==='open-roster'){if(!isEngraving(j))return;artworkPreviewOpen=false;view='roster';render();window.scrollTo?.(0,0);return;}
+    if(action==='return-from-roster'){view='editor';step=3;render();return;}
+    if(action==='choose-artwork-font'){chooseArtworkFont(j,btn.dataset.family,btn.dataset.scope);return;}
+    if(action==='prepare-roster'){
+      if(!isEngraving(j)||view!=='roster')return;
+      j.engravingRoster??=rosterSettings();
+      const spec=j.engravingRoster,product=rosterProduct(j),signature=JSON.stringify(product);
+      const status=document.querySelector('[data-roster-status]');
+      btn.disabled=true;if(status)status.textContent='กำลังจัดวางรายชื่อ…';
+      try{
+        const plan=await prepareRoster(spec,product);
+        if(view!=='roster'||job()!==j||j.engravingRoster!==spec)return;
+        rosterPlans.set(j,{spec,product:signature,plan});render();
+      }catch(error){if(btn.isConnected&&status)status.textContent=error.message;}
+      finally{btn.disabled=false;}
+      return;
+    }
+    if(action==='print-roster'){const plan=currentRosterPlan(j);if(plan&&isEngraving(j))printRoster(plan);return;}
     if(action==='goto-step'){
       goToStage(Number(btn.dataset.step));
       return;
@@ -1015,7 +1085,7 @@ app.addEventListener('click',async ev=>{
       j.designReview={...j.designReview,status:'recorded',recordedAt:new Date().toISOString()};
       changed(false);render();notify('บันทึกว่าได้รับผลตรวจแล้ว');return;
     }
-    if(action==='outline-font'){if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');document.querySelector('#outline-font-file')?.click();return;}
+    if(action==='outline-font'){document.querySelector('#outline-font-file')?.click();return;}
     if(action==='apply-catalog-font'){
       if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyArtworkFont(j,j.textArtwork,true);return;
@@ -1078,6 +1148,7 @@ app.addEventListener('click',async ev=>{
 });
 app.addEventListener('input',ev=>{
   const t=ev.target,j=job();
+  if(t.matches('[data-roster-input="names"]')&&view==='roster'){editRoster(j,'names',t.value);return;}
   if(t.matches('[data-department-input]')){
     const draft=departmentDrafts.get(j);
     if(draft)draft[t.dataset.departmentInput]=t.value;
@@ -1170,7 +1241,11 @@ app.addEventListener('change',async ev=>{
       j.stickerHandling=t.value;j.ackNotes=false;afterCritical();
       document.querySelector('#sticker-handling')?.focus({preventScroll:true});return;
     }
+    if(t.matches('[data-roster-input="weight"]')&&view==='roster'){
+      if([400,500,700].includes(+t.value)){editRoster(j,'weight',+t.value);render();}return;
+    }
     if(t.matches('[data-production-method]')){
+      if(t.value==='Sleeve'){view='sleeve';render();window.scrollTo?.(0,0);return;}
       if(setProductionMethod(j,t.value)){normalizePlacement(j);afterCritical();document.querySelector('[data-production-method]')?.focus({preventScroll:true});}
       return;
     }
@@ -1205,27 +1280,20 @@ app.addEventListener('change',async ev=>{
       document.querySelector(`[data-text-line-count][value="${count}"]`)?.focus({preventScroll:true});
       return;
     }
-    if(t.matches('[data-font-family],[data-font-weight]')){
-      const family=t.matches('[data-font-family]');
-      updateText(j,family?'family':'weight',t.value);
+    if(t.matches('[data-font-weight]')){
+      updateText(j,'weight',t.value);
       normalizePlacement(j);render();
-      document.querySelector(family?'[data-font-family]':'[data-font-weight]')?.focus({preventScroll:true});
-      return;
+      document.querySelector('[data-font-weight]')?.focus({preventScroll:true});return;
     }
     if(t.matches('#outline-font-file')){
       const file=t.files?.[0];if(!file)return;
-      notify('กำลังแปลงข้อความเป็น Vector Paths…');
-      const spec=j.textArtwork;
-      clearTimeout(outlineStates.get(j)?.timer);
-      const attempt={label:'กำลังอ่านไฟล์ฟอนต์…'};
-      outlineStates.set(j,attempt);
-      updateLive();
-      const result=await convertTextToOutlines(file,printableText(spec),spec?.trackingEm||0,printableRows(spec).map(row=>row.size));
-      if(job()!==j||j.textArtwork!==spec||artworkMode(j)==='logo'||outlineStates.get(j)!==attempt)return;
-      j.logo=result;j.textArtwork={...spec,customFont:true,fontFileName:result.fontFileName,status:'outlined'};
-      uploadedFonts.set(j,file);
-      outlineStates.delete(j);
-      normalizePlacement(j);afterCritical();notify('แปลงเป็นเส้นแล้ว กรุณาตรวจสระ วรรณยุกต์ และรายละเอียดที่ขนาดจริง');return;
+      t.value='';
+      const currentView=view;
+      notify('กำลังเพิ่มฟอนต์…');
+      const id=await addArtworkFont(file);
+      if(job()!==j||view!==currentView)return;
+      chooseArtworkFont(j,id,currentView==='roster'?'roster':'text');
+      notify('เพิ่ม '+artworkFontName(id)+' ไว้ในเบราว์เซอร์นี้แล้ว');return;
     }
     if(t.matches('#catalog-import-file')){
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');
@@ -1283,7 +1351,7 @@ function updateLive(){
   if(status)status.textContent=textOutlineStatus(j);
   const retry=document.querySelector('[data-action="apply-catalog-font"]');
   if(retry)retry.hidden=!(j.textArtwork?.customFont||outlineStates.get(j)?.retry);
-  const sample=document.querySelector('.font-sample');if(sample)sample.innerHTML=fontSample(j.textArtwork);
+  const sample=document.querySelector('.font-sample');if(sample)sample.innerHTML=fontSample(j.textArtwork,j.logo);
 }
 let drag=null;
 app.addEventListener('pointerdown',ev=>{
@@ -1304,6 +1372,9 @@ window.addEventListener?.('resize',onScaleViewport);
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
+void restoreArtworkFonts().then(()=>{
+  if(view==='roster'||(view==='editor'&&step===3&&artworkMode(job())!=='logo'))render();
+}).catch(()=>{});
 const startupSplash=document.getElementById?.('startup-splash');
 if(startupSplash){
   const splashStarted=performance.getEntriesByName('sccustom-splash-start')[0]?.startTime??0;

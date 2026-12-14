@@ -146,7 +146,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-line-size="1"/);
   assert.match(app.innerHTML,/data-font-weight/);
   assert.match(app.innerHTML,/data-range-fit/);
-  assert.match(app.innerHTML,/แปลงข้อความเป็นเส้นเวกเตอร์/);
+  assert.match(app.innerHTML,/เพิ่มฟอนต์ TTF \/ OTF จากเครื่อง/);
   await click('artwork-mode',{value:'both'});
   assert.match(app.innerHTML,/id="logo-file"/);
   assert.match(app.innerHTML,/data-part-gap/);
