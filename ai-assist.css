@@ -1,34 +1,36 @@
-/* Original six-frame SC mascot; CSS-only playback survives editor re-renders. */
+/* User-supplied 3D SC Assistant, eight registered frames; CSS playback survives editor re-renders. */
 .ai-assist{position:relative;flex:none;line-height:1.25}
-.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:54px;height:54px;padding:2px;border:0;border-radius:50%;background:transparent;cursor:pointer;outline-offset:2px;touch-action:manipulation}
+.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:72px;height:81px;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer;outline-offset:2px;touch-action:manipulation}
 .ai-assist-trigger::-webkit-details-marker{display:none}
 .ai-assist-trigger::marker{content:""}
 .ai-assist-trigger:focus-visible{outline:3px solid #8cbcfb}
-.ai-assist-trigger:hover,.ai-assist[open] .ai-assist-trigger{background:#e61a3420}
-/* 3 columns x 2 rows. Frame positions are relative to the sprite cell. */
-.ai-mascot{display:block;width:100%;height:100%;transition:transform .25s cubic-bezier(.2,.7,.3,1.2)}
-.ai-mascot-sprite{display:block;width:100%;height:100%;background-image:url("./assets/sc-mascot-sprite.png");background-repeat:no-repeat;background-size:300% 200%;background-position:0% 0%;transform-origin:center bottom;filter:drop-shadow(0 3px 3px #bc0e333b);animation:ai-assist-frames 6.18s steps(1,end) infinite,ai-assist-breathe 3.2s ease-in-out infinite}
+.ai-assist-trigger:hover,.ai-assist[open] .ai-assist-trigger{background:#e61a3410}
+/* Each frame has the same 8:9 aspect ratio as the supplied 4x2 sheet. */
+.ai-mascot{display:block;width:100%;height:100%;aspect-ratio:8/9;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.ai-mascot-sprite{display:block;width:100%;height:100%;background-image:url("./assets/sc-mascot-3d-sprite.webp");background-repeat:no-repeat;background-size:400% 200%;background-position:0% 0%;border-radius:10px;transform-origin:center bottom;mix-blend-mode:multiply;animation:ai-assist-frames 4.6s steps(1,end) infinite,ai-assist-breathe 2.8s ease-in-out infinite}
+html[data-theme="dark"] .ai-mascot-sprite{mix-blend-mode:normal}
 @keyframes ai-assist-frames{
-  0%{background-position:0% 0%}
-  29.1262%{background-position:100% 0%}
-  30.2589%{background-position:0% 100%}
-  32.5243%{background-position:50% 100%}
-  33.6570%{background-position:100% 100%}
-  36.2460%{background-position:0% 0%}
-  58.8997%{background-position:50% 0%}
-  73.4628%{background-position:0% 0%}
-  91.2621%{background-position:100% 0%}
-  92.3948%{background-position:0% 100%}
-  96.6019%{background-position:50% 100%}
-  97.7346%{background-position:100% 100%}
+  0.00000%{background-position:0.0000% 0%}
+  26.08696%{background-position:33.3333% 0%}
+  30.00000%{background-position:66.6667% 0%}
+  36.95652%{background-position:33.3333% 0%}
+  40.43478%{background-position:66.6667% 0%}
+  47.39130%{background-position:100.0000% 0%}
+  57.17391%{background-position:0.0000% 100%}
+  62.39130%{background-position:33.3333% 100%}
+  76.52174%{background-position:66.6667% 100%}
+  80.43478%{background-position:100.0000% 100%}
   100%{background-position:0% 0%}
 }
-@keyframes ai-assist-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(.99,1.02)}}
-@keyframes ai-assist-greet{0%{background-position:0% 100%}65%{background-position:50% 100%}100%{background-position:50% 0%}}
-.ai-assist-trigger:hover .ai-mascot,.ai-assist-trigger:focus-visible .ai-mascot{transform:translateY(-1px) scale(1.06)}
-.ai-assist:not([open]) .ai-assist-trigger:hover .ai-mascot-sprite,.ai-assist:not([open]) .ai-assist-trigger:focus-visible .ai-mascot-sprite{background-position:50% 0%;animation:ai-assist-breathe 3.2s ease-in-out infinite}
-.ai-assist[open] .ai-mascot-sprite{animation:ai-assist-greet .48s steps(1,end),ai-assist-frames 6.18s steps(1,end) .48s infinite,ai-assist-breathe 3.2s ease-in-out infinite}
-.ai-assist .ai-assist-trigger:active .ai-mascot-sprite{background-position:0% 100%;animation:none}
+@keyframes ai-assist-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes ai-assist-hover{0%{background-position:0% 100%}100%{background-position:33.3333% 100%}}
+@keyframes ai-assist-land{0%,100%{background-position:66.6667% 100%}}
+@keyframes ai-assist-greet{0%,100%{background-position:33.3333% 100%}}
+.ai-assist-trigger:hover .ai-mascot,.ai-assist-trigger:focus-visible .ai-mascot{transform:translateY(-2px) scale(1.08)}
+.ai-assist:not([open]) .ai-assist-trigger:hover .ai-mascot-sprite,.ai-assist:not([open]) .ai-assist-trigger:focus-visible .ai-mascot-sprite{animation:ai-assist-hover .18s steps(1,end) forwards,ai-assist-breathe 2.8s ease-in-out infinite}
+.ai-assist:not([open]) .ai-assist-trigger[data-assist-return]:not(:hover):not(:focus-visible) .ai-mascot-sprite{animation:ai-assist-land .16s steps(1,end),ai-assist-frames 4.6s steps(1,end) .16s infinite,ai-assist-breathe 2.8s ease-in-out infinite}
+.ai-assist[open] .ai-mascot-sprite{animation:ai-assist-greet .65s steps(1,end),ai-assist-frames 4.6s steps(1,end) .65s infinite,ai-assist-breathe 2.8s ease-in-out infinite}
+.ai-assist .ai-assist-trigger:active .ai-mascot-sprite{background-position:33.3333% 100%;animation:none}
 .ai-assist-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:12;width:270px;max-width:calc(100vw - 24px);padding:12px;background:#fff;color:#263348;border:1px solid #e7d9df;border-radius:16px;box-shadow:0 14px 42px #3b162744;white-space:normal;text-align:left}
 .ai-assist-heading{display:grid;gap:3px;padding:4px 4px 11px;border-bottom:1px solid #eee4e8;margin-bottom:5px}
 .ai-assist-heading strong{font-size:1.05rem;color:#8d213e}
@@ -43,6 +45,6 @@ html[data-theme="dark"] .ai-assist-panel{color:#f9edf4;background:#2d2531;border
 html[data-theme="dark"] .ai-assist-heading{border-color:#594350}
 html[data-theme="dark"] .ai-assist-heading strong{color:#ffadb8}
 html[data-theme="dark"] .ai-assist-heading small,html[data-theme="dark"] .ai-service small{color:#c5b8c3}
-@media(max-width:700px){.ai-assist-trigger{width:44px;height:44px}.ai-assist-panel{right:-100px}}
+@media(max-width:700px){.ai-assist-trigger{width:48px;height:54px}.ai-assist-panel{right:-100px}}
 @media(max-width:420px){.editor-page .ribbon-context .ribbon-preview span{display:none}.editor-page .ribbon-context .ribbon-preview{width:44px;padding:5px}.ai-assist-panel{right:-100px}.editor-page .ribbon-job b{max-width:86px}}
 @media(prefers-reduced-motion:reduce){.ai-assist .ai-assist-trigger .ai-mascot-sprite{animation:none!important}.ai-assist .ai-mascot{transition:none;transform:none!important}}

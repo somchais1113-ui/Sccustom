@@ -201,11 +201,11 @@ function documentBrandHint(j){
 function aiAssistMenu(){
   const th=currentLanguage()==='th';
   return `<details class="ai-assist" data-ai-assist>
-    <summary class="ai-assist-trigger" aria-label="AI Assist" title="AI Assist">
+    <summary class="ai-assist-trigger" aria-label="AI Assisted" title="AI Assisted">
       <span class="ai-mascot" aria-hidden="true"><span class="ai-mascot-sprite"></span></span>
     </summary>
-    <section class="ai-assist-panel" aria-label="AI Assist">
-      <div class="ai-assist-heading"><strong>AI Assist</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
+    <section class="ai-assist-panel" aria-label="AI Assisted">
+      <div class="ai-assist-heading"><strong>AI Assisted</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-chat">${icon('message',19)}</span><b>Google Chat</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-gmail">${icon('mail',19)}</span><b>Gmail</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-other">${icon('layers',19)}</span><b>${th?'บริการอื่น ๆ':'Other services'}</b><small>${th?'เร็ว ๆ นี้':'Coming soon'}</small></div>
@@ -1104,6 +1104,17 @@ function goToStage(next,advance=false){
     );
   }
 }
+// Play the landing pose on pointer exit without creating timers that outlive a render.
+app.addEventListener('pointerover',ev=>{
+  if(ev.pointerType==='touch')return;
+  const trigger=ev.target.closest?.('.ai-assist-trigger');
+  if(trigger&&!trigger.contains(ev.relatedTarget))trigger.removeAttribute('data-assist-return');
+});
+app.addEventListener('pointerout',ev=>{
+  if(ev.pointerType==='touch')return;
+  const trigger=ev.target.closest?.('.ai-assist-trigger');
+  if(trigger&&!trigger.contains(ev.relatedTarget))trigger.setAttribute('data-assist-return','');
+});
 app.addEventListener('click',async ev=>{
   if(!ev.target.closest('[data-ai-assist]')){const menu=app.querySelector?.('[data-ai-assist][open]');if(menu)menu.open=false;}
   const btn=ev.target.closest('[data-action]');if(!btn)return;
