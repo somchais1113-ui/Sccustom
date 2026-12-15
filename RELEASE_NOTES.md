@@ -66,3 +66,10 @@
 - Use the six PSD-derived `*_v002.webp` previews, cropped to 1300 × 202 px with the barrel centred. Existing jobs migrate only exact bundled v001 photo references; custom photos and original PSDs stay unchanged.
 - Extend the reversible sticker clone-patch to the six inspected SMOOTH 05 photos. It works on the original web-photo coordinate system before flipping the side or exporting. Do not apply that profile to unrelated images.
 - SMOOTH 05 remains reference-only until actual product length and print-area dimensions are confirmed. The on-screen ruler is a reference and does not certify physical length.
+
+### Follow-up — free placement and Product field regression (2026-12-15)
+- Keep the artwork's size/frame separate from its position on the complete pen photo. On-pen pointer dragging must move in both X and Y, in physical reference millimetres, while the zoomed print-area editor retains its local composition controls.
+- Auto Print Area is an image-silhouette estimate around the current artwork centre, not a certified silk-screen area. If image analysis cannot identify a silhouette, report the artwork's measured dimensions instead; manual Master/reference dimensions remain editable. A moved reference position cannot unlock production approval.
+- The **Product** field itself must list all and only selected SKU / colour labels, not just model and not only labels underneath the pen photos. Keep Preview, Draft PNG/PDF and Customer Proof consistent; avoid fabricated SKUs or nib data.
+- Remove redundant nib/type fields from the creation flow. Do not show a missing quantity reminder in artwork proof review; production considerations remain separate.
+- Regression coverage includes vertical pointer displacement, image analysis, and selected-colour header contents in both document renderers.

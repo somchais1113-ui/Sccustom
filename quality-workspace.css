@@ -62,3 +62,14 @@
 .sleeve-document .sleeve-sheet-frame{width:min(100%,800px)}
 .review-sheet-pens>div:not(.pen-preview){min-width:0;text-align:center}
 @media(max-width:690px){.sleeve-face-grid{grid-template-columns:1fr}.sleeve-face-diagram svg{max-height:410px}.quality-check-results{grid-template-columns:1fr}.print-area-inputs input,.face-object-group input:not([hidden]){font-size:16px}}
+/* Free pen placement: translate relative to the actual SVG frame, including Y. */
+.pen-preview .pen-placement-frame{transform:translate(calc(-50% + var(--placement-x,0%)),calc(-50% + var(--placement-y,0%)))}
+.auto-area-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 12px;border:1px solid #d2e0ec;border-radius:8px;background:#eff5fc;color:#23426a;margin:8px 0;font-size:.88rem}
+.auto-area-bar span{font-weight:750}.auto-area-bar small{color:#576e88}
+.auto-area-readout{padding:8px 10px;background:rgba(255,255,255,.7);border:1px solid #eddac5;border-radius:7px;margin-bottom:7px}
+.auto-area-readout b{font-size:.9rem;display:block}.auto-area-readout small{margin-top:4px}
+.review-product-codes{display:flex!important;flex-direction:column!important;gap:1px!important;margin-left:0}
+.review-product-codes small{display:block;line-height:1.25;overflow-wrap:anywhere}
+[data-theme=dark] .auto-area-bar{background:#23354c;border-color:#455e7d;color:#e1ecfb}
+[data-theme=dark] .auto-area-bar small{color:#bccde3}
+[data-theme=dark] .auto-area-readout{background:#292f40;border-color:#5c5148}

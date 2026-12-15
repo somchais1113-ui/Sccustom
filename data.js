@@ -185,11 +185,11 @@ export function activateJobProduct(j){
   useProduct({...p,printProcess:productionMethod(j,p)});
 }
 export function applyProductToJob(j,p){
-  if(j.productId!==p.id){delete j.printAreaOverride;j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
+  if(j.productId!==p.id){delete j.printAreaOverride;delete j.penPlacement;delete j.autoPrintArea;j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
   j.productId=p.id;j.productSpec=structuredClone(withRememberedLength(p));activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;
-  j.status='Draft';j.revision++;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId=j.printSide==='standard'?'barrel-standard':'barrel';j.gapMm=undefined;
+  j.status='Draft';j.revision++;delete j.penPlacement;delete j.autoPrintArea;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId=j.printSide==='standard'?'barrel-standard':'barrel';j.gapMm=undefined;
 }
 export function proposedFilename(brandCode,model,variant,kind='side',type='web',version='v001',ext='webp'){
   const scrub=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');

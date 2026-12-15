@@ -1,3 +1,4 @@
+import {penPlacement,hasFreePlacement,containedPhoto,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
 import {penQuality,qualityPanel,updateQualityPanel,sampleBarrel} from './quality-check.js';
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide} from './sticker-photo.js?v=20261215-product-layout';
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
@@ -191,7 +192,7 @@ function header(){
   </header>`;
 }
 function brandLogoSmall(logo){return logo?`<img alt="" src="${e(logo.url)}">`:'<span class="brand-placeholder">ยังไม่ได้เลือกโลโก้</span>';}
-function documentGate(j){return !PRODUCT.previewOnly&&!validPrintArea(j.printAreaOverride,PRODUCT)&&brandLogoForJob(j)?'':'disabled';}
+function documentGate(j){return !PRODUCT.previewOnly&&!hasFreePlacement(j)&&!validPrintArea(j.printAreaOverride,PRODUCT)&&brandLogoForJob(j)?'':'disabled';}
 function documentBrandHint(j){
   if(brandLogoForJob(j))return '';
   return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ส่งออกฉบับร่างได้</p>`;
@@ -248,16 +249,66 @@ function refreshStickerPhotos(j){
     el.dataset.state=state;el.hidden=state==='original';el.textContent=stickerPhotoMessage(state);
   });
 }
-function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(productDisplayName(PRODUCT))}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${validPrintArea(j.printAreaOverride,PRODUCT)?position(j).safe.outerWidth+' × '+position(j).safe.outerHeight+' mm (อ้างอิง)':PRODUCT.previewOnly?'รอยืนยันสเปก':PRODUCT.printWidthMm+' × '+PRODUCT.printHeightMm+' mm'}</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.previewOnly&&!PRODUCT.lengthSource?'รอยืนยันขนาด':PRODUCT.lengthMm+' mm'}</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
+function photoGeometry(photo){
+  const r=photo.getBoundingClientRect();
+  return containedPhoto(r.width,r.height,photo.naturalWidth,photo.naturalHeight);
+}
+function syncPenPhotoFrames(){
+  const j=job(),f=position(j).safe,overlay=penOverlayFrame(f,PRODUCT.lengthMm,j);
+  for(const frame of document.querySelectorAll('.pen-placement-frame')){
+    const photo=frame.closest('.pen-preview')?.querySelector('.pen-photo'),g=photo?photoGeometry(photo):null;
+    if(!g)continue;
+    const host=frame.closest('.pen-preview').getBoundingClientRect(),rect=photo.getBoundingClientRect();
+    frame.style.width=g.width*overlay.widthPct/100+'px';
+    frame.style.left=rect.left-host.left+g.x+g.width/2+'px';
+    frame.style.top=rect.top-host.top+g.y+g.height/2+'px';
+    frame.style.setProperty('--placement-x',overlay.shiftXPct+'%');
+    frame.style.setProperty('--placement-y',overlay.shiftYPct+'%');
+  }
+}
+function areaKey(j){
+  const centre=artworkCentre(position(j),j);
+  return JSON.stringify([j.productId,j.selectedVariant,printSide(j),stickerHandling(j),PRODUCT.lengthMm,centre.x,centre.y]);
+}
+function areaReference(j){
+  const p=position(j),a=j.autoPrintArea;
+  if(a?.key===areaKey(j)&&Number.isFinite(a.width)&&Number.isFinite(a.height)&&a.width>0&&a.height>0)
+    return a.width.toFixed(2)+' × '+a.height.toFixed(2)+' mm · ประมาณจากภาพ';
+  if(p.safe.verified)return p.safe.outerWidth+' × '+p.safe.outerHeight+' mm · Master';
+  if(validPrintArea(j.printAreaOverride,PRODUCT))return p.safe.outerWidth+' × '+p.safe.outerHeight+' mm · ระบุเอง';
+  return p.width>0&&p.height>0?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm · ขนาด Artwork':'รอภาพและ Artwork';
+}
+function areaPosition(j){
+  const p=position(j),c=artworkCentre(p,j);
+  const length=PRODUCT.lengthMm;
+  return 'Artwork '+p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm · X '+(length/2+c.x).toFixed(2)+' mm จากปลายหัวปากกา · Y '+c.y.toFixed(2)+' mm จากแนวกลาง'+(PRODUCT.previewOnly&&!PRODUCT.lengthSource?' · ความยาวอ้างอิง':'');
+}
+function refreshAutoArea(save=true){
+  if(view!=='editor'||sleeveEditorActive())return;
+  const j=job(),p=position(j),v=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0];
+  if(!v)return;
+  const photo=document.querySelector('.pen-side-figure[data-pen-side="'+printSide(j)+'"] .pen-photo')||
+    [...document.querySelectorAll('[data-sticker-photo]')].find(el=>el.dataset.stickerPhoto===v.id);
+  if(photo?.complete&&photo.naturalWidth){
+    const a=detectPhotoArea(photo,PRODUCT.lengthMm,artworkCentre(p,j),photo.classList.contains('pen-photo-flipped'));
+    const result=a?{...a,key:areaKey(j)}:null;
+    if(JSON.stringify(result)!==JSON.stringify(j.autoPrintArea||null)){
+      j.autoPrintArea=result;if(save)persist();
+    }
+  }
+  document.querySelectorAll('[data-area-reference]').forEach(el=>el.textContent=areaReference(j));
+  document.querySelectorAll('[data-area-position]').forEach(el=>el.textContent=areaPosition(j));
+}
+function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(productDisplayName(PRODUCT))}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong data-area-reference>${e(areaReference(j))}</strong><span data-area-position>${e(areaPosition(j))}</span></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.previewOnly&&!PRODUCT.lengthSource?'รอยืนยันขนาด':PRODUCT.lengthMm+' mm'}</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
 function pen(v,small=false,side=printSide(job())){
   const j=job(),selected=side===printSide(j);
-  const frame=position(j).safe,overlay=penOverlayFrame(frame,PRODUCT.lengthMm);
+  const frame=position(j).safe,overlay=penOverlayFrame(frame,PRODUCT.lengthMm,j);
   const showArtwork=selected&&['barrel','barrel-standard'].includes(frame.locationId);
   const interactive=showArtwork&&!small&&view==='editor'&&step===3&&studioMode==='product';
   const label=PRINT_SIDE_OPTIONS.find(option=>option.value===side).label;
   return `<div class="pen-preview ${small?'mini':''}" role="img" aria-label="${e(label)} · สี ${e(v.name)}">
     <img class="pen-photo${side==='standard'?' pen-photo-flipped':''}" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="">
-    ${showArtwork?`<div class="pen-placement-frame" style="width:${overlay.widthPct}%;aspect-ratio:${overlay.aspect};--safe-top:${frame.y/frame.outerHeight*100}%;--safe-bottom:${frame.margins.bottom/frame.outerHeight*100}%;--safe-left:${frame.x/frame.outerWidth*100}%;--safe-right:${frame.margins.right/frame.outerWidth*100}%" ${interactive?'data-drag-area="pen" title="ลากโลโก้หรือข้อความบนด้าม"':''}><img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="Artwork" draggable="false"></div>`:''}
+    ${showArtwork?`<div class="pen-placement-frame" style="width:${overlay.widthPct}%;aspect-ratio:${overlay.aspect};--placement-x:${overlay.shiftXPct}%;--placement-y:${overlay.shiftYPct}%;--safe-top:${frame.y/frame.outerHeight*100}%;--safe-bottom:${frame.margins.bottom/frame.outerHeight*100}%;--safe-left:${frame.x/frame.outerWidth*100}%;--safe-right:${frame.margins.right/frame.outerWidth*100}%" ${interactive?'data-drag-area="pen" title="ลาก Artwork อิสระทั้งแนวนอนและแนวตั้ง"':''}><img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="Artwork" draggable="false"></div>`:''}
   </div>`;
 }
 function actualArtwork(vId,{compact=false}={}){
@@ -285,11 +336,11 @@ function reviewSheetThumbnail(j){
   <canvas hidden role="img" aria-label="ตัวอย่าง Artwork สัดส่วน A4"></canvas>
   <div class="review-sheet-mini" aria-label="ตัวอย่างโครงเอกสาร Artwork">
     <div class="review-sheet-head"><div>${plan.brand?brandLogoSmall(plan.brand):`<b>${e(plan.brandName)}</b>`}</div><strong>ARTWORK FOR ${e(String(PRODUCT.printProcess).toUpperCase())}</strong></div>
-    <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}${field('Sticker :',stickerHandlingLabel(j))}<div class="review-sheet-product">${field('Product :',productDisplayName(PRODUCT)+' / '+PRODUCT.nib)}</div></div>
+    <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}${field('Sticker :',stickerHandlingLabel(j))}<div class="review-sheet-product">${field('Product :',plan.product)}<div class="review-product-codes">${plan.productLines.map(line=>`<small>${e(line)}</small>`).join('')}</div></div></div>
     <div class="review-sheet-colour"><b>${isEngraving(j)?'Production Method :':'Colour Process :'}</b><span>${isEngraving(j)?'Engraving · No ink':e(PRODUCT.printProcess)+' · '+e(printInkSummary(j).label)}</span>${(plan?.inkGroups||[]).map(g=>`<span>${plan.inkGroups.length>1?e(g.colors.join(', '))+': ':''}${g.inks.map(c=>`<i style="background:${e(c.hex)}"></i>${e(c.short)}`).join(' ')}</span>`).join('')}</div>
-    <div class="review-sheet-actual"><b>${(PRODUCT.previewOnly||validPrintArea(j.printAreaOverride,PRODUCT))?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
+    <div class="review-sheet-actual"><b>${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
     <div class="review-sheet-pens">${selected.map(v=>`<div>${pen(v,true)}<small>${e(variantDisplayName(v))}</small></div>`).join('')}</div>
-    <small class="review-sheet-note">${(PRODUCT.previewOnly||validPrintArea(j.printAreaOverride,PRODUCT))?'รอยืนยันขนาดจริง':'Print PDF at 100% / Actual Size'}</small>
+    <small class="review-sheet-note">${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'รอยืนยันขนาดจริง':'Print PDF at 100% / Actual Size'}</small>
   </div></div>${stickerStatus(j)}`;
 }
 async function paintSheetPreviews(j,previews){
@@ -436,9 +487,11 @@ function productColourGallery(j){
 function printAreaControls(j,product=PRODUCT){
   const f=position(j).safe,manual=validPrintArea(j.printAreaOverride,product);
   return `<div class="product-spec-item product-print-area"><dt>${icon('ruler',19)}<span>พื้นที่พิมพ์ (mm)</span></dt><dd>
+    <div class="auto-area-readout"><b data-area-reference>${e(areaReference(j))}</b><small data-area-position>${e(areaPosition(j))}</small></div>
+    <small>กำหนดกรอบอ้างอิงเอง (ไม่เปลี่ยนตำแหน่งบนด้าม)</small>
     <div class="print-area-inputs"><label>กว้าง<input type="number" data-print-area-width min="1" max="${Math.min(500,product.lengthMm)}" step="0.1" value="${f.outerWidth}"></label><label>สูง<input type="number" data-print-area-height min="1" max="50" step="0.1" value="${f.outerHeight}"></label></div>
     <div class="print-area-actions"><button type="button" class="outline-btn small" data-action="save-print-area">ใช้ขนาดนี้</button>${manual?'<button type="button" class="text-link" data-action="reset-print-area">คืนค่า Master</button>':''}</div>
-    <small>${manual?'ขนาดที่ระบุ · อ้างอิงจากกลางด้าม':f.verified?'ขนาด Master ที่ยืนยันแล้ว':'รอยืนยันพื้นที่พิมพ์ · ค่าอ้างอิงกลางด้าม'}</small></dd></div>`;
+    <small>${manual?'ขนาดที่ระบุ · กรอบ Artwork':f.verified?'ขนาด Master ที่ยืนยันแล้ว':'รอยืนยันพื้นที่พิมพ์ · ค่าอ้างอิงกลางด้าม'}</small></dd></div>`;
 }
 function productStep(){
   const j=job(),catalog=productCatalog(),brandName=pendingBrand||PRODUCT.brand;
@@ -450,7 +503,6 @@ function productStep(){
   }).join('');
   const orderField=(name,label,placeholder)=>`<label><span>${label}</span><input data-field="${name}" value="${e(j[name])}" placeholder="${placeholder}"/></label>`;
   const method=productionMethod(j), engraving=method==='Engraving', verified=!engraving&&selected?.verified;
-  const spec=(glyph,label,value)=>`<div class="product-spec-item"><dt>${icon(glyph,19)}<span>${label}</span></dt><dd>${e(value)}</dd></div>`;
   return `<section class="form-page panel order-product-page"><div class="form-heading"><div class="round-icon">${icon('bag',22)}</div><div><h2>ข้อมูลสินค้าและคำสั่งงาน</h2><p>เลือกแบรนด์และรุ่นจาก Product Master และระบุรายละเอียดใบสั่งงาน</p></div></div>
   <div class="order-product-layout">
     <div class="order-product-left">
@@ -470,7 +522,6 @@ function productStep(){
       <section class="order-product-card product-spec-card" aria-labelledby="product-spec-title">
         <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
         ${selected?`<dl class="product-spec-grid">
-          ${spec('pen','ประเภทหัวปากกา',selected.nib)}
           ${printAreaControls(j,selected)}
           ${`<div class="product-spec-item product-length"><dt>${icon('pen',19)}<label for="product-length-mm">ความยาวปากกา (mm)</label></dt><dd><input id="product-length-mm" data-product-length type="number" inputmode="decimal" min="1" max="500" step="0.1" placeholder="ระบุขนาดจริง" value="${selected.previewOnly&&!selected.lengthSource?'':e(selected.lengthMm)}"><button type="button" class="outline-btn product-length-save" data-action="save-product-length">จำขนาด</button><small data-product-length-note>${selected.lengthSource==='manual'?'ขนาดที่ระบุ · จำไว้ตามรุ่นในเบราว์เซอร์':selected.previewOnly?'รอยืนยันขนาดจริง':'ค่าจาก Product Master'}</small></dd></div>`}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
@@ -606,7 +657,7 @@ function printSideComparison(j,variant){
 }
 function penChecks(j,variant,photo=null){
   const layout=position(j),colors=isEngraving(j)?[]:variantInks(j,variant.id).map(id=>ink(id)).filter(c=>c.key).map(c=>c.hex);
-  return penQuality(layout,{inkColors:colors,background:sampleBarrel(photo,penOverlayFrame(layout.safe,PRODUCT.lengthMm).widthPct),engraving:isEngraving(j)});
+  return penQuality(layout,{inkColors:colors,background:sampleBarrel(photo,penOverlayFrame(layout.safe,PRODUCT.lengthMm).widthPct,artworkCentre(layout,j),PRODUCT.lengthMm,printSide(j)==='standard'),engraving:isEngraving(j),photoArea:j.autoPrintArea?.key===areaKey(j)?j.autoPrintArea:null});
 }
 function refreshPenQuality(){
   const panel=document.querySelector('[data-quality-scope="pen"]');if(!panel)return;
@@ -629,7 +680,8 @@ function studioPreview(j,focused){
     ${qualityPanel(penChecks(j,focused))}
     ${physical?physicalScale(j,focused):z?`<div class="studio-canvas studio-canvas-area">${actualArtwork(focused.id,{compact:true})}</div>`:
       `<div class="studio-canvas studio-canvas-product">
-        <div class="studio-canvas-cap"><span>${e(['barrel','barrel-standard'].includes(f.locationId)?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'} · ลาก Artwork เพื่อย้าย</span></div>
+        <div class="studio-canvas-cap"><span>${e(['barrel','barrel-standard'].includes(f.locationId)?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'} · ลาก Artwork ได้ทุกทิศทาง</span></div>
+        <div class="auto-area-bar"><span>Auto Print Area</span><strong data-area-reference>${e(areaReference(j))}</strong><small data-area-position>${e(areaPosition(j))}</small></div>
         <div class="large-product studio-pen">${['barrel','barrel-standard'].includes(f.locationId)?printSideComparison(j,focused):`<div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div>`}</div>
       </div>`}
     <div class="studio-preview-caption">${PRODUCT.previewOnly?'ภาพและขนาดสำหรับจัดวาง · รอยืนยันสเปกพิมพ์':physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
@@ -710,7 +762,7 @@ function refreshDraftExport(){
 }
 function compactIssue(issue){
   const labels={
-    variants:'เลือกสีด้าม',profile:'ยืนยันสเปก Print Area',artwork:'ใส่ Artwork ให้ครบ',
+    variants:'เลือกสีด้าม',profile:'ยืนยันพื้นที่พิมพ์จริง (Auto Area เป็นข้อมูลอ้างอิง)',artwork:'ใส่ Artwork ให้ครบ',
     inks:'แก้จำนวนสีหมึก',design:'รอผลตรวจ Design',approval:'ขออนุมัติแบบปัจจุบันใหม่'
   };
   if(issue.code==='text-lines')return issue.text;
@@ -724,7 +776,7 @@ function compactIssue(issue){
 }
 function proofStep(){
   const j=job(),a=activeVariants(j),p=position(j),issues=preflight(j),ready=canExportProduction(j);
-  const listed=issues.filter(i=>!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
+  const listed=issues.filter(i=>!(i.level==='warn'&&i.text.includes('จำนวน 0'))&&!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel">
     <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
     ${isEngraving(j)?'<button type="button" class="outline-btn small" data-action="open-roster">ใบปรู๊ฟรายชื่อ Engraving</button>':''}
@@ -873,6 +925,8 @@ function validateImportedJob(obj,retainId=false){
   const copy=structuredClone(obj);
   // Keep legacy project data scoped to the matching product.
   if(copy.sidePhotos?.productId!==copy.productId)delete copy.sidePhotos;
+  if(copy.penPlacement)copy.penPlacement=penPlacement(copy);
+  delete copy.autoPrintArea;
   copy.logo=cleanArtworkAsset(copy.logo);
   copy.savedLogo=cleanArtworkAsset(copy.savedLogo);
   copy.savedTextOutline=cleanArtworkAsset(copy.savedTextOutline);
@@ -929,6 +983,7 @@ function render(){
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
   app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
+  syncPenPhotoFrames();refreshAutoArea();
   const allColourToggle=app.querySelector?.('#select-all-variants');
   if(allColourToggle){const count=activeVariants(job()).length;allColourToggle.indeterminate=count>0&&count<PRODUCT.variants.length;}
   if(view==='editor'&&step===3&&!sleeveEditorActive())updateLineMeasurements();
@@ -1125,7 +1180,7 @@ app.addEventListener('click',async ev=>{
     if(action==='trigger-logo'){if(!logoUploadPending)document.querySelector('#logo-file')?.click();return;}
     if(action==='import-job'){document.querySelector('#project-import')?.click();return;}
     if(action==='quality-center'){
-      j.fit=94;j.offsetX=0;j.offsetY=0;normalizePlacement(j);afterCritical();notify('จัดกึ่งกลางในกรอบอ้างอิงแล้ว · ไม่เปลี่ยนสีหมึก');return;
+      j.fit=94;j.offsetX=0;j.offsetY=0;delete j.penPlacement;delete j.autoPrintArea;normalizePlacement(j);afterCritical();notify('จัดกึ่งกลางในกรอบอ้างอิงแล้ว · ไม่เปลี่ยนสีหมึก');return;
     }
     if(action==='save-print-area'||action==='reset-print-area'){
       if(action==='reset-print-area')delete j.printAreaOverride;
@@ -1134,7 +1189,7 @@ app.addEventListener('click',async ev=>{
         if(!validPrintArea(area,PRODUCT)){notify('ระบุขนาดพื้นที่พิมพ์ที่ถูกต้อง กว้างไม่เกินความยาวด้าม และสูง 1–50 mm',true);return;}
         j.printAreaOverride=area;
       }
-      j.ackNotes=false;normalizePlacement(j);afterCritical();return;
+      delete j.autoPrintArea;j.ackNotes=false;normalizePlacement(j);afterCritical();return;
     }
     if(action==='save-product-length'){
       const input=document.querySelector('[data-product-length]');
@@ -1205,7 +1260,7 @@ app.addEventListener('click',async ev=>{
       notify('บันทึกรหัส '+ink(id).name+' แล้ว');return;
     }
     if(action==='edit-variant'){j.editingVariant=j.editingVariant===btn.dataset.variant?null:btn.dataset.variant;render();return;}
-    if(action==='reset-position'){j.offsetX=0;j.offsetY=0;afterCritical();return;}
+    if(action==='reset-position'){j.offsetX=0;j.offsetY=0;delete j.penPlacement;delete j.autoPrintArea;afterCritical();return;}
     if(action==='draft-export'){
       if(btn.disabled||draftExportBusy||!['pdf','png'].includes(btn.dataset.format))return;
       const format=btn.dataset.format.toUpperCase();
@@ -1296,7 +1351,7 @@ app.addEventListener('focusout',ev=>{
   if(!ev.target.matches('[data-department-input]')||ev.relatedTarget?.matches?.('[data-department-input],[data-department-code]'))return;
   completeOtherDepartment(job());
 });
-app.addEventListener('load',ev=>{if(ev.target?.matches?.('.pen-photo'))refreshPenQuality();},true);
+app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();}},true);
 app.addEventListener('toggle',ev=>{if(ev.target?.matches?.('[data-quality-scope="pen"]')&&ev.target.open)refreshPenQuality();},true);
 app.addEventListener('change',async ev=>{
   if(ev.target.matches?.('[data-quality-guide],[data-quality-squint]')&&ev.target.closest('[data-quality-scope="pen"]')){
@@ -1321,7 +1376,7 @@ app.addEventListener('change',async ev=>{
     }
     if(t.matches('[data-print-side]')){
       if(!t.checked||!PRINT_SIDE_OPTIONS.some(o=>o.value===t.value)||printSide(j)===t.value)return;
-      const focus=t.id;j.printSide=t.value;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.ackNotes=false;
+      const focus=t.id;j.printSide=t.value;delete j.autoPrintArea;j.printLocationId=t.value==='standard'?'barrel-standard':'barrel';j.ackNotes=false;
       normalizePlacement(j);afterCritical();document.getElementById(focus)?.focus?.({preventScroll:true});return;
     }
     if(t.matches('[data-sticker-handling]')){
@@ -1354,7 +1409,7 @@ app.addEventListener('change',async ev=>{
     if(t.matches('[data-product]')){const p=productCatalog().find(p=>p.id===t.value);if(p&&p.brand===(pendingBrand||PRODUCT.brand)){applyProductToJob(j,p);pendingBrand='';changed(false);render();document.querySelector('[data-product]')?.focus({preventScroll:true});}return;}
     if(t.matches('[data-print-location]')){
       if(t.value!=='barrel'&&!profilesFor(PRODUCT).some(p=>p.locationId===t.value))return;
-      j.printLocationId=t.value;j.offsetX=0;j.offsetY=0;normalizePlacement(j);afterCritical();return;
+      j.printLocationId=t.value;j.offsetX=0;j.offsetY=0;delete j.penPlacement;delete j.autoPrintArea;normalizePlacement(j);afterCritical();return;
     }
     if(t.matches('[data-part-gap]')){j.gapMm=Number(t.value);normalizePlacement(j);afterCritical();return;}
     if(t.matches('[data-text-height]')){j.textHeightPct=Math.max(30,Math.min(150,Number(t.value)||75));normalizePlacement(j);afterCritical();return;}
@@ -1449,7 +1504,7 @@ function updateLive(){
   }
   const physicalImage=document.querySelector('#physical-artboard-image');if(physicalImage)physicalImage.src=svgDataUri(artworkSvg(j,found.id));
   const p=position(j);
-  updateLineMeasurements();refreshPenQuality();
+  syncPenPhotoFrames();refreshAutoArea(false);updateLineMeasurements();refreshPenQuality();
   document.querySelectorAll('[data-composition-size]').forEach(el=>{el.textContent=p.width.toFixed(2)+' × '+p.height.toFixed(2)+' มม.';});
   document.querySelectorAll('[data-offset]').forEach(el=>{el.value=el.dataset.offset==='offsetX'?p.offsetX:p.offsetY;});
   const status=document.querySelector('[data-outline-status]');
@@ -1461,18 +1516,30 @@ function updateLive(){
 let drag=null;
 app.addEventListener('pointerdown',ev=>{
   const area=ev.target.closest('[data-drag-area]');if(!area||!job().logo||ev.button!==0||!area.getBoundingClientRect().width)return;
-  const rect=area.getBoundingClientRect(),p=position(job());drag={id:ev.pointerId,startX:ev.clientX,startY:ev.clientY,ox:p.offsetX,oy:p.offsetY,width:rect.width,height:rect.height,outerWidth:p.safe.outerWidth,outerHeight:p.safe.outerHeight,area};
+  const rect=area.getBoundingClientRect(),p=position(job()),free=area.dataset.dragArea==='pen';
+  const photo=free?area.closest('.pen-preview')?.querySelector('.pen-photo'):null,geometry=photo?photoGeometry(photo):null;
+  if(free&&!geometry)return;
+  drag={id:ev.pointerId,startX:ev.clientX,startY:ev.clientY,ox:p.offsetX,oy:p.offsetY,width:rect.width,height:rect.height,outerWidth:p.safe.outerWidth,outerHeight:p.safe.outerHeight,area,free,geometry,start:penPlacement(job())};
   area.setPointerCapture(ev.pointerId);area.classList.add('is-dragging');ev.preventDefault();
 });
 app.addEventListener('pointermove',ev=>{
   if(!drag||drag.id!==ev.pointerId)return;
-  const j=job();j.offsetX=roundMm(drag.ox+(ev.clientX-drag.startX)/Math.max(1,drag.width)*drag.outerWidth);
-  j.offsetY=roundMm(drag.oy+(ev.clientY-drag.startY)/Math.max(1,drag.height)*drag.outerHeight);
-  normalizePlacement(j);updateLive();
+  const j=job(),dx=ev.clientX-drag.startX,dy=ev.clientY-drag.startY;
+  if(drag.free)j.penPlacement=dragPenPlacement(drag.start,dx,dy,drag.geometry.width,drag.geometry.height,PRODUCT.lengthMm);
+  else{
+    j.offsetX=roundMm(drag.ox+dx/Math.max(1,drag.width)*drag.outerWidth);
+    j.offsetY=roundMm(drag.oy+dy/Math.max(1,drag.height)*drag.outerHeight);
+    normalizePlacement(j);
+  }
+  updateLive();
 });
-app.addEventListener('pointerup',ev=>{if(!drag||drag.id!==ev.pointerId)return;drag.area.classList.remove('is-dragging');drag=null;normalizePlacement(job());afterCritical();});
-app.addEventListener('pointercancel',ev=>{if(!drag||drag.id!==ev.pointerId)return;job().offsetX=drag.ox;job().offsetY=drag.oy;drag.area.classList.remove('is-dragging');drag=null;updateLive();});
-function onScaleViewport(){if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
+app.addEventListener('pointerup',ev=>{if(!drag||drag.id!==ev.pointerId)return;drag.area.classList.remove('is-dragging');drag=null;normalizePlacement(job());refreshAutoArea(false);afterCritical();});
+app.addEventListener('pointercancel',ev=>{
+  if(!drag||drag.id!==ev.pointerId)return;
+  if(drag.free)job().penPlacement=drag.start;else{job().offsetX=drag.ox;job().offsetY=drag.oy;}
+  drag.area.classList.remove('is-dragging');drag=null;updateLive();persist();
+});
+function onScaleViewport(){syncPenPhotoFrames();if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
 window.addEventListener?.('resize',onScaleViewport);
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
