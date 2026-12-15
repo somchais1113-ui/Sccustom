@@ -115,13 +115,40 @@ export const CATALOG_BRANDS=[
 ];
 const CATALOG_KEY='sccustom-product-masters-v2';
 const DEMO_PRODUCT=structuredClone(PRODUCT);
+const smoothVariants=[
+  {id:'sky',name:'ฟ้า',en:'Sky Blue',swatch:'#72C4DD',sku:'314224'},
+  {id:'pink',name:'ชมพู',en:'Pink',swatch:'#EF98C9',sku:'314231'},
+  {id:'green',name:'เขียว',en:'Green',swatch:'#39ABB1'},
+  {id:'red',name:'แดง',en:'Red',swatch:'#E92C35'},
+  {id:'peach',name:'พีช',en:'Peach',swatch:'#F8A66D',sku:'314217'},
+  {id:'purple',name:'ม่วง',en:'Purple',swatch:'#9685B3',sku:'314248'},
+];
+const smoothProduct={
+  id:'QTM-314231',brand:'Quantum',model:'314231',type:'ปากกาเจล',nib:'0.5 mm',
+  series:'SMOOTH 05',name:'Quantum SMOOTH 05 / 0.5 mm',printProcess:'Silkscreen',
+  // Mockup uses the existing template until the physical length and print area are supplied.
+  lengthMm:DEMO_PRODUCT.lengthMm,printWidthMm:DEMO_PRODUCT.printWidthMm,printHeightMm:DEMO_PRODUCT.printHeightMm,
+  previewOnly:true,verified:false,
+  variants:smoothVariants.map(variant=>({
+    ...variant,photo:'assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v001.webp',
+  })),
+};
+export function savedProductMasters(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(CATALOG_KEY)||'[]');
+    return Array.isArray(saved)?saved:[];
+  }catch{return [];}
+}
 export function productCatalog(){
-  let saved=[];try{saved=JSON.parse(localStorage.getItem(CATALOG_KEY)||'[]');}catch{}
-  return [DEMO_PRODUCT,...(Array.isArray(saved)?saved:[])];
+  const byId=new Map([DEMO_PRODUCT,smoothProduct].map(product=>[product.id,product]));
+  for(const product of savedProductMasters()){
+    if(product?.id)byId.set(product.id,product);
+  }
+  return [...byId.values()];
 }
 export function saveProductMaster(p){
   if(!p?.id||!p?.brand||!p?.model||!Array.isArray(p.variants)||!p.variants.length)throw Error('ข้อมูลสินค้าไม่ครบ');
-  const list=productCatalog().slice(1),i=list.findIndex(x=>x.id===p.id);
+  const list=savedProductMasters(),i=list.findIndex(x=>x?.id===p.id);
   if(i>=0)list[i]=p;else list.push(p);
   localStorage.setItem(CATALOG_KEY,JSON.stringify(list));
 }

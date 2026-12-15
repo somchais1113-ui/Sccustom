@@ -3,7 +3,7 @@ import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
 import {downloadBlob} from './exporter.js?v=20261214-brand-sheet01';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
-import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261215-sleeve-integrated';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261215-smooth-product';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
@@ -83,7 +83,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   });
   const p=ACTUAL_PANEL;
   box(p.x,p.y,p.w,p.h);block(p.x,p.y,p.w,p.bar,'#a41624');
-  text(format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
+  text(plan.previewOnly?'ขนาดอ้างอิงสำหรับจัดวาง · รอยืนยันสเปกพิมพ์':format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
   if(focus.art&&plan.size.width>0&&plan.size.height>0){
     const f=actualFrame(plan),s=plan.size,x=f.x+s.x,y=f.y+s.y;
     if(focus.inks.some(c=>c.hex.toLowerCase()==='#ffffff'))block(x-.5,y-.5,s.width+1,s.height+1,'#d1d5db');
@@ -100,7 +100,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
     if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
   });
   // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
-  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,plan.flipPhoto?'ภาพจำลองพลิกด้าม':'',format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
+  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,plan.flipPhoto?'ภาพจำลองพลิกด้าม':'',plan.previewOnly?'รอยืนยันขนาดจริง':format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
   text(notes.join(' · '),105,291.7,{size:2.55,color:'#494949',align:'center',max:194});
   if(audit)text('SCX Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT',105,295.2,{size:1.75,color:'#999',align:'center',max:194});
   return canvas;
