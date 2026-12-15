@@ -1,5 +1,5 @@
-import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
-import {PRODUCT,activeVariants,ink,position,safeFilename,variantInks,isEngraving,productionMethod,stickerHandlingLabel,printInkSummary} from './data.js';
+import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261215-product-layout';
+import {PRODUCT,productDisplayName,activeVariants,ink,position,safeFilename,variantInks,isEngraving,productionMethod,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg} from './vector.js';
 import {documentBrandName,brandLogoForJob} from './brand-logos.js?v=20261214-brand-sheet01';
 
@@ -31,7 +31,7 @@ export function artworkSheetPlan(job){
     name:safeFilename(job.id)+'-R'+safeFilename(job.revision)+'-DRAFT',
     id:job.id,revision:job.revision,brand:brandLogoForJob(job),brandName:documentBrandName(job),
     customer:job.customer||'',representative:job.representative||'',po:job.po||'',ext:job.ext||'',
-    product:PRODUCT.name,stickerHandling:stickerHandlingLabel(job),stickerPreviewNote:stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,variants)),process:productionMethod(job),inkCount:engraving?0:job.inkCount,inkCheck:printInkSummary(job),engraving,
+    product:productDisplayName(PRODUCT)+' / '+PRODUCT.nib,stickerHandling:stickerHandlingLabel(job),stickerPreviewNote:stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,variants)),process:productionMethod(job),inkCount:engraving?0:job.inkCount,inkCheck:printInkSummary(job),engraving,
     location:barrel?printSideLabel(job):layout.safe.locationLabel,barrel,flipPhoto,previewOnly:PRODUCT.previewOnly===true,
     sample:layout.parts.some(p=>p.asset.sourceType==='demo'),
     complete:layout.parts.length===(layout.mode==='both'?2:1),

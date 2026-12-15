@@ -57,3 +57,12 @@
 - Upload contents over the existing GitHub Pages root, committing to `main`.
 - Existing jobs persist for the same origin and browser in `localStorage`; export important JSON backups before upgrade.
 - Read `README.md` and `docs/` before enabling Cloud access.
+
+## Product selection and SMOOTH 05 preview correction (2026-12-15)
+
+- Display the model as `QTM-SMOOTH 05` (brand code + series; use the existing model code if no series is supplied). Product ID, colour SKUs and existing project selections remain unchanged.
+- Show every registered colour photo before artwork placement. The checkboxes share the same job selection with the colour/ink stage and proof exports.
+- Separate Order Information, orange Product Specs, and the blue Product Master/colour gallery. Increase the work type and model controls.
+- Use the six PSD-derived `*_v002.webp` previews, cropped to 1300 × 202 px with the barrel centred. Existing jobs migrate only exact bundled v001 photo references; custom photos and original PSDs stay unchanged.
+- Extend the reversible sticker clone-patch to the six inspected SMOOTH 05 photos. It works on the original web-photo coordinate system before flipping the side or exporting. Do not apply that profile to unrelated images.
+- SMOOTH 05 remains reference-only until actual product length and print-area dimensions are confirmed. The on-screen ruler is a reference and does not certify physical length.

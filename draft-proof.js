@@ -1,9 +1,9 @@
-import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261211-flip01';
+import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261215-product-layout';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
-import {downloadBlob} from './exporter.js?v=20261214-brand-sheet01';
+import {downloadBlob} from './exporter.js?v=20261215-product-layout';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
-import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261215-smooth-product';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261215-product-layout';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
