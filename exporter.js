@@ -3,7 +3,7 @@ import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount
 import { brandLogoForJob, BRAND_LOGO_REQUIRED } from './brand-logos.js?v=20261214-brand-sheet01';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
-import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261215-sleeve-integrated';
+import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261215-smooth-product';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
 export function preflight(job){
@@ -153,6 +153,7 @@ ${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพล�
 export function openPdfPrint(job,mode){
   if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending')throw Error('กำลังเตรียมภาพลอกสติ๊กเกอร์ กรุณารอสักครู่แล้วเปิด PDF อีกครั้ง');
   if(!brandLogoForJob(job))throw Error(BRAND_LOGO_REQUIRED);
+  if(PRODUCT.previewOnly)throw Error('รุ่นนี้ใช้ส่งออกฉบับร่างได้ รอยืนยันสเปกพิมพ์ก่อนออกใบปรู๊ฟหรือไฟล์ผลิต');
   if(mode==='proof'&&printInkSummary(job).kind==='review')throw Error('ตรวจจำนวนสีและสีหมึกก่อนออก Customer Proof ทางการ · ยังส่งออกฉบับร่างได้');
   const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
   if(mode!=='proof'&&isEngraving(job))throw Error('ยังไม่เปิดไฟล์ผลิต Engraving จนกว่าโรงงานจะยืนยันสเปก');

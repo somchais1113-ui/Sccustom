@@ -10,17 +10,17 @@ import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,p
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
 import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
-import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
+import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
 import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
 import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-sleeve-integrated';
-import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-sleeve-integrated';
+import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-smooth-product';
+import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-smooth-product';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-sleeve-integrated';
+import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-smooth-product';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -190,7 +190,7 @@ function header(){
   </header>`;
 }
 function brandLogoSmall(logo){return logo?`<img alt="" src="${e(logo.url)}">`:'<span class="brand-placeholder">ยังไม่ได้เลือกโลโก้</span>';}
-function documentGate(j){return brandLogoForJob(j)?'':'disabled';}
+function documentGate(j){return !PRODUCT.previewOnly&&brandLogoForJob(j)?'':'disabled';}
 function documentBrandHint(j){
   if(brandLogoForJob(j))return '';
   return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ส่งออกฉบับร่างได้</p>`;
@@ -247,7 +247,7 @@ function refreshStickerPhotos(j){
     el.dataset.state=state;el.hidden=state==='original';el.textContent=stickerPhotoMessage(state);
   });
 }
-function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(PRODUCT.model)}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${PRODUCT.printWidthMm} × ${PRODUCT.printHeightMm} mm</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.lengthMm} mm</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
+function productStrip(){const j=job(),sample=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];return `<div class="product-strip"><img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(sample?.id||'')}" src="${sample?jobPhoto(sample):relFile('assets/pen-sky.webp')}" alt="Product preview"><div class="prod-identity"><strong>${e(PRODUCT.brand)}</strong><span>รุ่น : ${e(PRODUCT.model)}</span></div><div><small>ประเภท</small><strong>${e(PRODUCT.type)}</strong><span>หัวปากกา : ${e(PRODUCT.nib)}</span></div><div><small>พื้นที่พิมพ์ (Print Area)</small><strong>${PRODUCT.previewOnly?'รอยืนยันสเปก':PRODUCT.printWidthMm+' × '+PRODUCT.printHeightMm+' mm'}</strong></div><div><small>ความยาวด้าม</small><strong>${PRODUCT.previewOnly?'รอยืนยันขนาด':PRODUCT.lengthMm+' mm'}</strong></div><div><small>กระบวนการพิมพ์</small><strong>${e(productionMethod(job()))}</strong><span>${e(printInkSummary(job()).label)}</span></div></div>`;}
 function pen(v,small=false,side=printSide(job())){
   const j=job(),selected=side===printSide(j);
   const showArtwork=selected&&['barrel','barrel-standard'].includes(position(j).safe.locationId);
@@ -284,9 +284,9 @@ function reviewSheetThumbnail(j){
     <div class="review-sheet-head"><div>${plan.brand?brandLogoSmall(plan.brand):`<b>${e(plan.brandName)}</b>`}</div><strong>ARTWORK FOR ${e(String(PRODUCT.printProcess).toUpperCase())}</strong></div>
     <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}<div class="review-sheet-product">${field('Product :',PRODUCT.name)}</div>${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}${field('Sticker :',stickerHandlingLabel(j))}</div>
     <div class="review-sheet-colour"><b>${isEngraving(j)?'Production Method :':'Colour Process :'}</b><span>${isEngraving(j)?'Engraving · No ink':e(PRODUCT.printProcess)+' · '+e(printInkSummary(j).label)}</span>${(plan?.inkGroups||[]).map(g=>`<span>${plan.inkGroups.length>1?e(g.colors.join(', '))+': ':''}${g.inks.map(c=>`<i style="background:${e(c.hex)}"></i>${e(c.short)}`).join(' ')}</span>`).join('')}</div>
-    <div class="review-sheet-actual"><b>Actual Size 1:1</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
+    <div class="review-sheet-actual"><b>${PRODUCT.previewOnly?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
     <div class="review-sheet-pens">${selected.map(v=>pen(v,true)).join('')}</div>
-    <small class="review-sheet-note">Print PDF at 100% / Actual Size</small>
+    <small class="review-sheet-note">${PRODUCT.previewOnly?'รอยืนยันขนาดจริง':'Print PDF at 100% / Actual Size'}</small>
   </div></div>${stickerStatus(j)}`;
 }
 async function paintSheetPreviews(j,previews){
@@ -417,7 +417,10 @@ function productStep(){
   const selectedBrandLogo=productBrandLogo(brandName);
   const byBrand=catalog.filter(p=>p.brand===brandName);
   const selected=byBrand.find(p=>p.id===j.productId);
-  const modelOptions=byBrand.map(p=>`<option value="${e(p.id)}"${p===selected?' selected':''}>${e(p.model+' — '+p.nib)}</option>`).join('');
+  const modelOptions=byBrand.map(p=>{
+    const label=p.series?p.series+' · '+p.model:p.model;
+    return `<option value="${e(p.id)}"${p===selected?' selected':''}>${e(label+' — '+p.nib)}</option>`;
+  }).join('');
   const orderField=(name,label,placeholder)=>`<label><span>${label}</span><input data-field="${name}" value="${e(j[name])}" placeholder="${placeholder}"/></label>`;
   const method=productionMethod(j), engraving=method==='Engraving', verified=!engraving&&selected?.verified;
   const spec=(glyph,label,value)=>`<div class="product-spec-item"><dt>${icon(glyph,19)}<span>${label}</span></dt><dd>${e(value)}</dd></div>`;
@@ -450,11 +453,11 @@ function productStep(){
         <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
         ${selected?`<dl class="product-spec-grid">
           ${spec('pen','ประเภทหัวปากกา',selected.nib)}
-          ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
-          ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
+          ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.previewOnly?'รอยืนยันพื้นที่พิมพ์':selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
+          ${spec('pen','ความยาวปากกา',selected.previewOnly?'รอยืนยันขนาดจริง':selected.lengthMm+' mm')}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
           <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
-        </dl>${stickerStatus(j)}${engraving||verified?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
+        </dl>${stickerStatus(j)}${engraving||verified||selected.previewOnly?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${selected.previewOnly?'ใช้จัดวางและส่งออกฉบับร่างได้ · รอยืนยันสเปกพิมพ์':engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
     </section>
@@ -588,7 +591,7 @@ function studioPreview(j,focused){
         <div class="studio-canvas-cap"><span>${e(['barrel','barrel-standard'].includes(f.locationId)?printSideLabel(j):f.locationLabel)}</span><span>${sample?'ภาพจำลอง · แบบตัวอย่าง':'ภาพจำลอง'}</span></div>
         <div class="large-product studio-pen">${['barrel','barrel-standard'].includes(f.locationId)?printSideComparison(j,focused):`<div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div>`}</div>
       </div>`}
-    <div class="studio-preview-caption">${physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
+    <div class="studio-preview-caption">${PRODUCT.previewOnly?'ภาพและขนาดสำหรับจัดวาง · รอยืนยันสเปกพิมพ์':physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
   </section>`;
 }
 function studioInspector(j,mode){
@@ -686,12 +689,12 @@ function proofStep(){
     ${isEngraving(j)?'<button type="button" class="outline-btn small" data-action="open-roster">ใบปรู๊ฟรายชื่อ Engraving</button>':''}
     <div class="review-metrics"><span>${icon('ruler',15)} ขนาดอาร์ตเวิร์ค ${p.parts.length?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm':'—'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
   </section><section class="panel output-panel"><h3>Export</h3>
-  <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ${brandLogoForJob(j)?e(documentBrandName(j)):'รอโลโก้แบรนด์'}</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
+  <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ${PRODUCT.previewOnly?'รอยืนยันสเปกพิมพ์':brandLogoForJob(j)?e(documentBrandName(j)):'รอโลโก้แบรนด์'}</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
   <section class="production-options" aria-labelledby="production-heading">
     <h4 id="production-heading">ไฟล์ผลิตและการตรวจสอบสำหรับทีม</h4>
     ${listed.length?`<ul class="compact-checks">${listed.map(i=>`<li class="${i.level==='block'?'block':'warn'}" title="${e(i.text)}">${icon('alert',15)} <span>${e(compactIssue(i))}</span></li>`).join('')}</ul>`:''}
     <div class="approval-box compact-approval"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> รับทราบข้อควรระวัง</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ลูกค้าอนุมัติ Rev. ${j.revision}</label></div>
-    <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${isEngraving(j)?'disabled':documentGate(j)} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>${isEngraving(j)?'รอยืนยันสเปกโรงงาน':'สเปกผลิต'}</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>เวกเตอร์ · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>แยกสีหมึก</small></span>${icon('download',17)}</button></div>
+    <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${isEngraving(j)?'disabled':documentGate(j)} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>${isEngraving(j)||PRODUCT.previewOnly?'รอยืนยันสเปกโรงงาน':'สเปกผลิต'}</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>เวกเตอร์ · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>แยกสีหมึก</small></span>${icon('download',17)}</button></div>
   </section>
   <details class="review-note"><summary>${icon('info',15)} วิธีพิมพ์ PDF</summary><p>พิมพ์ 100% / Actual Size ปิด Fit to Page แล้ววัดขนาดบนเอกสาร</p></details>
   </section></div>`;
@@ -723,7 +726,7 @@ function dashboard(){return `<main class="content-page"><div class="page-hero"><
 function library(){const catalog=productCatalog();return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">PRODUCT MASTER / ASSET MANAGEMENT</div><h1>คลังสินค้าและ Product Master</h1><p>8 แบรนด์ · ตั้งชื่อไฟล์อัตโนมัติ · ภาพ WebP · Print Area เป็นหน่วย mm</p></div>${pill('Local Admin — Pilot','warning')}</div>
 <div class="brand-chip-grid">${CATALOG_BRANDS.map(b=>`<span>${e(b.name)} <small>${b.code}</small></span>`).join('')}</div>
 <div class="library-grid"><section class="panel library-data"><h3>เพิ่ม Product Master</h3><form id="product-admin-form" class="admin-form"><label>Brand${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),'Quantum','name="brand"')}</label><label>Model / SKU<input name="model" required placeholder="เช่น 341224"/></label><label>ประเภทสินค้า<input name="type" value="ปากกาลูกลื่น"/></label><label>หัวปากกา<input name="nib" value="0.5 mm"/></label><label>ความยาวสินค้า (mm)<input name="length" type="number" min="1" step="0.1" value="140"/></label><label>พื้นที่พิมพ์กว้าง (mm)<input name="width" type="number" min="0.1" step="0.1" value="28.3" required/></label><label>พื้นที่พิมพ์สูง (mm)<input name="height" type="number" min="0.1" step="0.1" value="4.5" required/></label><label class="span-all">เพิ่มรูปสีสินค้า (PNG, JPG, WebP) <input id="product-assets" type="file" accept="image/png,image/jpeg,image/webp" multiple/></label><p class="small-footnote span-all">ใช้ภาพด้านข้าง 2400×800 px PNG Transparent เป็น Master แนะนำ จากนั้นระบบย่อภาพลงเป็น WebP Preview ขนาดไม่เกิน 1600×533 px และตั้งชื่อไฟล์สำหรับจัดเก็บใน Drive</p><button class="primary-btn span-all" type="submit">+ เพิ่มสินค้าในคลัง Local</button></form></section>
-<section class="panel library-data"><h3>รายการสินค้า (${catalog.length})</h3><div class="catalog-list">${catalog.map(p=>`<div class="catalog-row"><img src="${e(relFile(p.variants[0]?.photo||'assets/pen-sky.webp'))}" alt=""><div><b>${e(p.brand)} / ${e(p.model)}</b><small>${e(p.id)} · ${p.printWidthMm}×${p.printHeightMm} mm · ${p.variants.length} variant(s)</small></div><button data-action="use-catalog" data-product-id="${e(p.id)}" class="outline-btn small">เลือกทำงาน</button></div>`).join('')}</div><button class="outline-btn" data-action="catalog-export">Export Product Catalog JSON</button><button class="outline-btn" data-action="catalog-import">Import Catalog JSON</button><input id="catalog-import-file" type="file" accept="application/json,.json" hidden/></section></div>
+<section class="panel library-data"><h3>รายการสินค้า (${catalog.length})</h3><div class="catalog-list">${catalog.map(p=>`<div class="catalog-row"><img src="${e(relFile(p.variants[0]?.photo||'assets/pen-sky.webp'))}" alt=""><div><b>${e(p.brand)} / ${e(p.series||p.model)}</b><small>${e(p.id)} · ${p.previewOnly?'รอยืนยันสเปก':p.printWidthMm+'×'+p.printHeightMm+' mm'} · ${p.variants.length} สี</small></div><button data-action="use-catalog" data-product-id="${e(p.id)}" class="outline-btn small">เลือกทำงาน</button></div>`).join('')}</div><button class="outline-btn" data-action="catalog-export">Export Product Catalog JSON</button><button class="outline-btn" data-action="catalog-import">Import Catalog JSON</button><input id="catalog-import-file" type="file" accept="application/json,.json" hidden/></section></div>
 <div class="panel library-data"><h3>มาตรฐานไฟล์สินค้า</h3><p>ตัวอย่าง: <code>qtm_341224_skyblue_side_web_v001.webp</code> · จัดเก็บต้นฉบับตาม Brand / Model / master, web, specs</p><p class="small-footnote">ไฟล์ภาพที่เพิ่มผ่านหน้านี้เก็บอยู่ใน Local Browser สำหรับทดลองเท่านั้น ใช้ Export Catalog JSON สำรอง และอย่าใช้ URL ของ GitHub Pages เป็นช่องทางเก็บรูปที่เป็นความลับ</p></div></main>`;}
 
 function auditTrailPanel(){
@@ -1106,7 +1109,7 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='catalog-export'){
       const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
-      downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:productCatalog().slice(1)},null,2),
+      downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:savedProductMasters()},null,2),
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }

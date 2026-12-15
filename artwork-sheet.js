@@ -32,7 +32,7 @@ export function artworkSheetPlan(job){
     id:job.id,revision:job.revision,brand:brandLogoForJob(job),brandName:documentBrandName(job),
     customer:job.customer||'',representative:job.representative||'',po:job.po||'',ext:job.ext||'',
     product:PRODUCT.name,stickerHandling:stickerHandlingLabel(job),stickerPreviewNote:stickerPhotoMessage(stickerPhotoSummary(job,PRODUCT,variants)),process:productionMethod(job),inkCount:engraving?0:job.inkCount,inkCheck:printInkSummary(job),engraving,
-    location:barrel?printSideLabel(job):layout.safe.locationLabel,barrel,flipPhoto,
+    location:barrel?printSideLabel(job):layout.safe.locationLabel,barrel,flipPhoto,previewOnly:PRODUCT.previewOnly===true,
     sample:layout.parts.some(p=>p.asset.sourceType==='demo'),
     complete:layout.parts.length===(layout.mode==='both'?2:1),
     size:{width:layout.width,height:layout.height,x:layout.x,y:layout.y,frameWidth:layout.safe.outerWidth,frameHeight:layout.safe.outerHeight},
