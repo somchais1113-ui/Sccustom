@@ -13,14 +13,14 @@ import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './co
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
-import {sleeveWorkspace,initSleeve,disposeSleeve} from './sleeve-studio.js?v=20261215-sleeve-review';
+import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
 import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
-import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-brand-sheet01';
-import {artworkSheetPlan} from './artwork-sheet.js?v=20261214-brand-sheet01';
+import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-sleeve-integrated';
+import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-sleeve-integrated';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-brand-sheet01';
+import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-sleeve-integrated';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -170,7 +170,7 @@ function accountPage(){
   <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
 function header(){
-  const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['sleeve','bag','ปลอกสวมกล่อง'],['reports','chart','รายงาน']];
+  const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/sc-custom-lockup-512.webp" alt="SC CUSTOM · Smart Artwork Studio · Version 2026" width="502" height="512" decoding="async"></a></div>
     <div class="rail-section-label">WORKSPACE</div>
@@ -441,6 +441,7 @@ function productStep(){
         <h3 id="product-master-title">ข้อมูลสินค้า (Product Master)</h3>
         ${selectedBrandLogo?`<img class="product-brand-logo" src="${e(selectedBrandLogo.url)}" alt="" width="2048" height="864">`:''}
       </div>
+      <div class="artwork-method-row">${artworkMethodPicker(j)}${engraving&&selected?'<button type="button" class="text-link" data-action="open-roster">จัดรายชื่อ Engraving</button>':''}</div>
       <div class="order-product-fields">
         <label><span>แบรนด์สินค้า (Brand)</span>${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),brandName,'data-product-brand="1"')}</label>
         <label><span>รุ่นปากกา (Model)</span><select data-product="1"${byBrand.length?'':' disabled'}><option value="" disabled${!selected?' selected':''}>${byBrand.length?'เลือกรุ่นปากกา':'ยังไม่มีสินค้าในแบรนด์นี้'}</option>${modelOptions}</select></label>
@@ -449,7 +450,6 @@ function productStep(){
         <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
         ${selected?`<dl class="product-spec-grid">
           ${spec('pen','ประเภทหัวปากกา',selected.nib)}
-          <div class="product-spec-item product-method"><dt>${icon('layers',19)}<label for="production-method">ระบบการพิมพ์</label></dt><dd>${select([...PRODUCTION_METHODS.map(value=>({value,label:value})),{value:'Sleeve',label:'ปลอกสวมกล่อง'}],method,'id="production-method" data-production-method="1"')}${engraving?'<button type="button" class="text-link" data-action="open-roster">จัดรายชื่อ Engraving</button>':''}</dd></div>
           ${spec('ruler',engraving?'พื้นที่อ้างอิงสำหรับจัดแบบ':'พื้นที่สกรีน',selected.printWidthMm+' × '+selected.printHeightMm+' mm')}
           ${spec('pen','ความยาวปากกา',selected.lengthMm+' mm')}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
@@ -699,10 +699,16 @@ function proofStep(){
 
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} บันทึกเฉพาะเบราว์เซอร์นี้ · ไม่ได้แชร์ข้ามเครื่อง</div><button type="button" class="outline-btn backup-job-btn" data-action="backup-current-job">${icon('download',15)} สำรอง Project JSON</button><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป · '+WORKFLOW_NAMES[WORKFLOW_STAGES.indexOf(step)+1]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
 function editorFooter(){return `<footer class="legal-inline">ระบบ Pilot: ตำแหน่งโลโก้ในภาพเป็นภาพจำลอง ต้องตรวจความถูกต้องของ Product Master, ตัวสินค้า และไฟล์เวกเตอร์ก่อนใช้ผลิตจริง<small class="sc-custom-credit">Create and Develop by Somchai Sompiew - SC Work</small></footer>`;}
-function editor(){if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
+function sleeveEditorActive(){return view==='editor'&&job().artworkType==='sleeve';}
+function artworkMethodPicker(j){
+  const method=j.artworkType==='sleeve'?'Sleeve':productionMethod(j);
+  const options=[...PRODUCTION_METHODS.map(value=>({value,label:value})),{value:'Sleeve',label:'ปลอกสวมกล่อง'}];
+  return `<label class="artwork-method-picker"><span>ประเภทงาน</span>${select(options,method,'id="production-method" data-production-method="1"')}</label>`;
+}
+function editor(){if(sleeveEditorActive())return sleeveWorkspace(job(),icon,artworkMethodPicker(job()));if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
 function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
 <div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card"><small>Draft</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>Sales-side record</span></div><div class="stat-card"><small>Product Masters</small><strong>${productCatalog().length}</strong><span>${CATALOG_BRANDS.length} แบรนด์ที่รองรับ</span></div></div>
-<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${e(j.productSpec?.brand||'Quantum')} / ${e(j.productSpec?.model||'341224')}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
+<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${j.artworkType==='sleeve'?'ปลอกสวมกล่อง':e(j.productSpec?.brand||'Quantum')+' / '+e(j.productSpec?.model||'341224')}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
 <section class="panel workspace-save-notice" aria-label="Job storage and backup">
   <div class="save-notice-icon">${icon('save',21)}</div>
   <div><h3>งานที่เห็นอยู่ถูกบันทึกในเบราว์เซอร์เครื่องนี้</h3>
@@ -826,6 +832,7 @@ function validateImportedJob(obj,retainId=false){
   copy.logo=cleanArtworkAsset(copy.logo);
   copy.savedLogo=cleanArtworkAsset(copy.savedLogo);
   copy.savedTextOutline=cleanArtworkAsset(copy.savedTextOutline);
+  if(copy.sleeveArtwork)copy.sleeveArtwork=cleanSleeveDraft(copy.sleeveArtwork);
   if(copy.productSpec){const p=copy.productSpec;if(!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm)||+p.printWidthMm<=0||+p.printHeightMm<=0)throw Error('Product Spec ไม่ถูกต้อง');}
   return {...newJob(),...copy,productSpec:copy.productSpec??null,id:retainId?copy.id:newJob().id,status:retainId?copy.status:'Draft',customerApproved:retainId?copy.customerApproved:false,approvedAt:retainId?copy.approvedAt:null,ackNotes:retainId?copy.ackNotes:false};
 }
@@ -874,11 +881,11 @@ function render(){
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='sleeve'?sleeveWorkspace(job(),icon):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
-  if(view==='editor'&&step===3)updateLineMeasurements();
+  if(view==='editor'&&step===3&&!sleeveEditorActive())updateLineMeasurements();
   if(view==='converter')bindConverter(app.querySelector?.('[data-file-converter]'));
-  if(view==='sleeve')initSleeve(app.querySelector?.('[data-sleeve-workspace]'),job());
+  if(sleeveEditorActive())initSleeve(app.querySelector?.('[data-sleeve-workspace]'),job(),persist);
   const currentJob=job();
   const previews=[...app.querySelectorAll?.('[data-sheet-preview]')||[]];
   if(view==='editor'&&currentJob.stickerHandling==='remove'){
@@ -993,7 +1000,7 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(view==='sleeve')window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
+    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(sleeveEditorActive())window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
     if(action==='open-roster'){if(!isEngraving(j))return;artworkPreviewOpen=false;view='roster';render();window.scrollTo?.(0,0);return;}
     if(action==='return-from-roster'){view='editor';step=3;render();return;}
     if(action==='choose-artwork-font'){chooseArtworkFont(j,btn.dataset.family,btn.dataset.scope);return;}
@@ -1091,7 +1098,7 @@ app.addEventListener('click',async ev=>{
       if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyArtworkFont(j,j.textArtwork,true);return;
     }
-    if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
+    if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
     if(action==='download-audit-log'){
       downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
@@ -1168,7 +1175,7 @@ app.addEventListener('input',ev=>{
     updateLive();return;
   }
 });
-function logoDropAllowed(){return view==='editor'&&step===3&&artworkMode(job())!=='text'&&!artworkPreviewOpen&&!languageDialogOpen;}
+function logoDropAllowed(){return view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'&&!artworkPreviewOpen&&!languageDialogOpen;}
 function hasFileDrag(ev){return Array.from(ev.dataTransfer?.types||[]).includes('Files');}
 function showLogoDrop(active){
   document.querySelector('[data-logo-drop-overlay]')?.classList.toggle('is-active',active);
@@ -1246,8 +1253,18 @@ app.addEventListener('change',async ev=>{
       if([400,500,700].includes(+t.value)){editRoster(j,'weight',+t.value);render();}return;
     }
     if(t.matches('[data-production-method]')){
-      if(t.value==='Sleeve'){view='sleeve';render();window.scrollTo?.(0,0);return;}
-      if(setProductionMethod(j,t.value)){normalizePlacement(j);afterCritical();document.querySelector('[data-production-method]')?.focus({preventScroll:true});}
+      if(t.value==='Sleeve'){
+        j.artworkType='sleeve';step=1;artworkPreviewOpen=false;
+        const brand=BRANDS.find(entry=>entry.name===pendingBrand);
+        adoptLegacySleeve(j,persist,brand?.id);
+        render();window.scrollTo?.(0,0);return;
+      }
+      if(!PRODUCTION_METHODS.includes(t.value))return;
+      const wasSleeve=j.artworkType==='sleeve';
+      if(wasSleeve){j.artworkType='pen';step=1;}
+      if(setProductionMethod(j,t.value)){normalizePlacement(j);afterCritical();}
+      else if(wasSleeve){persist();render();}
+      document.querySelector('[data-production-method]')?.focus({preventScroll:true});
       return;
     }
     if(t.matches('[data-product-brand]')){
