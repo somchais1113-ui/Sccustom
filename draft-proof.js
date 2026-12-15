@@ -1,3 +1,4 @@
+import {photoCrop} from './pen-area.js';
 import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261215-product-layout';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
@@ -19,16 +20,16 @@ function loadImage(src){
 function toBlob(canvas,type,quality){
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('สร้างไฟล์ฉบับร่างไม่สำเร็จ')),type,quality));
 }
-function contained(ctx,img,x,y,w,h,flipY=false){
-  const s=Math.min(w/img.naturalWidth,h/img.naturalHeight);
-  const iw=img.naturalWidth*s,ih=img.naturalHeight*s;
+function contained(ctx,img,x,y,w,h,flipY=false,frame=null){
+  const crop=photoCrop(frame,img.naturalWidth,img.naturalHeight),s=Math.min(w/crop.width,h/crop.height);
+  const iw=crop.width*s,ih=crop.height*s;
   const left=x+(w-iw)/2,top=y+(h-ih)/2;
   if(flipY){
     ctx.save();
     ctx.translate(0,top*2+ih);
     ctx.scale(1,-1);
   }
-  ctx.drawImage(img,left,top,iw,ih);
+  ctx.drawImage(img,crop.x,crop.y,crop.width,crop.height,left,top,iw,ih);
   if(flipY)ctx.restore();
   return [left,top,iw,ih];
 }
@@ -52,7 +53,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
     ctx.fillStyle=color;ctx.font=weight+' '+size*k+'px Arial, Tahoma, sans-serif';
     ctx.textAlign=align;ctx.fillText(String(value),x*k,y*k,max*k);ctx.textAlign='left';
   };
-  const picture=(img,x,y,w,h,flipY)=>contained(ctx,img,x*k,y*k,w*k,h*k,flipY);
+  const picture=(img,x,y,w,h,flipY,frame)=>contained(ctx,img,x*k,y*k,w*k,h*k,flipY,frame);
   block(0,0,210,297,'#fff');
   // Separate outlined logo and title, matching the supplied example.
   if(brand)picture(brand,8,8,64,27);
@@ -97,7 +98,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
   rows.forEach(row=>{
     const labelH=Math.min(4.7,row.h*.28);
-    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,Math.max(1,row.h-labelH),row.flipPhoto);
+    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,Math.max(1,row.h-labelH),row.flipPhoto,row.photoFrame);
     if(plan.barrel&&row.art){const w=pw*(plan.overlay?.widthPct||22.8)/100,h=w/(plan.overlay?.aspect||6);ctx.drawImage(row.art,px+(pw-w)/2+w*(plan.overlay?.shiftXPct||0)/100,py+(ph-h)/2+h*(plan.overlay?.shiftYPct||0)/100,w,h);}
     text(row.label||row.color,105,row.y+row.h-.9,{size:Math.min(2.8,labelH*.65),color:'#263448',weight:600,align:'center',max:174});
   });

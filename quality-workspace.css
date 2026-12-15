@@ -73,3 +73,12 @@
 [data-theme=dark] .auto-area-bar{background:#23354c;border-color:#455e7d;color:#e1ecfb}
 [data-theme=dark] .auto-area-bar small{color:#bccde3}
 [data-theme=dark] .auto-area-readout{background:#292f40;border-color:#5c5148}
+
+/* Source canvases contain transparent/white margins. Fit the visible pen extent, not the canvas. */
+.pen-preview:has(.pen-photo-window){aspect-ratio:auto;max-height:none}
+.pen-photo-window{position:relative;width:100%;aspect-ratio:var(--photo-aspect);overflow:hidden;flex:none}
+.pen-preview .pen-photo-window>.pen-photo,.product-colour-tile .pen-photo-window>.pen-photo{
+  position:absolute;display:block;top:0;left:var(--source-left);width:var(--source-width);height:100%;max-width:none;max-height:none;aspect-ratio:auto;object-fit:fill
+}
+.pen-photo-window>.pen-photo-flipped{transform:scaleY(-1)}
+.pen-scale-wrap .pen-preview:has(.pen-photo-window),.physical-pen .pen-preview:has(.pen-photo-window){width:100%;max-width:none;height:auto}

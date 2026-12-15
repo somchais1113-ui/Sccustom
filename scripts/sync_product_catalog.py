@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageChops
 
 BRANDS = dict(quantum=("QTM", "Quantum"), elephant=("ELP", "Elephant"),
               elfen=("EFN", "Elfen"), uni=("UNI", "Uni"), mitsubishi=("MIT", "Mitsubishi"),
@@ -87,12 +87,32 @@ def make_preview(source, target):
     bbox = im.getchannel("A").getbbox()
     if not bbox:
         raise ValueError(f"Empty preview: {source}")
-    im = im.crop(bbox)
+    # Opaque JPG/PNG can also include white padding inside their rectangular frame.
+    source_frame = photo_frame(source)
+    im = im.crop((max(bbox[0], source_frame["left"]), bbox[1], min(bbox[2], source_frame["right"]), bbox[3]))
     im.thumbnail((1260, 196), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (1300, 202))
     canvas.alpha_composite(im, ((1300-im.width)//2, (202-im.height)//2))
     target.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(target, "WEBP", quality=94, method=4)
+
+
+def photo_frame(path):
+    """Horizontal visible pen extent in source pixels, preserving the original vertical axis."""
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGBA")
+    alpha = im.getchannel("A")
+    if alpha.getextrema()[0] < 245:
+        mask = alpha.point(lambda a: 255 if a > 20 else 0)
+    else:
+        rgb = im.convert("RGB")
+        corners = [rgb.getpixel(p) for p in [(0, 0), (im.width-1, 0), (0, im.height-1), (im.width-1, im.height-1)]]
+        bg = tuple(sorted(c[i] for c in corners)[1] for i in range(3))
+        diff = ImageChops.difference(rgb, Image.new("RGB", rgb.size, bg))
+        mask = ImageChops.lighter(ImageChops.lighter(*diff.split()[:2]), diff.split()[2]).point(lambda a: 255 if a > 20 else 0)
+    bbox = mask.getbbox()
+    left, right = (bbox[0], bbox[2]) if bbox and bbox[2]-bbox[0] >= im.width*.15 else (0, im.width)
+    return dict(width=im.width, height=im.height, left=left, right=right)
 
 
 def sources(folder):
@@ -154,7 +174,8 @@ def build(root):
                 else:
                     photo = f"assets/generated-products/{pid}/{vid}.webp"
                     make_preview(source, root/photo)
-                    variant["photo"] = f"{photo}?v={digest[:12]}"
+                    variant["photo"] = f"{photo}?v={digest[:12]}-scale2"
+                variant["photoFrame"] = photo_frame(root/variant["photo"].split("?")[0])
                 variants[vid] = variant
             values = list(variants.values())
             if pid == "QTM-314231":

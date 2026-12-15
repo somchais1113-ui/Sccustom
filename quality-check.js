@@ -1,3 +1,4 @@
+import {photoCrop,imagePhotoFrame} from './pen-area.js';
 // Visual QA is advisory only. It never substitutes for production approval or a measured print profile.
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const row=(name,state,detail)=>({name,state,detail});
@@ -50,8 +51,8 @@ export function sampleBarrel(image,frameWidthPct=20,centre=null,length=140,flipp
   try{
     const canvas=document.createElement('canvas');canvas.width=16;canvas.height=8;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
-    const sw=image.naturalWidth*Math.min(.72,Math.max(.03,frameWidthPct/100)),sh=image.naturalHeight*.20;
-    const scale=image.naturalWidth/length,x=(image.naturalWidth-sw)/2+(centre?.x||0)*scale,y=(image.naturalHeight-sh)/2+(centre?.y||0)*scale*(flipped?-1:1);
+    const crop=photoCrop(imagePhotoFrame(image),image.naturalWidth,image.naturalHeight),sw=crop.width*Math.min(.72,Math.max(.03,frameWidthPct/100)),sh=image.naturalHeight*.20;
+    const scale=crop.width/length,x=crop.x+(crop.width-sw)/2+(centre?.x||0)*scale,y=(image.naturalHeight-sh)/2+(centre?.y||0)*scale*(flipped?-1:1);
     if(x<0||y<0||x+sw>image.naturalWidth||y+sh>image.naturalHeight)return null;
     ctx.drawImage(image,x,y,sw,sh,0,0,16,8);
     const data=ctx.getImageData(0,0,16,8).data,channels=[[],[],[]];
