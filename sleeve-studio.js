@@ -4,17 +4,51 @@ import {downloadBlob,downloadText} from './exporter.js?v=20261214-brand-sheet01'
 import {BRANDS,brandLogos,brandLogoForJob} from './brand-logos.js?v=20261214-brand-sheet01';
 import {bindFileDrop,fileDropOverlay,uploadIcon} from './file-drop.js?v=20261215-packaging01';
 import {createSleevePreview,sleeveView} from './sleeve-preview-3d.js?v=20261215-packaging01';
-import {openSleeveProof,sleeveProofMarkup} from './sleeve-proof.js?v=20261215-sleeve-review';
+import {openSleeveProof,sleeveProofMarkup} from './sleeve-proof.js?v=20261215-sleeve-integrated';
 
 const KEY='sccustom-sleeve-v1';
 const stocks=['อาร์ตการ์ด','กระดาษคราฟต์','กระดาษปอนด์','กระดาษรีไซเคิล','กระดาษพิเศษ'];
 const textures=['เรียบด้าน','เรียบเงา','ลายผิว','ไม่เคลือบ'];
 const initial={length:167,width:58,height:34,bleed:3,glue:12,style:'wrap',artWidth:167,artHeight:126,offsetX:0,offsetY:0,mode:'CMYK',c:100,m:59,y:0,k:52,pms:'',spotPreview:'#003a66',stock:stocks[0],texture:textures[0],stockCode:'',gsm:250,art:null};
 const round=n=>Math.round(n*100)/100;
-let state={...initial};
-try{state={...state,...JSON.parse(localStorage.getItem(KEY)||'null')};}catch{}
 let releasePreview;
 const clamp=(value,min,max,fallback)=>value===''||!Number.isFinite(+value)?fallback:round(Math.min(max,Math.max(min,+value)));
+
+export function cleanSleeveDraft(draft){
+  if(!draft||typeof draft!=='object')return undefined;
+  const clean={...initial};
+  for(const [key,value] of Object.entries(initial)){
+    if(typeof value==='number'&&Number.isFinite(draft[key]))clean[key]=draft[key];
+    if(typeof value==='string'&&typeof draft[key]==='string')clean[key]=draft[key].slice(0,160);
+  }
+  for(const key of ['brandId','customer','representative','po','ext','process','pmsPalette']){
+    if(typeof draft[key]==='string')clean[key]=draft[key].slice(0,160);
+  }
+  const art=draft.art;
+  if(typeof art?.name==='string'){
+    const name=art.name.slice(0,255);
+    if(typeof art.markup==='string'&&art.markup.length<=3_500_000){
+      if(!/^[0-9eE., +\-]+$/.test(String(art.viewBox)))throw Error('SVG viewBox ไม่ถูกต้อง');
+      const {markup,viewBox}=parseSafeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${art.viewBox}">${art.markup}</svg>`,{maxColors:Infinity});
+      clean.art={name,markup,viewBox};
+    }else if(typeof art.data==='string'&&art.data.length<=3_500_000&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(art.data)){
+      clean.art={name,data:art.data};
+    }
+  }
+  return clean;
+}
+
+export function adoptLegacySleeve(job,persist,brandId){
+  if(job.sleeveArtwork)return persist();
+  let existing;
+  try{existing=cleanSleeveDraft(JSON.parse(localStorage.getItem(KEY)||'null'));}catch{}
+  if(existing||brandId)job.sleeveArtwork={...existing,brandId:existing?.brandId??brandId};
+  const saved=persist();
+  if(existing&&saved){
+    try{localStorage.removeItem(KEY);}catch{}
+  }
+  return saved;
+}
 
 export function sleeveGeometry(spec){
   const length=clamp(spec.length,1,1500,167), width=clamp(spec.width,1,1500,58), height=clamp(spec.height,1,1500,34);
@@ -127,7 +161,7 @@ const input=(key,label,value='',options='')=>`<label>${label}<input data-sleeve-
 const cameraViews=[['angle','มุม 3D'],['front','ด้านข้าง'],['top','ด้านบน'],['end','ด้านปลาย']];
 const colorPalette=spec=>String(spec.pmsPalette||'').match(/#[a-f0-9]{6}\b/gi)||[];
 
-function proofMetadata(job={}){
+function proofMetadata(state,job={}){
   return {
     brandId:state.brandId??brandLogoForJob(job)?.id??'sccustom',
     customer:state.customer??job.customer??'',
@@ -145,10 +179,11 @@ function exportCard(icon,{format,type,symbol,title,subtitle,disabled=false}){
   </button>`;
 }
 
-export function sleeveWorkspace(job,icon){
-  const proof=proofMetadata(job);
+export function sleeveWorkspace(job,icon,methodControl){
+  const state={...initial,...job.sleeveArtwork};
+  const proof=proofMetadata(state,job);
   return `<main class="content-page production-addon sleeve-workspace" data-sleeve-workspace>
-  <div class="addon-heading sleeve-heading"><h1>ปลอกสวมกล่อง</h1></div>
+  <div class="addon-heading sleeve-heading"><h1>ปลอกสวมกล่อง</h1>${methodControl}</div>
   <div class="review-stage sleeve-layout">
     <section class="panel template-preview sleeve-document">
       <header class="template-header">
@@ -161,6 +196,17 @@ export function sleeveWorkspace(job,icon){
       <p class="preview-print-note">แบบคลี่และขนาดจริงอยู่ใน PDF พิมพ์ที่ 100% / Actual Size</p>
     </section>
     <aside class="review-grid sleeve-sidebar" aria-label="ตรวจแบบและส่งออกปลอกสวมกล่อง">
+    <section class="panel addon-preview sleeve-render">
+        <header><div><h2>พรีวิว 3D</h2><p data-sleeve-render-note>กำลังเปิดพรีวิว 3D</p></div>
+          <div class="sleeve-camera" data-sleeve-camera hidden role="group" aria-label="ปรับการซูม">
+            <button type="button" data-sleeve-zoom="out" aria-label="ซูมออก">−</button><output data-sleeve-zoom-label>100%</output><button type="button" data-sleeve-zoom="in" aria-label="ซูมเข้า">+</button>
+          </div></header>
+        <canvas data-sleeve-3d width="1600" height="1000" role="img" aria-label="ภาพจำลองปลอกสวมกล่อง 3D"></canvas>
+        <div class="sleeve-camera sleeve-angles" data-sleeve-angles hidden role="group" aria-label="มุมกล้อง">
+          ${cameraViews.map(([id,label])=>`<button type="button" data-sleeve-view="${id}" aria-pressed="${id==='angle'}">${label}</button>`).join('')}
+          <button class="sleeve-reset-view" type="button" data-sleeve-view="reset">รีเซ็ตมุม</button>
+        </div>
+    </section>
       <section class="panel approval-panel sleeve-summary">
         <h2>ตรวจแบบก่อนส่ง</h2>
         <div class="review-metrics">
@@ -192,12 +238,12 @@ export function sleeveWorkspace(job,icon){
       </section>
       <section class="panel addon-controls sleeve-controls" aria-label="ตั้งค่าปลอกสวม">
         <h2>ตั้งค่าปลอกสวม</h2>
-      <details class="sleeve-section" data-sleeve-dimensions><summary>ขนาดและโครงสร้าง</summary><div class="sleeve-settings">
+      <details class="sleeve-section sleeve-settings-size" data-sleeve-dimensions><summary>${icon('ruler',16)} ขนาดและโครงสร้าง</summary><div class="sleeve-settings">
         <div class="addon-fields addon-three">${field('width','กว้าง (mm)',1,1500,.1,state.width)}${field('length','ยาว (mm)',1,1500,.1,state.length)}${field('height','สูง (mm)',1,1500,.1,state.height)}</div>
         <label>รูปแบบ${select('style',[['wrap','ปกคลุม 3 ด้าน'],['sleeve','ปลอกสวม 4 ด้าน + แถบกาว']],state.style)}</label>
         <div class="addon-fields">${field('bleed','ตัดตก (mm)',0,20,.1,state.bleed)}<div data-sleeve-glue>${field('glue','แถบกาว (mm)',2,50,.1,state.glue)}</div></div>
       </div></details>
-      <details class="sleeve-section"><summary>สีและกระดาษ</summary><div class="sleeve-settings">
+      <details class="sleeve-section sleeve-settings-stock"><summary>${icon('layers',16)} สีและกระดาษ</summary><div class="sleeve-settings">
         <label>ระบบสี${select('mode',[['CMYK','CMYK'],['PMS','PMS (Pantone)']],state.mode)}</label>
         <div class="addon-fields addon-four" data-sleeve-cmyk>${['c','m','y','k'].map(k=>field(k,k.toUpperCase()+' %',0,100,1,state[k])).join('')}</div>
         <div class="sleeve-settings" data-sleeve-pms>
@@ -208,14 +254,14 @@ export function sleeveWorkspace(job,icon){
         <div class="addon-fields"><label>ชนิดกระดาษ${select('stock',stocks.map(v=>[v,v]),state.stock)}</label><label>เนื้อกระดาษ${select('texture',textures.map(v=>[v,v]),state.texture)}</label>
         ${input('stockCode','โค้ดกระดาษ',state.stockCode,'maxlength="80"')}${field('gsm','แกรมกระดาษ (g/m²)',30,1000,1,state.gsm)}</div>
       </div></details>
-      <details class="sleeve-section" data-sleeve-proof-fields><summary>ข้อมูลใบปรู๊ฟลูกค้า</summary><div class="sleeve-settings">
+      <details class="sleeve-section sleeve-settings-proof" data-sleeve-proof-fields><summary>${icon('file',16)} ข้อมูลใบปรู๊ฟลูกค้า</summary><div class="sleeve-settings">
         <label>แบรนด์${select('brandId',BRANDS.map(brand=>[brand.id,brand.name]),proof.brandId)}</label>
         ${input('customer','ชื่อลูกค้า',proof.customer,'maxlength="120"')}
         ${input('representative','ผู้ขอใช้บริการ',proof.representative,'maxlength="120"')}
         <div class="addon-fields">${input('po','P.O.#',proof.po,'maxlength="45"')}${input('ext','EXT.#',proof.ext,'maxlength="45"')}</div>
         ${input('process','ระบบการพิมพ์',proof.process,'placeholder="เช่น Offset, UV, Digital" maxlength="35"')}
       </div></details>
-        <details class="sleeve-section sleeve-placement" data-sleeve-placement hidden><summary>ปรับขนาดและตำแหน่งอาร์ตเวิร์ก</summary>
+        <details class="sleeve-section sleeve-placement" data-sleeve-placement hidden><summary>${icon('image',16)} ปรับขนาดและตำแหน่งอาร์ตเวิร์ก</summary>
           <div class="sleeve-settings"><div class="addon-fields addon-four">
             ${field('artWidth','กว้าง (mm)',.1,10000,.1,state.artWidth)}${field('artHeight','สูง (mm)',.1,10000,.1,state.artHeight)}
             ${field('offsetX','ซ้าย / ขวา (mm)',-10000,10000,.1,state.offsetX)}${field('offsetY','ขึ้น / ลง (mm)',-10000,10000,.1,state.offsetY)}
@@ -223,17 +269,6 @@ export function sleeveWorkspace(job,icon){
         </details>
       </section>
     </aside>
-    <section class="panel addon-preview sleeve-render">
-        <header><div><h2>พรีวิว 3D</h2><p data-sleeve-render-note>กำลังเปิดพรีวิว 3D</p></div>
-          <div class="sleeve-camera" data-sleeve-camera hidden role="group" aria-label="ปรับการซูม">
-            <button type="button" data-sleeve-zoom="out" aria-label="ซูมออก">−</button><output data-sleeve-zoom-label>100%</output><button type="button" data-sleeve-zoom="in" aria-label="ซูมเข้า">+</button>
-          </div></header>
-        <canvas data-sleeve-3d width="1600" height="1000" role="img" aria-label="ภาพจำลองปลอกสวมกล่อง 3D"></canvas>
-        <div class="sleeve-camera sleeve-angles" data-sleeve-angles hidden role="group" aria-label="มุมกล้อง">
-          ${cameraViews.map(([id,label])=>`<button type="button" data-sleeve-view="${id}" aria-pressed="${id==='angle'}">${label}</button>`).join('')}
-          <button class="sleeve-reset-view" type="button" data-sleeve-view="reset">รีเซ็ตมุม</button>
-        </div>
-    </section>
   </div>
   ${fileDropOverlay('ปล่อยไฟล์เพื่อวางอาร์ตเวิร์ก')}
   </main>`;
@@ -244,8 +279,9 @@ export function disposeSleeve(){
   releasePreview=null;
 }
 
-export function initSleeve(root,job){
+export function initSleeve(root,job,persist){
   if(!root)return;
+  let state={...initial,...job.sleeveArtwork};
   const get=selector=>root.querySelector(selector);
   const canvas=get('[data-sleeve-3d]'),status=get('[data-sleeve-status]');
   const png=get('[data-sleeve-export="png"]'),note=get('[data-sleeve-render-note]');
@@ -264,8 +300,9 @@ export function initSleeve(root,job){
     renderer?.dispose();
   };
   function save(){
-    try{localStorage.setItem(KEY,JSON.stringify(state));status.textContent='';}
-    catch{status.textContent='บันทึกร่างในเบราว์เซอร์ไม่ได้ โปรดส่งออกแบบก่อนปิดหน้า';}
+    job.sleeveArtwork=state;
+    job.modifiedAt=new Date().toISOString();
+    status.textContent=persist()?'':'บันทึกร่างในเบราว์เซอร์ไม่ได้ โปรดส่งออกแบบก่อนปิดหน้า';
   }
   function paint(){
     if(frame)return;
@@ -277,7 +314,7 @@ export function initSleeve(root,job){
     });
   }
   function proofPlan(){
-    const metadata=proofMetadata(job);
+    const metadata=proofMetadata(state,job);
     return {metadata,logo:brandLogos.get(metadata.brandId),artwork:svgImage(sleeveSvg(state,11)),spec:printSpec(state),palette:colorPalette(state)};
   }
   function updateDocument(){

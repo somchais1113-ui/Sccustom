@@ -7,9 +7,10 @@ body{font:12px Arial,Tahoma,sans-serif;margin:0;color:#171c24;background:#edf1f6
 .sheet{width:210mm;min-height:297mm;background:white;padding:8mm 7mm;margin:14px auto 30px}
 .toolbar{display:flex;justify-content:center;gap:12px;align-items:center;margin:14px;color:#24364c}
 .toolbar button{padding:10px 16px;font:inherit;font-weight:bold;color:white;background:#153669;border:0;border-radius:6px;cursor:pointer}
-.head{display:grid;grid-template-columns:32% 1fr;gap:4mm}
-.head>div{height:24mm;border:1.5px solid #23272f;display:grid;place-items:center}
-.head img{width:100%;height:100%;object-fit:contain}
+.head{display:grid;grid-template-columns:64mm minmax(0,1fr);gap:4mm}
+.head>div{height:27mm;min-width:0;border:1.5px solid #23272f;display:grid;place-items:center}
+.head .brand:has(img){position:relative;overflow:hidden;border:0;outline:1px solid #23272f}
+.head img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .heading{padding:0 2mm;text-align:center}
 .heading strong{font-size:clamp(16px,3vw,25px);letter-spacing:.035em;overflow-wrap:anywhere}
 .heading small{display:block;font-size:10px;color:#526279;margin-top:6px;text-transform:uppercase;letter-spacing:.12em}
@@ -61,7 +62,7 @@ export function sleeveProofMarkup({spec,metadata,logo,artwork,palette=[]},mode='
   <style>${sheetStyles}</style></head><body${isPreview?' class="sheet-preview"':''}>${isPreview?'':printControls}
   <main class="sheet">
     ${isDraft?'<p class="draft-stamp">DRAFT · ฉบับร่างสำหรับตรวจแบบ</p>':''}
-    <header class="head"><div>${logo?`<img src="${e(logo.url)}" alt="${e(logo.name)}">`:'<strong>SCCUSTOM</strong>'}</div><div class="heading"><div><strong>ARTWORK FOR ${e(process.toUpperCase())}</strong><small>Box sleeve · ${documentType} ${e(jobId||'')}</small></div></div></header>
+    <header class="head"><div class="brand">${logo?`<img src="${e(logo.url)}" alt="${e(logo.name)}">`:'<strong>SCCUSTOM</strong>'}</div><div class="heading"><div><strong>ARTWORK FOR ${e(process.toUpperCase())}</strong><small>Box sleeve · ${documentType} ${e(jobId||'')}</small></div></div></header>
     <section class="meta">
       ${field('Customer Name',customer)}${field('Representative',representative)}
       ${field('P.O.#',po)}${field('EXT.#',ext)}
