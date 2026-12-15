@@ -112,6 +112,8 @@ function icon(name,size=18){const paths={
   bag:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',
   chart:'<path d="M4 20V11m6 9V6m6 14v-8m5 8H2"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><path d="M12 17h.01"/>',
+  message:'<path d="M4 4h16v12H9l-5 4z"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   save:'<path d="M4 4h14l2 2v14H4Z"/><path d="M8 4v6h8V4M8 20v-7h8v7"/>',
   sticker:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 21v-5a1 1 0 0 1 1-1h5M8 8h8m-8 4h6"/>',
   upload:'<path d="M12 16V3m-4 4 4-4 4 4M4 16v4h16v-4"/>',
@@ -197,6 +199,20 @@ function documentBrandHint(j){
   if(brandLogoForJob(j))return '';
   return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ส่งออกฉบับร่างได้</p>`;
 }
+function aiAssistMenu(){
+  const th=currentLanguage()==='th';
+  return `<details class="ai-assist" data-ai-assist>
+    <summary class="ai-assist-trigger" aria-label="AI Assist" title="AI Assist">
+      <span class="ai-mascot" aria-hidden="true"><span class="ai-shine"></span><span class="ai-eyes"><i></i><i></i></span><span class="ai-cheeks"></span><span class="ai-smile"></span></span>
+    </summary>
+    <section class="ai-assist-panel" aria-label="AI Assist">
+      <div class="ai-assist-heading"><strong>AI Assist</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
+      <div class="ai-service"><span class="ai-service-icon ai-chat">${icon('message',19)}</span><b>Google Chat</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
+      <div class="ai-service"><span class="ai-service-icon ai-gmail">${icon('mail',19)}</span><b>Gmail</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
+      <div class="ai-service"><span class="ai-service-icon ai-other">${icon('layers',19)}</span><b>${th?'บริการอื่น ๆ':'Other services'}</b><small>${th?'เร็ว ๆ นี้':'Coming soon'}</small></div>
+    </section>
+  </details>`;
+}
 function workflowRibbon(){
   const j=job();
   const stageLabels=currentLanguage()==='th'?['ก่อนหน้า','กำลังทำ','ถัดไป']:['Previous','Current','Next'];
@@ -214,6 +230,7 @@ function workflowRibbon(){
         </div>
         <div class="ribbon-actions">
           <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
+          ${aiAssistMenu()}
           <button type="button" class="outline-btn ribbon-save" data-action="save" aria-label="บันทึกร่าง">${icon('save',17)} <span>บันทึกร่าง</span></button>
           <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
         </div>
@@ -340,8 +357,7 @@ function reviewSheetThumbnail(j){
     <div class="review-sheet-colour"><b>${isEngraving(j)?'Production Method :':'Colour Process :'}</b><span>${isEngraving(j)?'Engraving · No ink':e(PRODUCT.printProcess)+' · '+e(printInkSummary(j).label)}</span>${(plan?.inkGroups||[]).map(g=>`<span>${plan.inkGroups.length>1?e(g.colors.join(', '))+': ':''}${g.inks.map(c=>`<i style="background:${e(c.hex)}"></i>${e(c.short)}`).join(' ')}</span>`).join('')}</div>
     <div class="review-sheet-actual"><b>${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
     <div class="review-sheet-pens">${selected.map(v=>`<div>${pen(v,true)}<small>${e(variantDisplayName(v))}</small></div>`).join('')}</div>
-    <small class="review-sheet-note">${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'รอยืนยันขนาดจริง':'Print PDF at 100% / Actual Size'}</small>
-  </div></div>${stickerStatus(j)}`;
+  </div></div>`;
 }
 async function paintSheetPreviews(j,previews){
   if(!previews.length||job()!==j)return;
@@ -762,7 +778,7 @@ function refreshDraftExport(){
 }
 function compactIssue(issue){
   const labels={
-    variants:'เลือกสีด้าม',profile:'ยืนยันพื้นที่พิมพ์จริง (Auto Area เป็นข้อมูลอ้างอิง)',artwork:'ใส่ Artwork ให้ครบ',
+    variants:'เลือกสีด้าม',artwork:'ใส่ Artwork ให้ครบ',
     inks:'แก้จำนวนสีหมึก',design:'รอผลตรวจ Design',approval:'ขออนุมัติแบบปัจจุบันใหม่'
   };
   if(issue.code==='text-lines')return issue.text;
@@ -776,7 +792,7 @@ function compactIssue(issue){
 }
 function proofStep(){
   const j=job(),a=activeVariants(j),p=position(j),issues=preflight(j),ready=canExportProduction(j);
-  const listed=issues.filter(i=>!(i.level==='warn'&&i.text.includes('จำนวน 0'))&&!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
+  const listed=issues.filter(i=>i.code!=='profile'&&!(i.level==='warn'&&i.text.includes('จำนวน 0'))&&!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
   return `<div class="review-grid"><section class="panel approval-panel">
     <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
     ${isEngraving(j)?'<button type="button" class="outline-btn small" data-action="open-roster">ใบปรู๊ฟรายชื่อ Engraving</button>':''}
@@ -1086,6 +1102,7 @@ function goToStage(next,advance=false){
   }
 }
 app.addEventListener('click',async ev=>{
+  if(!ev.target.closest('[data-ai-assist]')){const menu=app.querySelector?.('[data-ai-assist][open]');if(menu)menu.open=false;}
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
@@ -1558,6 +1575,10 @@ if(startupSplash){
 }
 
 app.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'){
+    const menu=app.querySelector?.('[data-ai-assist][open]');
+    if(menu){ev.preventDefault();menu.open=false;menu.querySelector('summary')?.focus();return;}
+  }
   if(ev.key==='Enter'&&!ev.isComposing&&ev.target?.matches?.('[data-department-input]')){
     ev.preventDefault();completeOtherDepartment(job(),true);return;
   }

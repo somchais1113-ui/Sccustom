@@ -96,7 +96,8 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   for(const action of ['proof','prod-pdf']){
     await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action}})}});
     assert.match(html,/data:image\/png;base64,CLONEPREVIEW/);
-    assert.match(html,/ภาพจำลองลอกสติ๊กเกอร์/);
+    assert.match(html,/ลอกสติ๊กเกอร์/);
+    assert.doesNotMatch(html,/ภาพจำลองลอกสติ๊กเกอร์/);
   }
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'goto-step',step:'1'}})}});
   await chooseSticker('keep');

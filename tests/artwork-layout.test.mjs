@@ -73,3 +73,12 @@ test('compact review retains approval checks and grants preview the larger colum
   assert.match(app,/data-action="admin-portal"/);
   assert.match(app,/window\.location\.assign\('\.\/admin\.html'\)/);
 });
+
+test('AI Assist menu is beside Save Draft and production profile notice is suppressed only in the checklist',()=>{
+  assert.match(ribbon,/\$\{aiAssistMenu\(\)\}\s*<button[^>]+ribbon-save/);
+  assert.match(app,/<details class="ai-assist" data-ai-assist>/);
+  assert.match(app,/Google Chat/);assert.match(app,/Gmail/);
+  assert.match(proof,/issues.filter\(i=>i.code!=='profile'/);
+  assert.match(proof,/ready=canExportProduction\(j\)/);
+  assert.match(html,/ai-assist.css/);
+});

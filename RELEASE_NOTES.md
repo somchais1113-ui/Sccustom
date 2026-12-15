@@ -73,3 +73,8 @@
 - The **Product** field itself must list all and only selected SKU / colour labels, not just model and not only labels underneath the pen photos. Keep Preview, Draft PNG/PDF and Customer Proof consistent; avoid fabricated SKUs or nib data.
 - Remove redundant nib/type fields from the creation flow. Do not show a missing quantity reminder in artwork proof review; production considerations remain separate.
 - Regression coverage includes vertical pointer displacement, image analysis, and selected-colour header contents in both document renderers.
+
+### Artwork proof cleanup and AI Assist entry (2026-12-15)
+- Hide the duplicate print-area issue from the review checklist only; do not bypass the actual production validation or change Auto Print Area geometry.
+- Remove the technical placement/status footer and sticker fallback line from pen artwork preview, draft PNG/PDF, customer proof and remove the duplicate sticker remark from Production Spec PDF. Preserve the Sticker field, SKU lines, dimensions, draft filename, export audit and the editor's sticker-status feedback.
+- Add the red head-only AI Assist mascot beside Save Draft. Its expandable panel is a UI placeholder for Google Chat, Gmail and future services; no external account authorization, messages or AI network calls.

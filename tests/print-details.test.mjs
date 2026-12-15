@@ -25,7 +25,9 @@ test('both print sides share the base photo and only the second side flips in pr
   assert.equal(plan.barrel,true);
   assert.equal(plan.focus.flipPhoto,true);
   assert.equal(plan.rows.find(row=>row.id===v.id).photo,v.photo);
-  assert.match(customerProofMarkup({...plan,brand:{name:'Test',url:'test.svg'}},escapeHtml,x=>x),/transform:scaleY\(-1\)[\s\S]*ภาพจำลองพลิกด้าม/);
+  const html=customerProofMarkup({...plan,brand:{name:'Test',url:'test.svg'}},escapeHtml,x=>x);
+  assert.match(html,/transform:scaleY\(-1\)/);
+  assert.doesNotMatch(html,/ภาพจำลองพลิกด้าม/);
   j.stickerHandling='remove';
   assert.equal(stickerPhoto(j,PRODUCT,v),v.photo);
   assert.equal(stickerPhotoState(j,PRODUCT,v),'pending');
