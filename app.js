@@ -202,7 +202,7 @@ function aiAssistMenu(){
   const th=currentLanguage()==='th';
   return `<details class="ai-assist" data-ai-assist>
     <summary class="ai-assist-trigger" aria-label="AI Assist" title="AI Assist">
-      <span class="ai-mascot" aria-hidden="true"><span class="ai-shine"></span><span class="ai-eyes"><i></i><i></i></span><span class="ai-cheeks"></span><span class="ai-smile"></span></span>
+      <span class="ai-mascot" aria-hidden="true"><span class="ai-mascot-sprite"></span></span>
     </summary>
     <section class="ai-assist-panel" aria-label="AI Assist">
       <div class="ai-assist-heading"><strong>AI Assist</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
