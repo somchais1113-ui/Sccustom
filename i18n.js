@@ -1,21 +1,22 @@
 // SCCUSTOM — zero-network UI language packs. Artwork/product data is never translated.
 // Keep engineering units, Pantone names, product codes and customer content unchanged.
 export const LANGUAGES = Object.freeze([
-  {code:'ar',short:'AR',native:'العربية',dir:'rtl'},
-  {code:'zh',short:'ZH',native:'简体中文'},
-  {code:'nl',short:'NL',native:'Nederlands'},
-  {code:'en',short:'EN',native:'English'},
-  {code:'fr',short:'FR',native:'Français'},
-  {code:'de',short:'DE',native:'Deutsch'},
-  {code:'it',short:'IT',native:'Italiano'},
-  {code:'ja',short:'JA',native:'日本語'},
-  {code:'ko',short:'KO',native:'한국어'},
-  {code:'my',short:'MY',native:'မြန်မာ'},
-  {code:'ru',short:'RU',native:'Русский'},
-  {code:'es',short:'ES',native:'Español'},
-  {code:'th',short:'TH',native:'ไทย'},
-  {code:'vi',short:'VI',native:'Tiếng Việt'},
+  {code:'ar',flag:'🇸🇦',short:'AR',native:'العربية',dir:'rtl'},
+  {code:'zh',flag:'🇨🇳',short:'ZH',native:'简体中文'},
+  {code:'nl',flag:'🇳🇱',short:'NL',native:'Nederlands'},
+  {code:'en',flag:'🇬🇧',short:'EN',native:'English'},
+  {code:'fr',flag:'🇫🇷',short:'FR',native:'Français'},
+  {code:'de',flag:'🇩🇪',short:'DE',native:'Deutsch'},
+  {code:'it',flag:'🇮🇹',short:'IT',native:'Italiano'},
+  {code:'ja',flag:'🇯🇵',short:'JA',native:'日本語'},
+  {code:'ko',flag:'🇰🇷',short:'KO',native:'한국어'},
+  {code:'my',flag:'🇲🇲',short:'MY',native:'မြန်မာ'},
+  {code:'ru',flag:'🇷🇺',short:'RU',native:'Русский'},
+  {code:'es',flag:'🇪🇸',short:'ES',native:'Español'},
+  {code:'th',flag:'🇹🇭',short:'TH',native:'ไทย'},
+  {code:'vi',flag:'🇻🇳',short:'VI',native:'Tiếng Việt'},
 ]);
+const AEC_LANGUAGES=['th','my','vi'];
 const KEY='sccustom-ui-language-v1';
 const FIELDS=[
   'createArtwork','myJobs','productLibrary','reports','workflowSteps','selectProduct',
@@ -45,8 +46,43 @@ for(const code of Object.keys(PACKS)){
   if(PACKS[code].length!==FIELDS.length)throw Error('Invalid translation pack: '+code);
 }
 const extras={
+  'แปลงไฟล์':'Convert files',
+  'เตรียมไฟล์เวกเตอร์และไฟล์ภาพสำหรับทีมผลิต':'Prepare vector and image files for production',
+  'เลือกไฟล์':'Choose files',
+  'เลือกไฟล์จากเครื่อง':'Choose local files',
+  'ลากไฟล์มาวางที่นี่':'Drag files here',
+  'ปล่อยไฟล์เพื่อเพิ่มในรายการ':'Drop files to add them',
+  'ต้นทาง':'From',
+  'ปลายทาง':'To',
+  'ตรวจจากไฟล์อัตโนมัติ':'Auto-detect',
+  'เลือกสกุลไฟล์':'Choose a format',
+  'เลือกแยกตามไฟล์':'Choose per file',
+  'ค้นหาสกุลไฟล์':'Search formats',
+  'เวกเตอร์':'Vector',
+  'ภาพ':'Image',
+  'ไม่พบสกุลไฟล์ที่ค้นหา':'No matching formats',
+  'ไฟล์ชุดนี้มีปลายทางต่างกัน เลือกสกุลในแต่ละแถวได้เลย':'Choose a target format in each row.',
+  'ไฟล์ที่เลือก':'Selected files',
+  'ขนาด (%)':'Size (%)',
   'เลือกสินค้า และใส่ข้อมูล':'Select product and enter details',
   'เลือกสีด้ามปากกา':'Select pen colours',
+  'ตรวจแบบก่อนส่ง':'Review before sending',
+  'ไฟล์ผลิตและการตรวจสอบสำหรับทีม':'Production files and team checks',
+  'จำนวนบรรทัด':'Lines of text',
+  '1 บรรทัด':'1 line',
+  '2 บรรทัด':'2 lines',
+  '3 บรรทัด':'3 lines',
+  'ข้อความบรรทัดที่ 1':'Text on line 1',
+  'ข้อความบรรทัดที่ 2':'Text on line 2',
+  'ข้อความบรรทัดที่ 3':'Text on line 3',
+  'ข้อความ 3 บรรทัดอาจเล็กมาก':'Three lines can print very small.',
+  'เสี่ยงสกรีนแล้วอ่านยาก ควรตรวจตัวอย่างที่ขนาดจริงก่อนส่งผลิต':'Screen-printed text may be hard to read. Check a full-size proof before production.',
+  'สิ่งที่จะพิมพ์บนด้าม':'What goes on the pen',
+  'ข้อความที่จะพิมพ์':'Text to print',
+  'ใช้ฟอนต์ที่เลือกกับแบบ':'Apply selected font',
+  'ถัดไป · เลือกสีด้ามปากกา':'Next · Choose barrel colours',
+  'ถัดไป · จัดวางอาร์ตเวิร์ค':'Next · Place artwork',
+  'ถัดไป · ตรวจแบบ / ส่งออก':'Next · Review and export',
   'จัดวางอาร์ตเวิร์ค':'Place artwork',
   'ตรวจแบบ / ส่งออก':'Review and export',
   'ระบบสร้างและจัดการ Artwork สินค้าพรีเมียม':'Create and manage premium product artwork',
@@ -265,11 +301,14 @@ export function translateLabel(source,code=current){
   return extras[source]||source;
 }
 export function languageDialog(){
-  const options=LANGUAGES.map(l=>
+  const button=l=>
     '<button type="button" class="language-option'+(l.code===current?' is-selected':'')+'" data-action="language-select" data-code="'+l.code+'" aria-pressed="'+(l.code===current)+'" lang="'+l.code+'">'+
       '<span class="language-abbr" aria-hidden="true">'+l.short+'</span>'+
+      '<span class="language-flag" aria-hidden="true">'+l.flag+'</span>'+
       '<span class="language-native" dir="auto">'+l.native+'</span>'+
-    '</button>').join('');
+    '</button>';
+  const aecOptions=AEC_LANGUAGES.map(code=>button(nativeLabel(code))).join('');
+  const options=LANGUAGES.map(button).join('');
   return '<div class="language-overlay" data-language-overlay>'+
     '<div class="language-backdrop" data-action="language-close"></div>'+
     '<section class="language-dialog" role="dialog" aria-modal="true" aria-labelledby="language-title" aria-describedby="language-desc">'+
@@ -278,6 +317,11 @@ export function languageDialog(){
         '<h2 id="language-title">Select your language <span>· เลือกภาษา</span></h2></div>'+
         '<button type="button" class="language-close" data-action="language-close" aria-label="Close language selector">×</button>'+
       '</header>'+
+      '<section class="language-aec" aria-labelledby="language-aec-title">'+
+        '<h3 id="language-aec-title">AEC Zone <span>· ภาษาในภูมิภาค</span></h3>'+
+        '<div class="language-grid language-aec-grid">'+aecOptions+'</div>'+
+      '</section>'+
+      '<h3 class="language-all-title">All languages <span>· ทุกภาษา</span></h3>'+
       '<div class="language-grid" role="group" aria-label="Website languages">'+options+'</div>'+
       '<footer id="language-desc" class="language-footer">14 website languages · 14 ภาษาสำหรับหน้าเว็บ'+
         '<small>Technical terms, product names and production specifications may remain in English. / ศัพท์เทคนิคและสเปกการผลิตอาจคงภาษาอังกฤษ</small>'+

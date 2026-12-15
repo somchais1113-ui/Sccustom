@@ -37,7 +37,7 @@ test('sticky workflow carries job/save/preview across all editor steps',()=>{
 test('Preview is a focus-managed accessible dialog, not an export path',()=>{
   assert.match(preview,/role="dialog"/);
   assert.match(preview,/aria-modal="true"/);
-  assert.match(preview,/reviewSheetThumbnail\(j,brand\)/);
+  assert.match(preview,/reviewSheetThumbnail\(j\)/);
   assert.match(preview,/data-action="close-preview"/);
   assert(!preview.includes('data-action="prod-svg"'));
   assert.match(app,/if\(action==='open-preview'\)/);

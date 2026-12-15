@@ -5,9 +5,9 @@ import {outlineRun} from '../text-outline.js';
 import {artworkSvg} from '../vector.js';
 import {preflight} from '../exporter.js';
 
-test('all eight product brands are present with unique internal codes',()=>{
-  assert.equal(CATALOG_BRANDS.length,8);
-  assert.equal(new Set(CATALOG_BRANDS.map(b=>b.code)).size,8);
+test('all product brands are present with unique internal codes',()=>{
+  assert.equal(CATALOG_BRANDS.length,9);
+  assert.equal(new Set(CATALOG_BRANDS.map(b=>b.code)).size,9);
   assert.equal(CATALOG_BRANDS.find(b=>b.name==='Mitsubishi').code,'MIT');
 });
 test('file naming convention excludes unsafe characters and preserves stable pattern',()=>{

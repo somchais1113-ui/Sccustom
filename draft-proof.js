@@ -1,9 +1,9 @@
 import {prepareStickerPhotos,stickerPhotoSummary} from './sticker-photo.js?v=20261211-flip01';
 import {relFile,PRODUCT,activeVariants} from './data.js';
 import {svgDataUri} from './vector.js';
-import {downloadBlob} from './exporter.js?v=20261211-flip01';
+import {downloadBlob} from './exporter.js?v=20261214-brand-sheet01';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
-import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261211-flip01';
+import {artworkSheetPlan,actualFrame,penRows,mmLabel,ACTUAL_PANEL,SHEET_MM} from './artwork-sheet.js?v=20261215-sleeve-integrated';
 
 export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
@@ -34,15 +34,15 @@ function contained(ctx,img,x,y,w,h,flipY=false){
   return [left,top,iw,ih];
 }
 
-export async function renderDraft(plan,format='pdf',audit=null){
+export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   const [brand,rows]=await Promise.all([
     plan.brand?loadImage(plan.brand.url):null,
     Promise.all(penRows(plan).map(async row=>{
-      const [photo,art]=await Promise.all([loadImage(relFile(row.photo)),row.artwork?loadImage(svgDataUri(row.artwork.replace(/width="[^"]+" height="[^"]+" viewBox=/,`width="${plan.size.frameWidth*SHEET_SCALE*2}" height="${plan.size.frameHeight*SHEET_SCALE*2}" viewBox=`))):null]);
+      const [photo,art]=await Promise.all([loadImage(relFile(row.photo)),row.artwork?loadImage(svgDataUri(row.artwork.replace(/width="[^"]+" height="[^"]+" viewBox=/,`width="${plan.size.frameWidth*k*2}" height="${plan.size.frameHeight*k*2}" viewBox=`))):null]);
       return {...row,photo,art};
     }))
   ]);
-  const focus=rows.find(row=>row.id===plan.focus.id),canvas=document.createElement('canvas'),k=SHEET_SCALE;
+  const focus=rows.find(row=>row.id===plan.focus.id),canvas=document.createElement('canvas');
   canvas.width=SHEET_MM.width*k;canvas.height=SHEET_MM.height*k;
   const ctx=canvas.getContext('2d');
   if(!ctx)throw Error('เบราว์เซอร์ไม่สามารถสร้างภาพฉบับร่างได้');
@@ -56,9 +56,9 @@ export async function renderDraft(plan,format='pdf',audit=null){
   const picture=(img,x,y,w,h,flipY)=>contained(ctx,img,x*k,y*k,w*k,h*k,flipY);
   block(0,0,210,297,'#fff');
   // Separate outlined logo and title, matching the supplied example.
-  box(8,8,65,27);box(78,8,124,27);
-  if(brand)picture(brand,12,12,57,19);
-  else text('SCCUSTOM',40.5,24.5,{size:8.6,weight:800,align:'center',max:57});
+  if(brand)picture(brand,8,8,64,27);
+  box(8,8,64,27);box(78,8,124,27);
+  if(!brand)text(plan.brandName||'',40,24.5,{size:8.6,weight:800,align:'center',max:57});
   text('ARTWORK FOR '+String(plan.process||'SILKSCREEN').toUpperCase(),140,24.5,{size:7,weight:800,align:'center',max:116});
   const field=(label,value,x,y,labelW,w)=>{
     text(label,x,y,{size:4.1,weight:700,max:labelW-1});
@@ -132,7 +132,7 @@ export function draftPdfBlob(jpeg,width,height,audit=null){
   return new Blob(chunks,{type:'application/pdf'});
 }
 
-export async function downloadDraftProof(job,format){
+export async function createDraftFile(job,format){
   if(!['pdf','png'].includes(format))throw Error('ไฟล์ฉบับร่างรองรับ PDF หรือ PNG เท่านั้น');
   if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending'){
     const productId=PRODUCT.id,handling=job.stickerHandling,revision=job.revision;
@@ -143,7 +143,12 @@ export async function downloadDraftProof(job,format){
   const plan=draftProofPlan(job),canvas=await renderDraft(plan,format,audit);
   const blob=format==='png'?await embedPngExportAudit(await toBlob(canvas,'image/png'),audit):
     draftPdfBlob(new Uint8Array(await (await toBlob(canvas,'image/jpeg',.94)).arrayBuffer()),canvas.width,canvas.height,audit);
-  downloadBlob(blob,plan.name+'.'+format);
+  return {blob,name:plan.name+'.'+format,audit};
+}
+
+export async function downloadDraftProof(job,format){
+  const {blob,name,audit}=await createDraftFile(job,format);
+  downloadBlob(blob,name);
   recordExportAudit(audit);
 }
 

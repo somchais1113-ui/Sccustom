@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRANDS, brandLogos, createBrandLogoRegistry, isBrandLogoPath } from '../brand-logos.js';
-import { newJob } from '../data.js';
+import { BRANDS, createBrandLogoRegistry, isBrandLogoPath } from '../brand-logos.js';
+import { access } from 'node:fs/promises';
+import { CATALOG_BRANDS, newJob } from '../data.js';
 import { openPdfPrint } from '../exporter.js';
 
 test('managed brands have stable IDs and no job-upload entry', () => {
-  assert.equal(BRANDS.length, 9);
-  assert.equal(new Set(BRANDS.map(x=>x.id)).size, 9);
+  assert.equal(BRANDS.length, 10);
+  assert.equal(new Set(BRANDS.map(x=>x.id)).size, 10);
   assert.ok(!BRANDS.some(x=>x.id==='custom'));
-  assert.equal(newJob().brandId, null);
 });
 
 test('only configured and loadable logo assets are offered under a GitHub Pages subpath', async () => {
@@ -30,11 +30,28 @@ test('only configured and loadable logo assets are offered under a GitHub Pages 
   assert.ok(!isBrandLogoPath('assets/brand-logos/../elfen.svg'));
 });
 
-test('default package does not print placeholder or imported per-job brand marks', async () => {
-  await brandLogos.initialize('https://example.github.io/Sccustom/');
-  for(const brandId of [null,'quantum','elfen','custom','unknown']){
-    const j={...newJob(),brandId,customBrandLogo:'data:image/png;base64,unused'};
-    assert.throws(()=>openPdfPrint(j,'proof'),/กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้ว/);
-    assert.throws(()=>openPdfPrint(j,'production'),/กรุณาเลือกแบรนด์ที่ตั้งโลโก้แล้ว/);
+test('supplied logos belong to the expected catalog brands and exist under the Pages subpath', async () => {
+  const base='https://example.github.io/Sccustom/';
+  const registry=createBrandLogoRegistry(undefined,async url=>{
+    const asset=url.slice(base.length);
+    await access(new URL('../'+asset,import.meta.url));
+    return true;
+  });
+  await registry.initialize(base);
+  for(const id of ['quantum','elephant','elfen','uni','master-art','ultimatum','artifact','cross']){
+    assert.equal(registry.get(id)?.url,`${base}assets/brand-logos/${id}.png`);
+    assert.ok(CATALOG_BRANDS.some(brand=>brand.id===id));
+  }
+  for(const id of ['mitsubishi','sccustom'])assert.equal(registry.status(id),'unset');
+});
+
+test('unset brands cannot print placeholder or imported per-job brand marks', () => {
+  for(const brand of ['Mitsubishi','Unconfigured']){
+    const j=newJob();
+    j.productSpec.brand=brand;
+    j.brandId='quantum';
+    j.customBrandLogo='data:image/png;base64,unused';
+    assert.throws(()=>openPdfPrint(j,'proof'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
+    assert.throws(()=>openPdfPrint(j,'production'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
   }
 });

@@ -110,7 +110,8 @@ export const CATALOG_BRANDS=[
   {id:'quantum',code:'QTM',name:'Quantum'}, {id:'elephant',code:'ELP',name:'Elephant'},
   {id:'elfen',code:'EFN',name:'Elfen'}, {id:'uni',code:'UNI',name:'Uni'},
   {id:'mitsubishi',code:'MIT',name:'Mitsubishi'}, {id:'master-art',code:'MTA',name:'Master Art'},
-  {id:'ultimatum',code:'ULT',name:'Ultimatum'}, {id:'artifact',code:'ATF',name:'Artifact'}
+  {id:'ultimatum',code:'ULT',name:'Ultimatum'}, {id:'artifact',code:'ATF',name:'Artifact'},
+  {id:'cross',code:'CROSS',name:'CROSS'}
 ];
 const CATALOG_KEY='sccustom-product-masters-v2';
 const DEMO_PRODUCT=structuredClone(PRODUCT);

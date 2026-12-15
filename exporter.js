@@ -1,9 +1,9 @@
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,printSideLabel,printSide} from './sticker-photo.js?v=20261211-flip01';
-import {artworkParts, layoutFingerprint} from './print-layout.js';
-import { brandLogos, BRAND_LOGO_REQUIRED } from './brand-logos.js';
+import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
+import { brandLogoForJob, BRAND_LOGO_REQUIRED } from './brand-logos.js?v=20261214-brand-sheet01';
 import {PRODUCT,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
 import {artworkSvg,svgDataUri} from './vector.js';
-import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261211-flip01';
+import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261215-sleeve-integrated';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
 export function preflight(job){
@@ -17,8 +17,14 @@ export function preflight(job){
   if(!parts.length||(layout.mode==='both'&&parts.length!==2))issues.push({level:'block',code:'artwork',text:'แบบยังไม่ครบ กรุณาใส่โลโก้และ/หรือข้อความตามโหมดที่เลือก'});
   if(parts.some(p=>!p.asset.vector))issues.push({level:'block',code:'vector',text:'โลโก้ต้องเป็น SVG เวกเตอร์ และข้อความต้องแปลงเป็นเส้นก่อนส่งออกไฟล์ผลิต'});
   if(parts.some(p=>p.kind==='text'&&p.asset.vector&&
-    (p.asset.text!==job.textArtwork?.text||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
+    (p.asset.text!==printableText(job.textArtwork)||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
     issues.push({level:'block',code:'vector',text:'ข้อความหรือช่องไฟไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+  const rowSizes=printableRows(job.textArtwork).map(row=>row.size);
+  if(parts.some(p=>p.kind==='text'&&p.asset.vector&&rowSizes.some((size,i)=>size!==(p.asset.lineSizes?.[i]??100)))){
+    issues.push({level:'block',code:'vector',text:'ขนาดฟอนต์ไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+  }
+  if(parts.some(p=>p.kind==='text')&&textLineCount(job.textArtwork)===3)
+    issues.push({level:'warn',code:'text-lines',text:'ข้อความ 3 บรรทัดอาจเล็กมาก เสี่ยงสกรีนแล้วอ่านยาก กรุณาตรวจตัวอย่างที่ขนาดจริง'});
   const inkCheck=printInkSummary(job);
   if(inkCheck.kind==='review')issues.push({level:'block',code:'inks',text:inkCheck.detail});
   if(job.designReview?.status==='pending')issues.push({level:'block',code:'design',text:'รอ Design ตรวจรายละเอียด กรุณาบันทึกว่าได้รับผลตรวจแล้วก่อนส่งออกไฟล์ผลิต'});
@@ -42,7 +48,7 @@ export function zipFile(entries){
     const name=toBytes(filename),data=toBytes(content),crc=crc32(data);
     const head=new Uint8Array(30+name.length);u32(head,0,0x04034b50);u16(head,4,20);u16(head,6,0x0800);u16(head,8,0);u32(head,14,crc);u32(head,18,data.length);u32(head,22,data.length);u16(head,26,name.length);head.set(name,30);
     local.push(head,data);
-    const cent=new Uint8Array(46+name.length);u32(cent,0,0x02014b50);u16(cent,4,20);u16(cent,6,20);u16(cent,8,0x0800);u32(cent,16,crc);u32(cent,20,data.length);u32(cent,24,data.length);u16(cent,28,name.length);u32(cent,42,offset);cent.set(name,46);central.push(cent);
+    const cent=new Uint8Array(46+name.length);u32(cent,0,0x02014b50);u16(cent,4,20);u16(cent,6,20);u16(cent,8,0x0800);u32(cent,16,crc);u32(cent,20,data.length);u32(cent,24,data.length);u16(cent,28,name.length);u32(cent,38,filename.endsWith('/')?16:0);u32(cent,42,offset);cent.set(name,46);central.push(cent);
     offset+=head.length+data.length;
   }
   const centralLen=central.reduce((n,a)=>n+a.length,0);
@@ -51,12 +57,17 @@ export function zipFile(entries){
 }
 export function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export function downloadText(text,name,type='image/svg+xml'){downloadBlob(new Blob([text],{type}),name);}
-export function exportSvg(job){
+export function createProductionSvgFile(job){
   if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
   const active=activeVariants(job);const variant=active.find(v=>v.id===job.selectedVariant)||active[0];
   if(!variant)throw Error('ยังไม่ได้เลือกสีด้าม');
   const audit=createExportAudit(job,'production-svg',{variantId:variant.id});
-  downloadText(embedSvgExportAudit(artworkSvg(job,variant.id),audit),safeFilename(job.id)+'-'+variant.id+'-1to1.svg');
+  const blob=new Blob([embedSvgExportAudit(artworkSvg(job,variant.id),audit)],{type:'image/svg+xml'});
+  return {blob,name:safeFilename(job.id)+'-'+variant.id+'-1to1.svg',audit};
+}
+export function exportSvg(job){
+  const {blob,name,audit}=createProductionSvgFile(job);
+  downloadBlob(blob,name);
   recordExportAudit(audit);
 }
 export function exportProductionZip(job){
@@ -114,7 +125,7 @@ export function exportDesignReview(job){
   recordExportAudit(audit);
 }
 function brandHeader(job){
-  const logo=brandLogos.get(job.brandId);
+  const logo=brandLogoForJob(job);
   if(!logo)throw Error(BRAND_LOGO_REQUIRED);
   return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" class="brand-img"/>`;
 }
@@ -129,7 +140,7 @@ function printTemplate(job,mode){
   const amount=active.reduce((t,v)=>t+Number(job.variants[v.id].qty||0),0);
   return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${proof?'Customer Proof':'Production Specification'} — ${escapeHtml(job.id)}</title>
 <style>
-@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Tahoma,sans-serif;color:#1d2836;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:white}.sheet{width:210mm;min-height:297mm;padding:6mm 10mm 6mm;position:relative}.top{display:flex;border:1px solid #d5dfe8;border-radius:8px;overflow:hidden;min-height:17mm}.brand{width:64mm;background:#f8fafc;display:flex;align-items:center;justify-content:center;padding:3mm}.brand-img{width:100%;height:17mm;object-fit:contain}.brand-img.custom{max-height:19mm}.brand-wordmark{font-style:italic;font-weight:900;font-size:20pt;color:#132f4b;letter-spacing:-1px}.heading{flex:1;padding:6mm 7mm}.heading strong{font-size:17pt;display:block;letter-spacing:.1px}.heading small{font-size:9pt;color:#63748a}.darkstrip{background:#112f4c;height:2mm}.meta{margin:2mm 0 1mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm}.meta>div{border-bottom:1px solid #e1e6ec;padding:.5mm 0 1mm;font-size:8.3pt}.label{color:#6d7b8c;font-size:8pt;display:block;margin-bottom:1mm}.h{font-weight:800;margin:2mm 0 1mm;font-size:11pt;border-bottom:1px solid #ced9e5;padding-bottom:2mm}.actual{background:#f0f3f6;padding:2mm 5mm;border-radius:5px;text-align:center;min-height:16mm}.actual svg{display:block;margin:4mm auto 2mm;max-width:none;max-height:none}.actual .sz{font-weight:700;font-size:9pt}.actual .remark{font-size:7.4pt;color:#5d7183}.pens{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm}.pen-line{border:1px solid #e2e9f0;border-radius:5px;padding:.7mm 2mm;min-width:0}.pen-photo{position:relative;width:100%;height:9.5mm;display:flex;align-items:center}.pen-photo>img:first-child{width:100%;height:100%;object-fit:contain}.pen-photo .mark-overlay{position:absolute;width:20.5%;height:25%;left:43%;top:38%;display:flex;align-items:center;justify-content:center}.pen-photo .mark-overlay svg{width:100%;height:100%}.pen-name{font-size:7.5pt}.pen-qty{float:right;font-size:7.5pt;color:#64748b}.table{width:100%;border-collapse:collapse;font-size:8pt}.table td,.table th{border-bottom:1px solid #e3e9ee;padding:1.2mm;text-align:left}.table th{background:#eff3f8;color:#38506a}.dot{display:inline-block;width:2.5mm;height:2.5mm;border-radius:3px;margin-right:2mm;border:1px solid #999;vertical-align:middle}.notices{background:#f5f7fa;border-radius:4px;padding:2mm 3mm;font-size:6.8pt;line-height:1.55;color:#405469}.notices div{margin:1mm 0}.signrow{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:2mm}.sign{border:1px solid #cbd5e1;border-radius:4px;min-height:10mm;padding:2mm 3mm;font-size:8pt}.sign .dash{border-bottom:1px solid #a9b6c6;margin:3mm 5mm 1mm}.foot{position:absolute;bottom:6mm;left:10mm;right:10mm;display:flex;justify-content:space-between;border-top:1px solid #dce4ec;padding-top:2mm;color:#718096;font-size:7pt}button{position:fixed;right:18px;top:15px;padding:12px 18px;background:#0d3762;color:white;border:0;border-radius:6px;cursor:pointer;font:600 14px Arial;z-index:10}@media print{button,#proof-status{display:none}.sheet{page-break-after:always}}
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Tahoma,sans-serif;color:#1d2836;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:white}.sheet{width:210mm;min-height:297mm;padding:6mm 10mm 6mm;position:relative}.top{display:flex;border:1px solid #d5dfe8;border-radius:8px;overflow:hidden;min-height:17mm}.brand{width:64mm;height:27mm;align-self:center;flex:none}.brand-img{display:block;width:100%;height:100%;object-fit:contain}.brand-wordmark{font-style:italic;font-weight:900;font-size:20pt;color:#132f4b;letter-spacing:-1px}.heading{flex:1;padding:6mm 7mm}.heading strong{font-size:17pt;display:block;letter-spacing:.1px}.heading small{font-size:9pt;color:#63748a}.darkstrip{background:#112f4c;height:2mm}.meta{margin:2mm 0 1mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm}.meta>div{border-bottom:1px solid #e1e6ec;padding:.5mm 0 1mm;font-size:8.3pt}.label{color:#6d7b8c;font-size:8pt;display:block;margin-bottom:1mm}.h{font-weight:800;margin:2mm 0 1mm;font-size:11pt;border-bottom:1px solid #ced9e5;padding-bottom:2mm}.actual{background:#f0f3f6;padding:2mm 5mm;border-radius:5px;text-align:center;min-height:16mm}.actual svg{display:block;margin:4mm auto 2mm;max-width:none;max-height:none}.actual .sz{font-weight:700;font-size:9pt}.actual .remark{font-size:7.4pt;color:#5d7183}.pens{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm}.pen-line{border:1px solid #e2e9f0;border-radius:5px;padding:.7mm 2mm;min-width:0}.pen-photo{position:relative;width:100%;height:9.5mm;display:flex;align-items:center}.pen-photo>img:first-child{width:100%;height:100%;object-fit:contain}.pen-photo .mark-overlay{position:absolute;width:20.5%;height:25%;left:43%;top:38%;display:flex;align-items:center;justify-content:center}.pen-photo .mark-overlay svg{width:100%;height:100%}.pen-name{font-size:7.5pt}.pen-qty{float:right;font-size:7.5pt;color:#64748b}.table{width:100%;border-collapse:collapse;font-size:8pt}.table td,.table th{border-bottom:1px solid #e3e9ee;padding:1.2mm;text-align:left}.table th{background:#eff3f8;color:#38506a}.dot{display:inline-block;width:2.5mm;height:2.5mm;border-radius:3px;margin-right:2mm;border:1px solid #999;vertical-align:middle}.notices{background:#f5f7fa;border-radius:4px;padding:2mm 3mm;font-size:6.8pt;line-height:1.55;color:#405469}.notices div{margin:1mm 0}.signrow{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:2mm}.sign{border:1px solid #cbd5e1;border-radius:4px;min-height:10mm;padding:2mm 3mm;font-size:8pt}.sign .dash{border-bottom:1px solid #a9b6c6;margin:3mm 5mm 1mm}.foot{position:absolute;bottom:6mm;left:10mm;right:10mm;display:flex;justify-content:space-between;border-top:1px solid #dce4ec;padding-top:2mm;color:#718096;font-size:7pt}button{position:fixed;right:18px;top:15px;padding:12px 18px;background:#0d3762;color:white;border:0;border-radius:6px;cursor:pointer;font:600 14px Arial;z-index:10}@media print{button,#proof-status{display:none}.sheet{page-break-after:always}}
 </style></head><body><button id="proof-print" disabled>Print / Save as PDF</button><p id="proof-status" role="status" hidden></p><main class="sheet"><div class="top"><div class="brand">${brandHeader(job)}</div><div class="heading"><strong>${proof?'ARTWORK FOR '+escapeHtml(String(PRODUCT.printProcess).toUpperCase()):'PRODUCTION SPECIFICATION'}</strong><small>${proof?'CUSTOMER ARTWORK APPROVAL':'TECHNICAL DETAILS / NOT FINAL MACHINE VALIDATION'}</small></div></div><div class="darkstrip"></div>
 <section class="meta"><div><span class="label">Customer Name</span>${escapeHtml(job.customer)||'—'}</div><div><span class="label">Representative</span>${escapeHtml(job.representative)||'—'}</div><div><span class="label">P.O. Number</span>${escapeHtml(job.po)||'—'}</div><div><span class="label">EXT. / Reference</span>${escapeHtml(job.ext)||'—'}</div><div><span class="label">Product / Model</span>${escapeHtml(PRODUCT.name)} — ${escapeHtml(PRODUCT.nib)}</div><div><span class="label">Job / Revision / Date</span>${escapeHtml(job.id)} / Rev.${job.revision} / ${date}</div><div><span class="label">Print Process / Colours</span>${escapeHtml(PRODUCT.printProcess)} / ${escapeHtml(printInkSummary(job).label)}</div><div><span class="label">ด้านที่ต้องการพิมพ์</span>${escapeHtml(printSideLabel(job))}</div><div><span class="label">Sticker / ฉลากสินค้า</span>${escapeHtml(stickerHandlingLabel(job))}</div><div><span class="label">Total Quantity</span>${amount.toLocaleString('en-US')} ด้าม / ${active.length} variants</div></section>
 <h3 class="h">ACTUAL SIZE 1:1 — ARTWORK</h3><div class="actual"><div class="sz">${layout.safe.outerWidth} × ${layout.safe.outerHeight} mm (Maximum Print Area) · Safe ${layout.safe.width} × ${layout.safe.height} mm${layout.safe.verified?'':' (Preview only)'}</div>${actual}<div class="remark">SVG vector area above has real mm dimensions in printed output at 100%. Do not use Fit to Page.</div></div>
@@ -141,7 +152,7 @@ ${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพล�
 }
 export function openPdfPrint(job,mode){
   if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending')throw Error('กำลังเตรียมภาพลอกสติ๊กเกอร์ กรุณารอสักครู่แล้วเปิด PDF อีกครั้ง');
-  if(!brandLogos.get(job.brandId))throw Error(BRAND_LOGO_REQUIRED);
+  if(!brandLogoForJob(job))throw Error(BRAND_LOGO_REQUIRED);
   if(mode==='proof'&&printInkSummary(job).kind==='review')throw Error('ตรวจจำนวนสีและสีหมึกก่อนออก Customer Proof ทางการ · ยังส่งออกฉบับร่างได้');
   const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
   if(mode!=='proof'&&isEngraving(job))throw Error('ยังไม่เปิดไฟล์ผลิต Engraving จนกว่าโรงงานจะยืนยันสเปก');
