@@ -1,4 +1,4 @@
-import {penPlacement,hasFreePlacement,containedPhoto,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
+import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
 import {penQuality,qualityPanel,updateQualityPanel,sampleBarrel} from './quality-check.js';
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide} from './sticker-photo.js?v=20261215-product-layout';
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
@@ -265,16 +265,21 @@ function refreshStickerPhotos(j){
     el.dataset.state=state;el.hidden=state==='original';el.textContent=stickerPhotoMessage(state);
   });
 }
+function croppedPenImage(v,j=job(),side=printSide(j),alt=''){
+  const metrics=photoFrame(v.photoFrame),style=photoStyle(metrics);
+  return `<div class="pen-photo-window" style="--photo-aspect:${style.aspect};--source-width:${style.widthPct}%;--source-left:${style.leftPct}%"><img class="pen-photo${side==='standard'?' pen-photo-flipped':''}" data-photo-frame="${e(JSON.stringify(metrics))}" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="${e(alt)}"></div>`;
+}
 function photoGeometry(photo){
-  const r=photo.getBoundingClientRect();
-  return containedPhoto(r.width,r.height,photo.naturalWidth,photo.naturalHeight);
+  const window=photo.closest?.('.pen-photo-window'),r=(window||photo).getBoundingClientRect(),f=imagePhotoFrame(photo);
+  if(!photo.naturalWidth||!photo.naturalHeight)return null;
+  return containedPhoto(r.width,r.height,f.right-f.left,f.height);
 }
 function syncPenPhotoFrames(){
   const j=job(),f=position(j).safe,overlay=penOverlayFrame(f,PRODUCT.lengthMm,j);
   for(const frame of document.querySelectorAll('.pen-placement-frame')){
-    const photo=frame.closest('.pen-preview')?.querySelector('.pen-photo'),g=photo?photoGeometry(photo):null;
+    const hostEl=frame.closest('.pen-preview'),photo=hostEl?.querySelector('.pen-photo'),g=photo?photoGeometry(photo):null;
     if(!g)continue;
-    const host=frame.closest('.pen-preview').getBoundingClientRect(),rect=photo.getBoundingClientRect();
+    const host=hostEl.getBoundingClientRect(),rect=(photo.closest?.('.pen-photo-window')||photo).getBoundingClientRect();
     frame.style.width=g.width*overlay.widthPct/100+'px';
     frame.style.left=rect.left-host.left+g.x+g.width/2+'px';
     frame.style.top=rect.top-host.top+g.y+g.height/2+'px';
@@ -284,7 +289,7 @@ function syncPenPhotoFrames(){
 }
 function areaKey(j){
   const centre=artworkCentre(position(j),j);
-  return JSON.stringify([j.productId,j.selectedVariant,printSide(j),stickerHandling(j),PRODUCT.lengthMm,centre.x,centre.y]);
+  return JSON.stringify([j.productId,j.selectedVariant,printSide(j),stickerHandling(j),PRODUCT.lengthMm,PRODUCT.variants.find(v=>v.id===j.selectedVariant)?.photoFrame,centre.x,centre.y]);
 }
 function areaReference(j){
   const p=position(j),a=j.autoPrintArea;
@@ -306,7 +311,7 @@ function refreshAutoArea(save=true){
   const photo=document.querySelector('.pen-side-figure[data-pen-side="'+printSide(j)+'"] .pen-photo')||
     [...document.querySelectorAll('[data-sticker-photo]')].find(el=>el.dataset.stickerPhoto===v.id);
   if(photo?.complete&&photo.naturalWidth){
-    const a=detectPhotoArea(photo,PRODUCT.lengthMm,artworkCentre(p,j),photo.classList.contains('pen-photo-flipped'));
+    const a=detectPhotoArea(photo,PRODUCT.lengthMm,artworkCentre(p,j),photo.classList.contains('pen-photo-flipped'),v.photoFrame);
     const result=a?{...a,key:areaKey(j)}:null;
     if(JSON.stringify(result)!==JSON.stringify(j.autoPrintArea||null)){
       j.autoPrintArea=result;if(save)persist();
@@ -323,7 +328,7 @@ function pen(v,small=false,side=printSide(job())){
   const interactive=showArtwork&&!small&&view==='editor'&&step===3&&studioMode==='product';
   const label=PRINT_SIDE_OPTIONS.find(option=>option.value===side).label;
   return `<div class="pen-preview ${small?'mini':''}" role="img" aria-label="${e(label)} · สี ${e(v.name)}">
-    <img class="pen-photo${side==='standard'?' pen-photo-flipped':''}" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="">
+    ${croppedPenImage(v,j,side)}
     ${showArtwork?`<div class="pen-placement-frame" style="width:${overlay.widthPct}%;aspect-ratio:${overlay.aspect};--placement-x:${overlay.shiftXPct}%;--placement-y:${overlay.shiftYPct}%;--safe-top:${frame.y/frame.outerHeight*100}%;--safe-bottom:${frame.margins.bottom/frame.outerHeight*100}%;--safe-left:${frame.x/frame.outerWidth*100}%;--safe-right:${frame.margins.right/frame.outerWidth*100}%" ${interactive?'data-drag-area="pen" title="ลาก Artwork อิสระทั้งแนวนอนและแนวตั้ง"':''}><img class="pen-mark" src="${svgDataUri(artworkSvg(j,v.id))}" alt="Artwork" draggable="false"></div>`:''}
   </div>`;
 }
@@ -484,10 +489,10 @@ function completeOtherDepartment(j,explicit=false){
 function productColourGallery(j){
   const selected=activeVariants(j),all=PRODUCT.variants;
   return `<section class="product-colour-gallery" aria-labelledby="product-colour-title">
-    <div class="product-colour-heading"><h4 id="product-colour-title">ภาพตัวอย่างสีด้าม</h4><span>${selected.length} / ${all.length} สีที่เลือก</span></div>
+    <div class="product-colour-heading"><h4 id="product-colour-title">ภาพตัวอย่างสีด้าม · ${PRODUCT.lengthMm} mm${PRODUCT.previewOnly&&!PRODUCT.lengthSource?' (อ้างอิง)':''}</h4><span>${selected.length} / ${all.length} สีที่เลือก</span></div>
     <div class="product-colour-grid">
       ${all.map(v=>`<figure class="product-colour-tile${j.variants?.[v.id]?.enabled?' is-selected':''}">
-        <img class="${printSide(j)==='standard'?'pen-photo-flipped':''}" data-sticker-photo="${e(v.id)}" src="${jobPhoto(v,j)}" alt="${e(v.name)}">
+        ${croppedPenImage(v,j,printSide(j),v.name)}
         <figcaption>${e(variantDisplayName(v))}${v.sourceCode&&!v.sku?'<small>รอยืนยันรหัส</small>':''}</figcaption>
       </figure>`).join('')}
     </div>
@@ -541,7 +546,7 @@ function productStep(){
           ${`<div class="product-spec-item product-length"><dt>${icon('pen',19)}<label for="product-length-mm">ความยาวปากกา (mm)</label></dt><dd><input id="product-length-mm" data-product-length type="number" inputmode="decimal" min="1" max="500" step="0.1" placeholder="ระบุขนาดจริง" value="${selected.previewOnly&&!selected.lengthSource?'':e(selected.lengthMm)}"><button type="button" class="outline-btn product-length-save" data-action="save-product-length">จำขนาด</button><small data-product-length-note>${selected.lengthSource==='manual'?'ขนาดที่ระบุ · จำไว้ตามรุ่นในเบราว์เซอร์':selected.previewOnly?'รอยืนยันขนาดจริง':'ค่าจาก Product Master'}</small></dd></div>`}
           <div class="product-spec-item product-print-side"><dt>${icon('pen',19)}<span>ตำแหน่งบนตัวด้าม</span></dt><dd>${sideChooser(j)}</dd></div>
           <div class="product-spec-item product-sticker"><dt>${icon('sticker',19)}<label for="sticker-handling">ฉลากสินค้า (Sticker)</label></dt><dd>${select(STICKER_HANDLING_OPTIONS,stickerHandling(j),'id="sticker-handling" data-sticker-handling="1"')}</dd></div>
-        </dl>${stickerStatus(j)}${engraving||verified||selected.previewOnly?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${selected.previewOnly?'ใช้จัดวางและส่งออกฉบับร่างได้ · รอยืนยันสเปกพิมพ์':engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
+        </dl>${stickerStatus(j)}${engraving||verified||selected.previewOnly?`<p class="product-spec-status ${verified?'spec-verified':'spec-review'}">${icon(verified?'check':'alert',18)}<span>${selected.previewOnly?'ขนาดอ้างอิงจากการจัดวาง · ส่งออกได้ทันที':engraving?'Engraving: ขนาดตัวอย่างเท่านั้น ต้องให้โรงงานยืนยันสเปก':'ยืนยันสเปกแล้ว'}</span></p>`:''}`
         :byBrand.length?'<p class="product-spec-empty">เลือกรุ่นเพื่อดูสเปกสินค้า</p>':`<p class="product-spec-empty">แบรนด์นี้ยังไม่มี Product Master กรุณาเพิ่มที่หน้าคลังสินค้า / Admin ก่อน</p><button type="button" class="outline-btn" data-action="go-view" data-view="library">ไปเพิ่มสินค้า</button>`}
       </section>
     </div>
@@ -699,7 +704,7 @@ function studioPreview(j,focused){
         <div class="auto-area-bar"><span>Auto Print Area</span><strong data-area-reference>${e(areaReference(j))}</strong><small data-area-position>${e(areaPosition(j))}</small></div>
         <div class="large-product studio-pen">${['barrel','barrel-standard'].includes(f.locationId)?printSideComparison(j,focused):`<div class="pen-scale-wrap">${scaleRuler(PRODUCT.lengthMm,20,'ไม้บรรทัดความยาวด้าม (ภาพขยาย)')}${pen(focused)}</div>`}</div>
       </div>`}
-    <div class="studio-preview-caption">${PRODUCT.previewOnly?'ภาพและขนาดสำหรับจัดวาง · รอยืนยันสเปกพิมพ์':physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
+    <div class="studio-preview-caption">${PRODUCT.previewOnly?'ภาพและขนาดสำหรับจัดวาง · ปรับตามความยาวที่ระบุ':physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
   </section>`;
 }
 function studioInspector(j,mode){
@@ -1209,7 +1214,7 @@ app.addEventListener('click',async ev=>{
     if(action==='save-product-length'){
       const input=document.querySelector('[data-product-length]');
       if(!input||!setJobProductLength(j,input.value)){notify('ระบุความยาว 1–500 mm',true);input?.focus();return;}
-      if(j.printAreaOverride&&!validPrintArea(j.printAreaOverride,PRODUCT))delete j.printAreaOverride;normalizePlacement(j);afterCritical();notify('บันทึกความยาวสำหรับรุ่นนี้แล้ว');return;
+      if(j.printAreaOverride&&!validPrintArea(j.printAreaOverride,PRODUCT))delete j.printAreaOverride;delete j.autoPrintArea;normalizePlacement(j);afterCritical();notify('บันทึกความยาวสำหรับรุ่นนี้แล้ว');return;
     }
     if(action==='open-job'){jobIndex=Number(btn.dataset.id);activateJobProduct(job());pendingBrand='';step=2;view='editor';persist();render();return;}
     if(action==='duplicate-job'){const source=jobs[Number(btn.dataset.id)];const cloned=structuredClone(source);cloned.id=newJob().id;cloned.createdAt=new Date().toISOString();cloned.modifiedAt=cloned.createdAt;cloned.status='Draft';cloned.customerApproved=false;cloned.approvedAt=null;cloned.ackNotes=false;cloned.revision=1;jobs.unshift(cloned);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('สร้างสำเนา Artwork แล้ว');return;}

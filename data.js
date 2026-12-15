@@ -7,12 +7,12 @@ export const PRODUCT = {
   name:'Quantum 341224 / 0.5 mm', printProcess:'Silkscreen',
   lengthMm:140, printWidthMm:28.3, printHeightMm:4.5,
   variants:[
-    {id:'sky',name:'ฟ้า',en:'Sky Blue',swatch:'#39C4E5',photo:'assets/pen-sky.webp'},
-    {id:'pink',name:'ชมพู',en:'Pink',swatch:'#F49DC1',photo:'assets/pen-pink.webp'},
-    {id:'yellow',name:'เหลือง',en:'Yellow',swatch:'#F7D534',photo:'assets/pen-yellow.webp'},
-    {id:'mint',name:'เขียวมิ้นท์',en:'Mint Green',swatch:'#78D1A2',photo:'assets/pen-mint.webp'},
-    {id:'purple',name:'ม่วง',en:'Purple',swatch:'#B49AE2',photo:'assets/pen-purple.webp'},
-    {id:'black',name:'ดำ',en:'Black',swatch:'#344050',photo:'assets/pen-black.webp'}
+    {id:'sky',name:'ฟ้า',en:'Sky Blue',swatch:'#39C4E5',photo:'assets/pen-sky.webp',photoFrame:{width:970,height:151,left:18,right:952}},
+    {id:'pink',name:'ชมพู',en:'Pink',swatch:'#F49DC1',photo:'assets/pen-pink.webp',photoFrame:{width:970,height:151,left:18,right:952}},
+    {id:'yellow',name:'เหลือง',en:'Yellow',swatch:'#F7D534',photo:'assets/pen-yellow.webp',photoFrame:{width:970,height:151,left:18,right:952}},
+    {id:'mint',name:'เขียวมิ้นท์',en:'Mint Green',swatch:'#78D1A2',photo:'assets/pen-mint.webp',photoFrame:{width:970,height:151,left:18,right:952}},
+    {id:'purple',name:'ม่วง',en:'Purple',swatch:'#B49AE2',photo:'assets/pen-purple.webp',photoFrame:{width:970,height:151,left:18,right:952}},
+    {id:'black',name:'ดำ',en:'Black',swatch:'#344050',photo:'assets/pen-black.webp',photoFrame:{width:970,height:151,left:16,right:952}}
   ]
 };
 export const STICKER_HANDLING_OPTIONS=Object.freeze([
@@ -132,7 +132,7 @@ const smoothProduct={
   lengthMm:DEMO_PRODUCT.lengthMm,printWidthMm:DEMO_PRODUCT.printWidthMm,printHeightMm:DEMO_PRODUCT.printHeightMm,
   previewOnly:true,verified:false,
   variants:smoothVariants.map(variant=>({
-    ...variant,photo:'assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v002.webp',
+    ...variant,photo:'assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v002.webp',photoFrame:{width:1300,height:202,left:0,right:1300},
   })),
 };
 export function savedProductMasters(){
@@ -151,13 +151,15 @@ export function productDisplayName(product){
 // Upgrade only the exact previously bundled SMOOTH asset references, never local
 // replacement photos or a saved job's print dimensions, colour selection or artwork.
 export function refreshProductPhotos(product){
-  if(product?.id!=='QTM-314231')return product;
-  const variants=product.variants?.map(v=>{
-    const old='assets/products/quantum/QTM-314231/qtm_314231_'+v.id+'_side_web_v001.webp';
-    const current=smoothProduct.variants.find(item=>item.id===v.id);
-    if(!current)return v;
-    const next=v.photo===old?{...v,photo:current.photo}:v;
-    return !next.sourceCode&&current.sourceCode?{...next,sourceCode:current.sourceCode}:next;
+  if(!product?.variants)return product;
+  const current=GENERATED_PRODUCTS.find(p=>p.id===product.id)||(product.id==='QTM-314231'?smoothProduct:product.id==='QTM-341224'?DEMO_PRODUCT:null);
+  const variants=product.variants.map(v=>{
+    const match=current?.variants.find(item=>item.id===v.id);
+    if(!match)return v;
+    const old=product.id==='QTM-314231'?'assets/products/quantum/QTM-314231/qtm_314231_'+v.id+'_side_web_v001.webp':null;
+    const sameAsset=v.photo===old||v.photo?.split('?')[0]===match.photo?.split('?')[0];
+    if(!sameAsset)return v;
+    return {...v,photo:match.photo,photoFrame:match.photoFrame||v.photoFrame,...(!v.sourceCode&&match.sourceCode?{sourceCode:match.sourceCode}:{})};
   });
   return {...product,variants};
 }

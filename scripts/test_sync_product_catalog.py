@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from PIL import Image
-from sync_product_catalog import build, parse_variant
+from sync_product_catalog import build, parse_variant, photo_frame
 
 
 class CatalogTest(unittest.TestCase):
@@ -39,6 +39,18 @@ class CatalogTest(unittest.TestCase):
                     with Image.open(root/v["photo"].split("?")[0]) as img:
                         self.assertEqual(img.size, (1300, 202))
                         self.assertEqual(img.mode, "RGBA")
+                        frame=v["photoFrame"]
+                        self.assertEqual(frame["width"],1300)
+                        self.assertEqual(frame["right"]-frame["left"],360)
+
+    def test_photo_bounds_ignore_transparent_and_white_padding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for mode, bg in [("RGBA",(0,0,0,0)),("RGB",(255,255,255))]:
+                path=Path(temp)/f"{mode}.png"
+                image=Image.new(mode,(1300,202),bg)
+                image.paste((80,120,180),(95,50,1203,150))
+                image.save(path)
+                self.assertEqual(photo_frame(path),dict(width=1300,height=202,left=95,right=1203))
 
     def test_actual_source_patterns(self):
         for file, key, sku in [
