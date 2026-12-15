@@ -13,7 +13,7 @@ import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './co
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
-import {sleeveWorkspace,initSleeve} from './sleeve-studio.js?v=20261214-sleeve-font01';
+import {sleeveWorkspace,initSleeve,disposeSleeve} from './sleeve-studio.js?v=20261215-packaging01';
 import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
@@ -21,7 +21,7 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-brand-
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261214-brand-sheet01';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-brand-sheet01';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261214-converter02';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261215-packaging01';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -866,6 +866,7 @@ function logoDropOverlay(){
   return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
 }
 function render(){
+  disposeSleeve();
   logoDragDepth=0;
   applyVisualTheme();
   document.querySelectorAll('[data-studio-disclosure]').forEach(panel=>{
@@ -873,11 +874,11 @@ function render(){
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='sleeve'?sleeveWorkspace():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='sleeve'?sleeveWorkspace(job()):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   if(view==='editor'&&step===3)updateLineMeasurements();
   if(view==='converter')bindConverter(app.querySelector?.('[data-file-converter]'));
-  if(view==='sleeve')initSleeve(app.querySelector?.('[data-sleeve-workspace]'));
+  if(view==='sleeve')initSleeve(app.querySelector?.('[data-sleeve-workspace]'),job());
   const currentJob=job();
   const previews=[...app.querySelectorAll?.('[data-sheet-preview]')||[]];
   if(view==='editor'&&currentJob.stickerHandling==='remove'){

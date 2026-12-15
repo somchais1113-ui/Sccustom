@@ -48,7 +48,7 @@ export function zipFile(entries){
     const name=toBytes(filename),data=toBytes(content),crc=crc32(data);
     const head=new Uint8Array(30+name.length);u32(head,0,0x04034b50);u16(head,4,20);u16(head,6,0x0800);u16(head,8,0);u32(head,14,crc);u32(head,18,data.length);u32(head,22,data.length);u16(head,26,name.length);head.set(name,30);
     local.push(head,data);
-    const cent=new Uint8Array(46+name.length);u32(cent,0,0x02014b50);u16(cent,4,20);u16(cent,6,20);u16(cent,8,0x0800);u32(cent,16,crc);u32(cent,20,data.length);u32(cent,24,data.length);u16(cent,28,name.length);u32(cent,42,offset);cent.set(name,46);central.push(cent);
+    const cent=new Uint8Array(46+name.length);u32(cent,0,0x02014b50);u16(cent,4,20);u16(cent,6,20);u16(cent,8,0x0800);u32(cent,16,crc);u32(cent,20,data.length);u32(cent,24,data.length);u16(cent,28,name.length);u32(cent,38,filename.endsWith('/')?16:0);u32(cent,42,offset);cent.set(name,46);central.push(cent);
     offset+=head.length+data.length;
   }
   const centralLen=central.reduce((n,a)=>n+a.length,0);
