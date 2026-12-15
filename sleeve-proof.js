@@ -27,8 +27,18 @@ body{font:12px Arial,Tahoma,sans-serif;margin:0;color:#171c24;background:#edf1f6
 .ink{display:inline-flex;align-items:center;gap:5px}
 .ink i{display:inline-block;width:4mm;height:4mm;border:1px solid #a7b1bd}
 .foot{margin:3mm 0 0;color:#506070;font-size:10px}
+.draft-stamp{margin:0 0 3mm;padding:1.3mm 3mm;text-align:center;background:#fff3e3;color:#734215;border:1px solid #d5a66c;font-weight:bold}
+.sheet-preview{background:white;overflow:hidden}
+.sheet-preview .sheet{margin:0}
 @media print{.toolbar{display:none}.sheet{margin:0}}
 `;
+
+const printControls=`<div class="toolbar"><button id="print-sleeve-proof" disabled>พิมพ์ / บันทึก PDF</button><span>เลือก Actual Size / 100% ในหน้าพิมพ์</span></div>`;
+const printScript=`<script>
+  const print=document.getElementById('print-sleeve-proof');
+  Promise.allSettled(Array.from(document.images,image=>image.decode())).then(()=>{print.disabled=false;});
+  print.addEventListener('click',()=>window.print());
+</script>`;
 
 function inks(spec,palette){
   if(spec.color.mode==='CMYK'){
@@ -38,17 +48,20 @@ function inks(spec,palette){
   return spec.color.references.map((name,index)=>({name,color:palette[index]||(index===0?spec.color.preview:null)}));
 }
 
-export function sleeveProofMarkup({spec,metadata,logo,artwork,palette=[]}){
+export function sleeveProofMarkup({spec,metadata,logo,artwork,palette=[]},mode='customer'){
   const {customer,representative,po,ext,process,jobId}=metadata;
+  const isPreview=mode==='preview',isDraft=mode==='draft';
+  const documentType=isDraft?'Draft Proof':'Customer Proof';
   const proofWidth=spec.flat.width+2*spec.flat.bleed+22;
   const proofHeight=spec.flat.height+2*spec.flat.bleed+22;
   const scale=Math.min(1,196/proofWidth,170/proofHeight);
   const field=(label,value)=>`<div><b>${label}</b><span>${e(value||'—')}</span></div>`;
   const samples=inks(spec,palette);
-  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>Customer Proof · ${e(jobId||'ปลอกสวมกล่อง')}</title>
-  <style>${sheetStyles}</style></head><body><div class="toolbar"><button id="print-sleeve-proof" disabled>พิมพ์ / บันทึก PDF</button><span>เลือก Actual Size / 100% ในหน้าพิมพ์</span></div>
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${documentType} · ${e(jobId||'ปลอกสวมกล่อง')}</title>
+  <style>${sheetStyles}</style></head><body${isPreview?' class="sheet-preview"':''}>${isPreview?'':printControls}
   <main class="sheet">
-    <header class="head"><div>${logo?`<img src="${e(logo.url)}" alt="${e(logo.name)}">`:'<strong>SCCUSTOM</strong>'}</div><div class="heading"><div><strong>ARTWORK FOR ${e(process.toUpperCase())}</strong><small>Box sleeve · Customer proof ${e(jobId||'')}</small></div></div></header>
+    ${isDraft?'<p class="draft-stamp">DRAFT · ฉบับร่างสำหรับตรวจแบบ</p>':''}
+    <header class="head"><div>${logo?`<img src="${e(logo.url)}" alt="${e(logo.name)}">`:'<strong>SCCUSTOM</strong>'}</div><div class="heading"><div><strong>ARTWORK FOR ${e(process.toUpperCase())}</strong><small>Box sleeve · ${documentType} ${e(jobId||'')}</small></div></div></header>
     <section class="meta">
       ${field('Customer Name',customer)}${field('Representative',representative)}
       ${field('P.O.#',po)}${field('EXT.#',ext)}
@@ -64,15 +77,11 @@ export function sleeveProofMarkup({spec,metadata,logo,artwork,palette=[]}){
       <div><b>Paper</b> ${e([spec.paper.type,spec.paper.texture,spec.paper.code,`${spec.paper.weightGsm} g/m²`].filter(Boolean).join(' · '))}</div>
     </section>
     <p class="foot">ภาพและแถบสีในใบปรู๊ฟเป็น RGB สำหรับตรวจแบบ ใช้ค่าสีที่ระบุเพื่อเทียบหมึกพิมพ์</p>
-  </main><script>
-    const print=document.getElementById('print-sleeve-proof');
-    Promise.allSettled(Array.from(document.images,image=>image.decode())).then(()=>{print.disabled=false;});
-    print.addEventListener('click',()=>window.print());
-  </script></body></html>`;
+  </main>${isPreview?'':printScript}</body></html>`;
 }
 
-export function openSleeveProof(plan){
-  const url=URL.createObjectURL(new Blob([sleeveProofMarkup(plan)],{type:'text/html;charset=utf-8'}));
+export function openSleeveProof(plan,mode){
+  const url=URL.createObjectURL(new Blob([sleeveProofMarkup(plan,mode)],{type:'text/html;charset=utf-8'}));
   const popup=window.open(url,'_blank');
   if(!popup){URL.revokeObjectURL(url);throw Error('อนุญาตให้เว็บเปิดหน้าปรู๊ฟในแท็บใหม่');}
   popup.opener=null;
