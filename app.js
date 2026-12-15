@@ -201,11 +201,12 @@ function documentBrandHint(j){
 function aiAssistMenu(){
   const th=currentLanguage()==='th';
   return `<details class="ai-assist" data-ai-assist>
-    <summary class="ai-assist-trigger" aria-label="AI Assisted" title="AI Assisted">
+    <summary class="ai-assist-trigger" aria-label="Chang•Bird" title="Chang•Bird">
       <span class="ai-mascot" aria-hidden="true"><span class="ai-mascot-sprite"></span></span>
+      <svg class="ai-mascot-alpha-defs" aria-hidden="true" width="0" height="0" focusable="false"><defs><filter id="chang-bird-alpha" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.2" intercept="-0.2"/></feComponentTransfer></filter></defs></svg>
     </summary>
-    <section class="ai-assist-panel" aria-label="AI Assisted">
-      <div class="ai-assist-heading"><strong>AI Assisted</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
+    <section class="ai-assist-panel" aria-label="Chang•Bird">
+      <div class="ai-assist-heading"><strong>Chang•Bird</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-chat">${icon('message',19)}</span><b>Google Chat</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-gmail">${icon('mail',19)}</span><b>Gmail</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-other">${icon('layers',19)}</span><b>${th?'บริการอื่น ๆ':'Other services'}</b><small>${th?'เร็ว ๆ นี้':'Coming soon'}</small></div>
