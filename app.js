@@ -24,6 +24,7 @@ import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
+import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting} from './chang-bird.js?v=20261215-chang-bird-30';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -198,15 +199,17 @@ function documentBrandHint(j){
   if(brandLogoForJob(j))return '';
   return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ใช้ชื่อแบรนด์ในเอกสารแทน</p>`;
 }
+let lastChangBirdGreeting=-1;
 function aiAssistMenu(){
   const th=currentLanguage()==='th';
   return `<details class="ai-assist" data-ai-assist>
-    <summary class="ai-assist-trigger" aria-label="Chang•Bird" title="Chang•Bird">
+    <summary class="ai-assist-trigger" aria-label="${e(CHANG_BIRD_NAME)}" title="${e(CHANG_BIRD_NAME)}">
       <span class="ai-mascot" aria-hidden="true"><span class="ai-mascot-sprite"></span></span>
       <svg class="ai-mascot-alpha-defs" aria-hidden="true" width="0" height="0" focusable="false"><defs><filter id="chang-bird-alpha" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.2" intercept="-0.2"/></feComponentTransfer></filter></defs></svg>
     </summary>
-    <section class="ai-assist-panel" aria-label="Chang•Bird">
-      <div class="ai-assist-heading"><strong>Chang•Bird</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
+    <section class="ai-assist-panel" aria-label="${e(CHANG_BIRD_NAME)}">
+      <div class="ai-assist-speech" data-chang-bird-speech role="status" aria-live="polite" aria-atomic="true">${e(CHANG_BIRD_GREETINGS[0])}</div>
+      <div class="ai-assist-heading"><strong>${e(CHANG_BIRD_NAME)}</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-chat">${icon('message',19)}</span><b>Google Chat</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-gmail">${icon('mail',19)}</span><b>Gmail</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-other">${icon('layers',19)}</span><b>${th?'บริการอื่น ๆ':'Other services'}</b><small>${th?'เร็ว ๆ นี้':'Coming soon'}</small></div>
@@ -1105,6 +1108,15 @@ function goToStage(next,advance=false){
     );
   }
 }
+// Native details toggle fires for mouse, touch, keyboard and programmatic opening.
+app.addEventListener('toggle',ev=>{
+  const menu=ev.target;
+  if(!menu.matches?.('details[data-ai-assist]')||!menu.open)return;
+  const bubble=menu.querySelector('[data-chang-bird-speech]');
+  if(!bubble)return;
+  lastChangBirdGreeting=nextChangBirdGreeting(lastChangBirdGreeting);
+  bubble.textContent=CHANG_BIRD_GREETINGS[lastChangBirdGreeting];
+},true);
 // Play the landing pose on pointer exit without creating timers that outlive a render.
 app.addEventListener('pointerover',ev=>{
   if(ev.pointerType==='touch')return;

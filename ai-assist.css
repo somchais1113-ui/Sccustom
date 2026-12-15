@@ -1,69 +1,107 @@
-/* Chang•Bird: transparent 4×4 sprite atlas with 16 pose frames and smooth body motion. */
+/* Chang•Bird: 30 registered transparent sprite poses, with continuous motion between frames. */
 .ai-assist{position:relative;flex:none;line-height:1.25}
-.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:82px;height:82px;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer;outline-offset:2px;touch-action:manipulation}
+.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:86px;height:86px;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer;outline-offset:2px;touch-action:manipulation}
 .ai-assist-trigger::-webkit-details-marker{display:none}
 .ai-assist-trigger::marker{content:""}
 .ai-assist-trigger:focus-visible{outline:3px solid #8cbcfb}
 .ai-assist-trigger:hover,.ai-assist[open] .ai-assist-trigger{background:#e61a340a}
 .ai-mascot{display:block;width:100%;height:100%;aspect-ratio:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
-/* Original generated alpha is retained in the WebP. The filter suppresses faint, low-alpha background remnants as it renders. */
 .ai-mascot-alpha-defs{position:absolute;pointer-events:none}
-.ai-mascot-sprite{display:block;width:100%;height:100%;background-image:url("./assets/chang-bird-16-sprite.webp");background-repeat:no-repeat;background-size:400% 400%;background-position:0% 0%;transform-origin:center 87%;filter:url(#chang-bird-alpha);animation:ai-assist-frames 4.455s steps(1,end) infinite,ai-assist-motion 4.455s ease-in-out infinite}
+.ai-mascot-sprite{display:block;width:100%;height:100%;background-image:url("./assets/chang-bird-30-sprite.webp");background-repeat:no-repeat;background-size:600% 500%;background-position:0% 0%;transform-origin:center 87%;filter:url(#chang-bird-alpha);animation:ai-assist-frames 4.357s steps(1,end) infinite,ai-assist-motion 4.357s ease-in-out infinite}
 @keyframes ai-assist-frames{
-  0.00000%{background-position:0.0000% 0.0000%}
-  22.44669%{background-position:33.3333% 0.0000%}
-  24.80359%{background-position:66.6667% 0.0000%}
-  27.16049%{background-position:100.0000% 0.0000%}
-  29.74186%{background-position:0.0000% 33.3333%}
-  32.88440%{background-position:33.3333% 33.3333%}
-  35.12907%{background-position:66.6667% 33.3333%}
-  37.59820%{background-position:0.0000% 33.3333%}
-  40.29181%{background-position:66.6667% 33.3333%}
-  42.98541%{background-position:100.0000% 33.3333%}
-  45.45455%{background-position:0.0000% 66.6667%}
-  48.03591%{background-position:33.3333% 66.6667%}
-  53.42312%{background-position:66.6667% 66.6667%}
-  56.22896%{background-position:100.0000% 66.6667%}
-  58.47363%{background-position:0.0000% 100.0000%}
-  61.84063%{background-position:33.3333% 100.0000%}
-  76.43098%{background-position:66.6667% 100.0000%}
-  79.79798%{background-position:100.0000% 100.0000%}
-  100%{background-position:0.0000% 0.0000%}
+  0.00000%{background-position:0% 0%}
+  20.65641%{background-position:20% 0%}
+  22.21712%{background-position:40% 0%}
+  23.77783%{background-position:60% 0%}
+  25.33854%{background-position:80% 0%}
+  26.89924%{background-position:100% 0%}
+  28.85013%{background-position:0% 25%}
+  30.91577%{background-position:20% 25%}
+  32.63714%{background-position:40% 25%}
+  34.12899%{background-position:60% 25%}
+  36.65366%{background-position:80% 25%}
+  38.14551%{background-position:100% 25%}
+  40.32591%{background-position:0% 50%}
+  42.16204%{background-position:20% 50%}
+  43.76865%{background-position:40% 50%}
+  45.60477%{background-position:60% 50%}
+  49.04751%{background-position:80% 50%}
+  50.88364%{background-position:100% 50%}
+  53.06403%{background-position:0% 75%}
+  54.78540%{background-position:20% 75%}
+  56.50677%{background-position:40% 75%}
+  58.45765%{background-position:60% 75%}
+  60.75281%{background-position:80% 75%}
+  71.08102%{background-position:100% 75%}
+  73.60569%{background-position:0% 100%}
+  75.32706%{background-position:20% 100%}
+  77.04843%{background-position:40% 100%}
+  78.76980%{background-position:60% 100%}
+  80.83544%{background-position:80% 100%}
+  82.78632%{background-position:100% 100%}
+  100%{background-position:0% 0%}
 }
-/* Interpolate the body float, anticipation, hop and soft landing between pose frames. */
 @keyframes ai-assist-motion{
   0%,100%{transform:translateY(0) scale(1)}
-  12%{transform:translateY(-2px) scale(1,1.01)}
-  29%{transform:translateY(0) scale(1)}
-  50%{transform:translateY(-1px) scale(1)}
-  57%{transform:translateY(1px) scale(1.025,.97)}
-  63%{transform:translateY(-6px) scale(.99,1.025)}
-  74%{transform:translateY(-3px) rotate(-1deg)}
-  80%{transform:translateY(1px) scale(1.015,.985)}
-  87%{transform:translateY(0) scale(1)}
-}
+  10%{transform:translateY(-2px) scale(1,1.01)}
+  35%{transform:translateY(0) scale(1)}
+  45%{transform:translateY(-1px) scale(1)}
+  53.06403%{transform:translateY(1px) scale(1.025,.97)}
+  56.50677%{transform:translateY(-3px) scale(.995,1.015)}
+  60.75281%{transform:translateY(-7px) scale(.99,1.025)}
+  73.60569%{transform:translateY(-3px) rotate(-1deg)}
+  77.04843%{transform:translateY(1px) scale(1.015,.985)}
+  80.83544%{transform:translateY(0) scale(1)}
+ }
 @keyframes ai-assist-hover{
-  0%{background-position:33.3333% 66.6667%}
-  18%{background-position:66.6667% 66.6667%}
-  40%{background-position:100% 66.6667%}
-  65%{background-position:0% 100%}
-  100%{background-position:33.3333% 100%}
+  0.00000%{background-position:60% 50%}
+  11.71171%{background-position:80% 50%}
+  23.42342%{background-position:100% 50%}
+  35.13514%{background-position:0% 75%}
+  46.84685%{background-position:20% 75%}
+  58.55856%{background-position:40% 75%}
+  70.27027%{background-position:60% 75%}
+  81.98198%{background-position:80% 75%}
+  100%{background-position:80% 75%}
 }
 @keyframes ai-assist-hover-motion{
   0%{transform:translateY(0)}
-  23%{transform:translateY(1px) scale(1.025,.97)}
-  64%{transform:translateY(-7px) scale(.99,1.02)}
+  31%{transform:translateY(1px) scale(1.02,.98)}
+  72%{transform:translateY(-7px) scale(.99,1.02)}
   100%{transform:translateY(-2px) rotate(-1deg)}
 }
-@keyframes ai-assist-land{0%{background-position:66.6667% 100%}55%,100%{background-position:100% 100%}}
+@keyframes ai-assist-land{
+  0.00000%{background-position:0% 100%}
+  15.51724%{background-position:20% 100%}
+  31.03448%{background-position:40% 100%}
+  46.55172%{background-position:60% 100%}
+  62.06897%{background-position:80% 100%}
+  77.58621%{background-position:100% 100%}
+  100%{background-position:100% 100%}
+}
 @keyframes ai-assist-land-motion{0%{transform:translateY(-2px)}50%{transform:translateY(1px) scale(1.015,.985)}100%{transform:translateY(0)}}
-@keyframes ai-assist-greet{0%,75%{background-position:33.3333% 100%}88%{background-position:66.6667% 100%}100%{background-position:100% 100%}}
+@keyframes ai-assist-greet{
+  0.00000%{background-position:80% 75%}
+  51.96078%{background-position:100% 75%}
+  60.29412%{background-position:0% 100%}
+  66.66667%{background-position:20% 100%}
+  73.03922%{background-position:40% 100%}
+  79.41176%{background-position:60% 100%}
+  86.27451%{background-position:80% 100%}
+  93.13725%{background-position:100% 100%}
+  100%{background-position:100% 100%}
+}
 .ai-assist-trigger:hover .ai-mascot,.ai-assist-trigger:focus-visible .ai-mascot{transform:translateY(-1px) scale(1.06)}
-.ai-assist:not([open]) .ai-assist-trigger:hover .ai-mascot-sprite,.ai-assist:not([open]) .ai-assist-trigger:focus-visible .ai-mascot-sprite{animation:ai-assist-hover .44s steps(1,end) forwards,ai-assist-hover-motion .44s ease-in-out forwards}
-.ai-assist:not([open]) .ai-assist-trigger[data-assist-return]:not(:hover):not(:focus-visible) .ai-mascot-sprite{animation:ai-assist-land .24s steps(1,end),ai-assist-frames 4.455s steps(1,end) .24s infinite,ai-assist-land-motion .24s ease-in-out,ai-assist-motion 4.455s ease-in-out .24s infinite}
-.ai-assist[open] .ai-mascot-sprite{animation:ai-assist-greet .78s steps(1,end),ai-assist-frames 4.455s steps(1,end) .78s infinite,ai-assist-motion 4.455s ease-in-out .78s infinite}
-.ai-assist .ai-assist-trigger:active .ai-mascot-sprite{background-position:33.3333% 100%;animation:none}
+.ai-assist:not([open]) .ai-assist-trigger:hover .ai-mascot-sprite,.ai-assist:not([open]) .ai-assist-trigger:focus-visible .ai-mascot-sprite{animation:ai-assist-hover .555s steps(1,end) forwards,ai-assist-hover-motion .555s ease-in-out forwards}
+.ai-assist:not([open]) .ai-assist-trigger[data-assist-return]:not(:hover):not(:focus-visible) .ai-mascot-sprite{animation:ai-assist-land .29s steps(1,end),ai-assist-frames 4.357s steps(1,end) .29s infinite,ai-assist-land-motion .29s ease-in-out,ai-assist-motion 4.357s ease-in-out .29s infinite}
+.ai-assist[open] .ai-mascot-sprite{animation:ai-assist-greet 1.02s steps(1,end),ai-assist-frames 4.357s steps(1,end) 1.02s infinite,ai-assist-motion 4.357s ease-in-out 1.02s infinite}
+.ai-assist .ai-assist-trigger:active .ai-mascot-sprite{background-position:80% 75%;animation:none}
 .ai-assist-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:12;width:270px;max-width:calc(100vw - 24px);padding:12px;background:#fff;color:#263348;border:1px solid #e7d9df;border-radius:16px;box-shadow:0 14px 42px #3b162744;white-space:normal;text-align:left}
+/* Tail points to the character; keep speech in the existing popover to avoid obscuring the toolbar. */
+.ai-assist-speech{--speech-bg:#fff1f2;--speech-border:#e9bec5;position:relative;margin:0 0 10px;padding:11px 12px;background:var(--speech-bg);border:1px solid var(--speech-border);border-radius:13px;color:#7f2940;font-size:.91rem;font-weight:700;line-height:1.6;overflow-wrap:anywhere;animation:chang-bird-speech-in .22s ease-out both}
+.ai-assist-speech::before{content:"";position:absolute;right:23px;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:var(--speech-bg);border-top:1px solid var(--speech-border);border-left:1px solid var(--speech-border)}
+@keyframes chang-bird-speech-in{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+html[data-theme="dark"] .ai-assist-speech{--speech-bg:#49313d;--speech-border:#765062;color:#ffe2e7}
 .ai-assist-heading{display:grid;gap:3px;padding:4px 4px 11px;border-bottom:1px solid #eee4e8;margin-bottom:5px}
 .ai-assist-heading strong{font-size:1.05rem;color:#8d213e}
 .ai-assist-heading small,.ai-service small{font-size:.73rem;color:#687486;line-height:1.45}
@@ -77,6 +115,6 @@ html[data-theme="dark"] .ai-assist-panel{color:#f9edf4;background:#2d2531;border
 html[data-theme="dark"] .ai-assist-heading{border-color:#594350}
 html[data-theme="dark"] .ai-assist-heading strong{color:#ffadb8}
 html[data-theme="dark"] .ai-assist-heading small,html[data-theme="dark"] .ai-service small{color:#c5b8c3}
-@media(max-width:700px){.ai-assist-trigger{width:54px;height:54px}.ai-assist-panel{right:-100px}}
+@media(max-width:700px){.ai-assist-trigger{width:54px;height:54px}.ai-assist-panel{right:-100px}.ai-assist-speech::before{right:113px}}
 @media(max-width:420px){.editor-page .ribbon-context .ribbon-preview span{display:none}.editor-page .ribbon-context .ribbon-preview{width:44px;padding:5px}.ai-assist-panel{right:-100px}.editor-page .ribbon-job b{max-width:86px}}
-@media(prefers-reduced-motion:reduce){.ai-assist .ai-assist-trigger .ai-mascot-sprite{animation:none!important}.ai-assist .ai-mascot{transition:none;transform:none!important}}
+@media(prefers-reduced-motion:reduce){.ai-assist .ai-assist-trigger .ai-mascot-sprite{animation:none!important}.ai-assist .ai-mascot{transition:none;transform:none!important}.ai-assist-speech{animation:none}}
