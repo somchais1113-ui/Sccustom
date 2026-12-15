@@ -1,7 +1,8 @@
 import {RAR_MAX_MB,conversionFormats,convertProductionFile,fileFormat} from './file-converter.js?v=20261215-rar40';
 import {escapeHtml as escape} from './data.js';
 import {downloadBlob} from './exporter.js';
-import {translateLabel} from './i18n.js?v=20261214-converter02';
+import {translateLabel,currentLanguage} from './i18n.js?v=20261214-converter02';
+import {CHANG_BIRD_NAME,conversionGuidance,mascotMarkup} from './chang-bird.js?v=20261215-chang-bird-50';
 
 import {bindFileDrop,fileDropOverlay,uploadIcon} from './file-drop.js?v=20261215-packaging01';
 
@@ -13,9 +14,27 @@ const formatGroups=[
 const formatNames={svg:'SVG',pdf:'PDF',png:'PNG',jpg:'JPEG',webp:'WebP',plt:'PLT',hpgl:'HPGL'};
 const formatName=format=>formatNames[format]||format.toUpperCase();
 
+function converterGuideBanner(){
+  const lang=currentLanguage(),th=lang==='th',guide=conversionGuidance({},lang);
+  const steps=th?['เลือกไฟล์','เลือกปลายทาง','แปลงไฟล์','ดาวน์โหลด']:['Choose file','Output format','Convert','Download'];
+  return `<section class="chang-bird-converter" data-converter-guide data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
+    <div class="chang-bird-converter-head">
+      <div class="chang-bird-converter-mascot">${mascotMarkup('chang-bird-converter-alpha')}</div>
+      <div class="chang-bird-converter-copy">
+        <strong>${escape(CHANG_BIRD_NAME)}</strong>
+        <p data-converter-guide-text role="status" aria-live="polite" aria-atomic="true">${escape(guide.text)}</p>
+      </div>
+    </div>
+    <ol class="chang-bird-converter-steps" aria-label="${th?'ขั้นตอนแปลงไฟล์':'Conversion steps'}">
+      ${steps.map((label,i)=>`<li data-converter-guide-step="${i+1}" data-state="${i===0?'current':'next'}"${i===0?' aria-current="step"':''}><span aria-hidden="true">${i+1}</span><b>${escape(label)}</b></li>`).join('')}
+    </ol>
+  </section>`;
+}
+
 export function converterPage(){
   return `<main class="content-page converter-page" data-file-converter>
     <div class="page-hero"><div><h1>แปลงไฟล์</h1></div></div>
+    ${converterGuideBanner()}
     <section class="panel converter-workspace" aria-label="เลือกและแปลงไฟล์">
       <div class="converter-drop" data-converter-drop>
         <span class="converter-upload-icon">${uploadIcon}</span>
@@ -70,7 +89,8 @@ export function bindConverter(root){
   const search=root.querySelector('[data-converter-search]');
   const options=root.querySelector('[data-converter-options]');
   const entries=[];
-  let busy=false,preferred='';
+  let busy=false,preferred='',checked=false,rejectedInput=false;
+  const guide=root.querySelector('[data-converter-guide]');
 
   function drawOptions(){
     const available=formatGroups.flatMap(group=>group.formats).filter(format=>
@@ -85,7 +105,20 @@ export function bindConverter(root){
       ).join('')}</ul></section>`;
     }).join('')||`<p class="converter-menu-empty">${translateLabel(available.length?'ไม่พบสกุลไฟล์ที่ค้นหา':'ไฟล์ชุดนี้มีปลายทางต่างกัน เลือกสกุลในแต่ละแถวได้เลย')}</p>`;
   }
+  function drawGuide(){
+    if(!guide)return;
+    const info=conversionGuidance({total:entries.length,ready:entries.filter(e=>e.blob).length,errors:entries.filter(e=>e.error).length,busy,checked,rejected:rejectedInput},currentLanguage());
+    guide.dataset.tone=info.tone;
+    const speech=guide.querySelector('[data-converter-guide-text]');
+    if(speech&&speech.textContent!==info.text)speech.textContent=info.text;
+    for(const item of guide.querySelectorAll('[data-converter-guide-step]')){
+      const n=Number(item.dataset.converterGuideStep);
+      item.dataset.state=n===info.stage?'current':n<info.stage?'done':'next';
+      if(n===info.stage)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current');
+    }
+  }
   function draw(){
+    drawGuide();
     const sources=[...new Set(entries.map(entry=>entry.input))];
     const outputs=[...new Set(entries.map(entry=>entry.output))];
     const selected=entries.length?(outputs.length===1?outputs[0]:''):preferred;
@@ -131,6 +164,8 @@ export function bindConverter(root){
       if(preferred&&!outputs.includes(preferred))alternate.push(file.name);
       entries.push({file,input:format,output:outputs.includes(preferred)?preferred:outputs[0],blob:null,error:''});
     }
+    rejectedInput=rejected.length>0;
+    checked=Boolean(preferred)&&!alternate.length;
     status.textContent=[
       rejected.length?'ไฟล์ไม่รองรับหรือรายการเกิน 12 ไฟล์: '+rejected.join(', '):'',
       alternate.length?'เลือกปลายทางที่รองรับให้กับ '+alternate.join(', '):'',
@@ -154,7 +189,7 @@ export function bindConverter(root){
   options.addEventListener('click',ev=>{
     const button=ev.target.closest('[data-batch-format]');
     if(!button||busy)return;
-    preferred=button.dataset.batchFormat;
+    preferred=button.dataset.batchFormat;checked=true;
     entries.forEach(entry=>selectOutput(entry,preferred));
     search.value='';picker.open=false;status.textContent='';
     draw();
@@ -163,7 +198,7 @@ export function bindConverter(root){
   list.addEventListener('change',ev=>{
     const select=ev.target;
     if(!select.matches('[data-converter-output]')||busy)return;
-    selectOutput(entries[Number(select.dataset.converterOutput)],select.value);
+    selectOutput(entries[Number(select.dataset.converterOutput)],select.value);checked=true;
     status.textContent='';
     draw();
     list.querySelector(`[data-converter-output="${select.dataset.converterOutput}"]`)?.focus();
@@ -172,7 +207,7 @@ export function bindConverter(root){
     const button=ev.target.closest('button');
     if(!button)return;
     if(button.hasAttribute('data-converter-remove')&&!busy){
-      entries.splice(Number(button.dataset.converterRemove),1);
+      entries.splice(Number(button.dataset.converterRemove),1);rejectedInput=false;
       status.textContent='';draw();pick.focus();return;
     }
     if(button.hasAttribute('data-converter-download')){
