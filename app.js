@@ -23,8 +23,8 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-produc
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
-import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting} from './chang-bird.js?v=20261215-chang-bird-30';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261215-chang-bird-50';
+import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261215-chang-bird-50';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -203,18 +203,38 @@ let lastChangBirdGreeting=-1;
 function aiAssistMenu(){
   const th=currentLanguage()==='th';
   return `<details class="ai-assist" data-ai-assist>
-    <summary class="ai-assist-trigger" aria-label="${e(CHANG_BIRD_NAME)}" title="${e(CHANG_BIRD_NAME)}">
-      <span class="ai-mascot" aria-hidden="true"><span class="ai-mascot-sprite"></span></span>
-      <svg class="ai-mascot-alpha-defs" aria-hidden="true" width="0" height="0" focusable="false"><defs><filter id="chang-bird-alpha" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.2" intercept="-0.2"/></feComponentTransfer></filter></defs></svg>
+    <summary class="ai-assist-trigger" aria-label="${e(CHANG_BIRD_NAME)}" title="${e(CHANG_BIRD_NAME)}" aria-describedby="chang-bird-tip">
+      ${mascotMarkup()}
     </summary>
     <section class="ai-assist-panel" aria-label="${e(CHANG_BIRD_NAME)}">
-      <div class="ai-assist-speech" data-chang-bird-speech role="status" aria-live="polite" aria-atomic="true">${e(CHANG_BIRD_GREETINGS[0])}</div>
       <div class="ai-assist-heading"><strong>${e(CHANG_BIRD_NAME)}</strong><small>${th?'ยังไม่ได้เชื่อมต่อบริการ':'Services are not connected yet'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-chat">${icon('message',19)}</span><b>Google Chat</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-gmail">${icon('mail',19)}</span><b>Gmail</b><small>${th?'เตรียมเชื่อมต่อ':'Coming soon'}</small></div>
       <div class="ai-service"><span class="ai-service-icon ai-other">${icon('layers',19)}</span><b>${th?'บริการอื่น ๆ':'Other services'}</b><small>${th?'เร็ว ๆ นี้':'Coming soon'}</small></div>
     </section>
   </details>`;
+}
+function currentBirdGuide(j=job()){
+  const issues=step===3||step===4?preflight(j):[];
+  const checks=step===3&&!issues.some(i=>i.code==='artwork'&&i.level==='block')?penQuality(position(j),{photoArea:j.autoPrintArea?.key===areaKey(j)?j.autoPrintArea:null}):[];
+  return artworkGuidance({stage:step,pendingBrand,hasProduct:Boolean(PRODUCT.id),customer:String(j.customer||'').trim(),representative:String(j.representative||'').trim(),lengthKnown:Boolean(PRODUCT.verified||PRODUCT.lengthSource==='manual'),uploading:logoUploadPending,issues,
+    edgeRisk:checks.some(c=>['Safe Zone','Edge QA'].includes(c.name)&&['warn','fail'].includes(c.state)),
+    smallArtwork:checks.some(c=>c.name==='ความอ่านง่าย'&&c.state==='warn'),
+    selectedColours:activeVariants(j).length,inkReview:step===2&&printInkSummary(j).kind==='review',saveFailed:localSaveState==='failed'},currentLanguage());
+}
+function birdGuideMarkup(j){
+  const guide=currentBirdGuide(j);
+  return `<div class="chang-bird-guide" data-chang-bird-guide data-tone="${guide.tone}">
+    <div class="chang-bird-guide-copy"><strong data-chang-bird-greeting>${e(CHANG_BIRD_NAME)}</strong><span id="chang-bird-tip" data-chang-bird-tip role="status" aria-live="polite" aria-atomic="true">${e(guide.text)}</span></div>
+  </div>`;
+}
+function refreshBirdGuide(){
+  if(view!=='editor'||sleeveEditorActive())return;
+  const bubble=app.querySelector?.('[data-chang-bird-guide]');
+  if(!bubble)return;
+  const text=bubble.querySelector('[data-chang-bird-tip]'),guide=currentBirdGuide();
+  if(text&&text.textContent!==guide.text)text.textContent=guide.text;
+  bubble.dataset.tone=guide.tone;
 }
 function workflowRibbon(){
   const j=job();
@@ -239,6 +259,7 @@ function workflowRibbon(){
         </div>
       </div>
     </div>
+    ${birdGuideMarkup(j)}
     <nav class="workflow-tabs" aria-label="Artwork steps">
     ${WORKFLOW_NAMES.map((name,i)=>{
       const id=WORKFLOW_STAGES[i],done=currentIndex>i&&completed?.has(id);
@@ -1112,7 +1133,7 @@ function goToStage(next,advance=false){
 app.addEventListener('toggle',ev=>{
   const menu=ev.target;
   if(!menu.matches?.('details[data-ai-assist]')||!menu.open)return;
-  const bubble=menu.querySelector('[data-chang-bird-speech]');
+  const bubble=app.querySelector?.('[data-chang-bird-greeting]');
   if(!bubble)return;
   lastChangBirdGreeting=nextChangBirdGreeting(lastChangBirdGreeting);
   bubble.textContent=CHANG_BIRD_GREETINGS[lastChangBirdGreeting];
@@ -1183,7 +1204,7 @@ app.addEventListener('click',async ev=>{
     if(action==='next-step'){goToStage(step===4?3:WORKFLOW_STAGES[WORKFLOW_STAGES.indexOf(step)+1],true);return;}
     if(action==='save'){
       completeOtherDepartment(j);
-      const ok=persist();refreshStudioSave();
+      const ok=persist();refreshStudioSave();refreshBirdGuide();
       if(!ok)return;
       if(!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
       if(!trackerRecord(j,PRODUCT)){notify('บันทึกในเครื่องแล้ว · ระบุ Representative และรุ่นสินค้าก่อนบันทึกเข้าทะเบียนทีม');return;}
@@ -1335,7 +1356,7 @@ app.addEventListener('input',ev=>{
     if(draft)draft[t.dataset.departmentInput]=t.value;
     return;
   }
-  if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);return;}
+  if(t.matches('[data-field]')){j[t.dataset.field]=t.value;changed(false);refreshBirdGuide();return;}
   if(t.matches('[data-text-value]')){
     const rows=textRows(j.textArtwork);
     rows[Number(t.dataset?.textValue||1)-1]=t.value;
@@ -1395,7 +1416,7 @@ app.addEventListener('focusout',ev=>{
   if(!ev.target.matches('[data-department-input]')||ev.relatedTarget?.matches?.('[data-department-input],[data-department-code]'))return;
   completeOtherDepartment(job());
 });
-app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();}},true);
+app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();refreshBirdGuide();}},true);
 app.addEventListener('toggle',ev=>{if(ev.target?.matches?.('[data-quality-scope="pen"]')&&ev.target.open)refreshPenQuality();},true);
 app.addEventListener('change',async ev=>{
   if(ev.target.matches?.('[data-quality-guide],[data-quality-squint]')&&ev.target.closest('[data-quality-scope="pen"]')){
@@ -1539,7 +1560,7 @@ function updateLineMeasurements(){
 }
 function updateLive(){
   const j=job();let found=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0]||PRODUCT.variants[0];if(!found)return;
-  refreshStudioSave();
+  refreshStudioSave();refreshBirdGuide();
   const stageStatus=document.querySelector('[data-studio-status]');
   if(stageStatus){const html=studioStatusMarkup(j);if(stageStatus.dataset.liveMarkup!==html){stageStatus.dataset.liveMarkup=html;stageStatus.innerHTML=html;}}
   const board=document.querySelector('#artboard-image');if(board)board.src=svgDataUri(artworkSvg(j,found.id,-1,{guides:true}));

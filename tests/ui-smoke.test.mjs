@@ -27,6 +27,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/name="brand"|role="radiogroup"/);
   assert.doesNotMatch(app.innerHTML,/data-action="proof"/);
   assert.match(app.innerHTML,/data-action="open-preview"/);
+  assert.match(app.innerHTML,/data-chang-bird-tip role="status"/);
   assert.doesNotMatch(app.innerHTML,/trigger-brand|brand-file/);
   const click=async(action,dataset={})=>{
     const btn={dataset:{action,...dataset}};await listeners.click({preventDefault(){},target:{closest(){return btn;}}});
@@ -242,6 +243,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   await click('go-view',{view:'converter'});
   assert.match(app.innerHTML,/data-file-converter/);
+  assert.match(app.innerHTML,/data-converter-guide-text role="status"/);
+  assert.match(app.innerHTML,/data-converter-guide-step="1" data-state="current" aria-current="step"/);
   assert.match(app.innerHTML,/data-file-drop-overlay/);
   assert.match(app.innerHTML,/<details class="converter-picker" data-converter-picker>/);
   assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp,.rar"/);
