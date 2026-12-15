@@ -62,7 +62,7 @@ export function newJob(){
     inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
     variants:Object.fromEntries(PRODUCT.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},
-    textArtwork:{text:'',family:'Prompt',weight:'700',status:'not-generated',fontFileName:''},fit:94,offsetX:0,offsetY:0,selectedVariant:'sky',ackNotes:false,customerApproved:false,approvedAt:null,
+    textArtwork:{text:'',family:'Prompt',weight:'700',status:'not-generated',fontFileName:''},fit:94,offsetX:0,offsetY:0,selectedVariant:PRODUCT.variants[0].id,ackNotes:false,customerApproved:false,approvedAt:null,
     status:'Draft'
   };
 }
@@ -130,7 +130,7 @@ const smoothProduct={
   lengthMm:DEMO_PRODUCT.lengthMm,printWidthMm:DEMO_PRODUCT.printWidthMm,printHeightMm:DEMO_PRODUCT.printHeightMm,
   previewOnly:true,verified:false,
   variants:smoothVariants.map(variant=>({
-    ...variant,photo:'assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v001.webp',
+    ...variant,photo:'assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v002.webp',
   })),
 };
 export function savedProductMasters(){
@@ -139,10 +139,28 @@ export function savedProductMasters(){
     return Array.isArray(saved)?saved:[];
   }catch{return [];}
 }
+// Names are presentation labels, not IDs; existing jobs and SKU links stay intact.
+export function productDisplayName(product){
+  const code=CATALOG_BRANDS.find(b=>b.name===product?.brand)?.code||'';
+  let model=String(product?.series||product?.model||'').trim().replace(/\s+/g,' ').toUpperCase();
+  if(code&&model.startsWith(code+'-'))model=model.slice(code.length+1).trim();
+  return code&&model?code+'-'+model:model||code;
+}
+// Upgrade only the exact previously bundled SMOOTH asset references, never local
+// replacement photos or a saved job's print dimensions, colour selection or artwork.
+export function refreshProductPhotos(product){
+  if(product?.id!=='QTM-314231')return product;
+  const variants=product.variants?.map(v=>{
+    const old='assets/products/quantum/QTM-314231/qtm_314231_'+v.id+'_side_web_v001.webp';
+    const current=smoothProduct.variants.find(item=>item.id===v.id);
+    return current&&v.photo===old?{...v,photo:current.photo}:v;
+  });
+  return {...product,variants};
+}
 export function productCatalog(){
   const byId=new Map([DEMO_PRODUCT,smoothProduct].map(product=>[product.id,product]));
   for(const product of savedProductMasters()){
-    if(product?.id)byId.set(product.id,product);
+    if(product?.id)byId.set(product.id,refreshProductPhotos(product));
   }
   return [...byId.values()];
 }
@@ -157,7 +175,11 @@ export function useProduct(p){
   for(const key of Object.keys(PRODUCT))delete PRODUCT[key];
   Object.assign(PRODUCT,structuredClone(p));
 }
-export function activateJobProduct(j){const p=j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT;useProduct({...p,printProcess:productionMethod(j,p)});}
+export function activateJobProduct(j){
+  const p=refreshProductPhotos(j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT);
+  if(j.productSpec)j.productSpec=p;
+  useProduct({...p,printProcess:productionMethod(j,p)});
+}
 export function applyProductToJob(j,p){
   if(j.productId!==p.id){j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
   j.productId=p.id;j.productSpec=structuredClone(p);activateJobProduct(j);

@@ -1,14 +1,24 @@
 // SCCUSTOM: reversible, local Clone Stamp preview. Never modifies the source image,
 // artwork geometry, product colour, or production assets. Profile coordinates are
-// in the exact original 970 × 151 px product photos, not scaled UI pixels.
+// in the exact bundled product photos, not scaled UI pixels.
 const QUANTUM_PATCH=Object.freeze({
   width:970,height:151,
   source:Object.freeze([630,26,18,42]),
   target:Object.freeze([649,26,202,42]),
   feather:7
 });
+// Inspected the shared SMOOTH 05 layer registration for all six PSD colours.
+const SMOOTH_PATCH=Object.freeze({
+  width:1300,height:202,
+  source:Object.freeze([810,48,36,60]),
+  target:Object.freeze([878,48,280,60]),
+  feather:7
+});
+const smoothColours=new Set(['sky','pink','green','red','peach','purple']);
 const colours=new Set(['sky','pink','yellow','mint','purple','black']);
 export function stickerPatchProfile(product,variant){
+  if(product?.id==='QTM-314231'&&smoothColours.has(variant?.id)&&
+    variant.photo==='assets/products/quantum/QTM-314231/qtm_314231_'+variant.id+'_side_web_v002.webp')return SMOOTH_PATCH;
   return product?.id==='QTM-341224'&&colours.has(variant?.id)&&
     variant.photo==='assets/pen-'+variant.id+'.webp'?QUANTUM_PATCH:null;
 }
