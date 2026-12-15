@@ -100,7 +100,7 @@ export function printInkSummary(job){
   const layers=known?artInkCount(job):null;
   const valid=counts.length>0&&counts.every(x=>x.valid);
   const details=!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม':!known?'รอตรวจจำนวนสีจากไฟล์เวกเตอร์':layers!==job.inkCount?'ไฟล์เวกเตอร์มี '+layers+' ชั้นสี แต่ตั้งหมึกไว้ '+job.inkCount+' สี':'ตรวจจำนวนชั้นสีกับหมึกที่เลือกแล้ว';
-  if(!valid||!known||layers!==job.inkCount)return {kind:'review',count:null,label:'รอตรวจจำนวนสี',detail:details};
+  if(!valid||!known||layers!==job.inkCount)return {kind:'review',count:null,label:(Number.isInteger(job.inkCount)&&job.inkCount>=1&&job.inkCount<=3?job.inkCount+' สีพิมพ์ (ตั้งไว้)':'ยังไม่ระบุจำนวนสี'),detail:details};
   return {kind:'matched',count:layers,label:layers+' สีพิมพ์',detail:details};
 }
 export function logoSize(job){const {width,height}=position(job);return {width,height};}
@@ -185,7 +185,7 @@ export function activateJobProduct(j){
   useProduct({...p,printProcess:productionMethod(j,p)});
 }
 export function applyProductToJob(j,p){
-  if(j.productId!==p.id){j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
+  if(j.productId!==p.id){delete j.printAreaOverride;j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
   j.productId=p.id;j.productSpec=structuredClone(withRememberedLength(p));activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;

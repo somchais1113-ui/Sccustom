@@ -33,7 +33,7 @@ export function bindFileDrop(root,{zone,input,pick,enabled=()=>true,onFiles}){
     if(!isFileDrag(event)&&!event.dataTransfer?.files?.length)return;
     event.preventDefault();
     depth=0;showDrop(false);
-    if(enabled())onFiles(Array.from(event.dataTransfer.files));
+    if(enabled())onFiles(Array.from(event.dataTransfer.files),event);
   });
   pick.addEventListener('click',()=>input.click());
   input.addEventListener('change',()=>{

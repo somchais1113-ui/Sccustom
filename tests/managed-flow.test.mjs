@@ -9,7 +9,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
-  for(const n of ['package.json','app.js','converter-ui.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
+  for(const n of ['package.json','app.js','converter-ui.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','quality-check.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
     await cp(join(root,n),join(dir,n),{recursive:true});
   }
   const config=join(dir,'config','brand-logos.js');
@@ -51,7 +51,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   for(const [name, model, asset] of [['Elfen','EFN-TEST','test.svg'],['Quantum','QTM-341224','test-quantum.svg']]){
     await change('[data-product-brand]',name);
     const expectedUrl=`https://example.github.io/Sccustom/assets/brand-logos/${asset}`;
-    assert.ok(app.innerHTML.includes(`class="product-brand-logo" src="${expectedUrl}"`));
+    assert.ok(app.innerHTML.includes(`class="ribbon-brand-logo" src="${expectedUrl}"`));
     await change('[data-product]',model);
     assert.equal(JSON.parse(saved).jobs[0].productSpec.brand,name);
     assert.equal(JSON.stringify(JSON.parse(saved).jobs[0].logo),artworkBefore);
