@@ -68,15 +68,15 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   field('Customer Name :',plan.customer,8,45,38,94);
   field('Representative :',plan.representative,106,45,38,96);
   field('P.O.#',plan.po,8,53,14,94);field('EXT.#',plan.ext,106,53,16,96);
-  field('Product :',plan.product,8,61,20,194);
-  field('Size :',plan.complete||plan.size.width?mmLabel(plan.size.width)+' × '+mmLabel(plan.size.height)+' mm':'—',8,69,14,94);
-  field('Sticker :',plan.stickerHandling,106,69,20,96);
+  field('Size :',plan.complete||plan.size.width?mmLabel(plan.size.width)+' × '+mmLabel(plan.size.height)+' mm':'—',8,61,14,94);
+  field('Sticker :',plan.stickerHandling,106,61,20,96);
+  field('Product :',plan.product,8,69,20,194);
   text(plan.engraving?'Production Method :':'Colour Process :',8,78,{size:4.9,weight:700});
   if(plan.engraving)text('Engraving · No ink · Preview only / Factory specification pending',8,85,{size:4.0,max:188});
   const process=plan.process==='Silkscreen'?'Silk Screen':plan.process;
   const groups=plan.inkGroups,groupH=Math.min(7,15/Math.max(1,groups.length));
   groups.forEach((group,i)=>{
-    const y=85+i*groupH, label=groups.length===1?process+' · '+plan.inkCheck.label:group.colors.join(', ');
+    const y=85+i*groupH, label=groups.length===1?process+' · '+plan.inkCheck.label:group.colors.join(', ')+' · '+plan.inkCheck.label;
     text(label,8,y,{size:Math.min(4.4,groupH*.8),max:57});
     const cell=131/Math.max(1,group.inks.length);
     group.inks.forEach((c,j)=>{const x=66+j*cell;const h=Math.min(3.8,groupH*.75);block(x,y-h,10,h,c.hex);box(x,y-h,10,h);text(c.name,x+12,y,{size:Math.min(3.5,groupH*.7),max:cell-13});});
@@ -96,8 +96,10 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
   if(plan.stickerPreviewNote)text(plan.stickerPreviewNote,105,149.5,{size:2.8,color:'#555',align:'center',max:190});
   rows.forEach(row=>{
-    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,row.h-1,row.flipPhoto);
-    if(plan.barrel&&row.art)ctx.drawImage(row.art,px+pw*.406,py+ph*.37,pw*.228,ph*.23);
+    const labelH=Math.min(4.7,row.h*.28);
+    const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,Math.max(1,row.h-labelH),row.flipPhoto);
+    if(plan.barrel&&row.art){const w=pw*(plan.overlay?.widthPct||22.8)/100,h=w/(plan.overlay?.aspect||6);ctx.drawImage(row.art,px+(pw-w)/2,py+(ph-h)/2,w,h);}
+    text(row.label||row.color,105,row.y+row.h-.9,{size:Math.min(2.8,labelH*.65),color:'#263448',weight:600,align:'center',max:174});
   });
   // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
   const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,plan.flipPhoto?'ภาพจำลองพลิกด้าม':'',plan.previewOnly?'รอยืนยันขนาดจริง':format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);

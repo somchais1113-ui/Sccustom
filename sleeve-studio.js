@@ -1,3 +1,5 @@
+import {qualityPanel,updateQualityPanel,contrastRatio} from './quality-check.js';
+import {outlineCatalogText} from './text-outline.js?v=20261214-sleeve-font01';
 import {escapeHtml as e} from './data.js';
 import {parseSafeSvg,fileFromInput} from './vector.js?v=20261214-sleeve-font01';
 import {downloadBlob,downloadText} from './exporter.js?v=20261214-brand-sheet01';
@@ -35,6 +37,22 @@ export function cleanSleeveDraft(draft){
       clean.art={name,data:art.data};
     }
   }
+  clean.faces={};
+  for(const id of Object.keys(FACE_NAMES)){
+    const value=draft.faces?.[id];if(!value||typeof value!=='object')continue;
+    const face={};
+    for(const key of ['logoWidth','logoHeight','logoX','logoY','textHeight','textX','textY']){
+      if(Number.isFinite(value[key]))face[key]=clamp(value[key],-1500,1500,0);
+    }
+    if(typeof value.text==='string')face.text=value.text.slice(0,120).replace(/[\r\n]/g,' ');
+    if(/^#[a-f0-9]{6}$/i.test(value.textColor||''))face.textColor=value.textColor;
+    if(value.logo)face.logo=cleanSleeveDraft({art:value.logo}).art||null;
+    if(value.textOutline&&value.textOutline.text===face.text){
+      const art=cleanSleeveDraft({art:value.textOutline}).art;
+      if(art?.markup)face.textOutline={...art,text:face.text};
+    }
+    clean.faces[id]=face;
+  }
   return clean;
 }
 
@@ -60,6 +78,59 @@ export function sleeveGeometry(spec){
   return {length,width,height,bleed,glue,panels,netHeight:y,canvasWidth:round(length+2*bleed),canvasHeight:round(y+2*bleed)};
 }
 
+const FACE_NAMES={'side-a':'ด้านข้าง A',front:'ด้านหน้า', 'side-b':'ด้านข้าง B',back:'ด้านหลัง'};
+const facePanels=g=>g.panels.filter(p=>p.id!=='glue');
+export function sleeveFaceState(spec,panel){
+  const L=sleeveGeometry(spec).length,H=panel.h;
+  return {logo:null,logoWidth:round(L*.48),logoHeight:round(H*.48),logoX:0,logoY:0,text:'',textHeight:round(Math.min(8,H*.20)),textX:0,textY:round(H*.34),textColor:'#ffffff',...spec.faces?.[panel.id]};
+}
+function boxFor(L,H,w,h,x,y){
+  w=clamp(w,.1,L,L*.48);h=clamp(h,.1,H,H*.48);
+  x=clamp(x,-(L-w)/2,(L-w)/2,0);y=clamp(y,-(H-h)/2,(H-h)/2,0);
+  return {x:round((L-w)/2+x),y:round((H-h)/2+y),w,h,offsetX:x,offsetY:y};
+}
+export function sleeveFaceLayout(spec,panel){
+  const g=sleeveGeometry(spec),f=sleeveFaceState(spec,panel),L=g.length,H=panel.h;
+  const logo=boxFor(L,H,f.logoWidth,f.logoHeight,f.logoX,f.logoY);
+  const vb=String(f.textOutline?.viewBox||'').split(/[ ,]+/).map(Number);
+  const outlined=f.textOutline?.markup&&f.textOutline.text===f.text&&vb.length===4&&vb[2]>0&&vb[3]>0;
+  const textH=clamp(f.textHeight,.1,H,5);
+  const width=outlined?vb[2]/vb[3]*textH:Math.max(textH,[...f.text].length*textH*.65);
+  const scale=Math.min(1,L/width),text=boxFor(L,H,width*scale,textH*scale,f.textX,f.textY);
+  return {f,logo,text,outlined};
+}
+function faceArtMarkup(spec,g){
+  return facePanels(g).map(panel=>{
+    const {f,logo,text,outlined}=sleeveFaceLayout(spec,panel);
+    if(!f.logo&&!f.text)return '';
+    const logoBounds=`x="${logo.x}" y="${logo.y}" width="${logo.w}" height="${logo.h}" preserveAspectRatio="xMidYMid meet"`;
+    const image=f.logo?(f.logo.markup?`<svg ${logoBounds} viewBox="${e(f.logo.viewBox)}" overflow="hidden">${f.logo.markup}</svg>`:`<image ${logoBounds} href="${e(f.logo.data)}"/>`):'';
+    const color=/^#[a-f0-9]{6}$/i.test(f.textColor)?f.textColor:'#ffffff';
+    const lettering=!f.text?'':outlined?`<svg x="${text.x}" y="${text.y}" width="${text.w}" height="${text.h}" viewBox="${e(f.textOutline.viewBox)}" preserveAspectRatio="xMidYMid meet">${f.textOutline.markup.replace(/fill="[^"]*"/g,'fill="'+color+'"')}</svg>`:
+      `<text x="${text.x+text.w/2}" y="${text.y+text.h/2}" text-anchor="middle" dominant-baseline="central" font-family="Arial,Tahoma,sans-serif" font-size="${text.h}" font-weight="700" fill="${color}">${e(f.text)}</text>`;
+    return `<svg data-panel-art="${panel.id}" x="0" y="${panel.y}" width="${g.length}" height="${panel.h}" viewBox="0 0 ${g.length} ${panel.h}" overflow="hidden">${image}${lettering}</svg>`;
+  }).join('');
+}
+export function sleeveQuality(spec){
+  const g=sleeveGeometry(spec),panels=facePanels(g),items=panels.map(p=>({p,...sleeveFaceLayout(spec,p)})),populated=items.filter(i=>i.f.logo||i.f.text);
+  const hasArt=!!spec.art||populated.length>0,rects=populated.flatMap(i=>[...(i.f.logo?[{p:i.p,r:i.logo}]:[]),...(i.f.text?[{p:i.p,r:i.text}]:[])]);
+  const clearance=rects.length?Math.min(...rects.map(({p,r})=>Math.min(r.x,r.y,g.length-r.x-r.w,p.h-r.y-r.h))):null;
+  const overlaps=populated.some(({f,logo:a,text:b})=>f.logo&&f.text&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h);
+  const liveText=items.some(i=>i.f.text&&!i.outlined),raster=items.some(i=>i.f.logo&&!i.f.logo.markup)||!!spec.art&&!spec.art.markup;
+  const ratios=items.filter(i=>i.f.text).map(i=>contrastRatio(i.f.textColor,displayColor(spec))).filter(x=>x!==null);
+  const low=ratios.length?Math.min(...ratios):null;
+  return [
+    {name:'Artwork',state:hasArt?'pass':'fail',detail:hasArt?`${populated.length} ด้านมี Logo/Text แยก${spec.art?' + ภาพแบบคลี่':''}`:'ยังไม่ได้วาง Artwork'},
+    {name:'Safe Zone / Edge QA',state:clearance===null?'unknown':clearance>=2?'pass':'warn',detail:clearance===null?'รูปแบบคลี่ต้องตรวจขอบด้วยตา':`ระยะถึงขอบด้านต่ำสุด ${Math.max(0,clearance).toFixed(2)} mm · เกณฑ์เตือนทดลอง 2 mm`},
+    {name:'Logo / Text',state:!populated.length?'unknown':overlaps?'warn':'pass',detail:overlaps?'กรอบ Logo และ Text ซ้อนกันบางด้าน · ตรวจด้วยตา':'ไม่พบกรอบ Logo และ Text ซ้อนกัน'},
+    {name:'Bleed',state:g.bleed>=3?'pass':'warn',detail:`ตัดตก ${g.bleed} mm · ยืนยันกับโรงพิมพ์`},
+    {name:'Contrast',state:low===null||spec.art?'unknown':low>=3?'pass':'warn',detail:low===null||spec.art?'ตรวจสีบนภาพจริง':`ประมาณ ${low.toFixed(1)}:1 จากสีพื้นและข้อความ`},
+    {name:'ไฟล์ผลิต',state:!hasArt?'unknown':liveText||raster?'warn':'pass',detail:liveText?'แปลงข้อความแต่ละด้านเป็น Outline ก่อนส่ง SVG ผลิต':raster?'ตรวจความละเอียด Raster / separations':'องค์ประกอบเป็นเวกเตอร์ · ตรวจแยกสีและวัสดุอีกครั้ง'},
+  ];
+}
+export function sleeveHasLiveText(spec){
+  return facePanels(sleeveGeometry(spec)).some(p=>{const v=sleeveFaceLayout(spec,p);return v.f.text&&!v.outlined;});
+}
 function channels(spec){return ['c','m','y','k'].map(key=>clamp(spec[key],0,100,0));}
 function displayColor(spec){
   if(spec.mode==='PMS')return /^#[a-f0-9]{6}$/i.test(spec.spotPreview)?spec.spotPreview:initial.spotPreview;
@@ -68,7 +139,7 @@ function displayColor(spec){
 }
 export function printSpec(spec){
   const g=sleeveGeometry(spec);
-  return {type:spec.style==='sleeve'?'four-panel-sleeve':'three-panel-wrap',units:'mm',dimensions:{width:g.width,length:g.length,height:g.height},flat:{width:g.length,height:g.netHeight,bleed:g.bleed,glue:g.glue,panels:g.panels},artwork:{width:+spec.artWidth,height:+spec.artHeight,offsetX:+spec.offsetX,offsetY:+spec.offsetY,file:spec.art?.name||null},color:spec.mode==='PMS'?{mode:'PMS',references:spec.pms.split(/[,\n]+/).map(v=>v.trim()).filter(Boolean),preview:displayColor(spec)}:{mode:'CMYK',percent:channels(spec),preview:displayColor(spec)},paper:{type:spec.stock,texture:spec.texture,code:spec.stockCode,weightGsm:+spec.gsm},review:'Confirm fit, stock grain, fold compensation, bleed and ink separations with the printer.'};
+  return {type:spec.style==='sleeve'?'four-panel-sleeve':'three-panel-wrap',units:'mm',dimensions:{width:g.width,length:g.length,height:g.height},flat:{width:g.length,height:g.netHeight,bleed:g.bleed,glue:g.glue,panels:g.panels},artwork:{width:+spec.artWidth,height:+spec.artHeight,offsetX:+spec.offsetX,offsetY:+spec.offsetY,file:spec.art?.name||null,faces:facePanels(g).map(panel=>{const {f,logo,text,outlined}=sleeveFaceLayout(spec,panel);return {id:panel.id,logo:f.logo?.name||null,logoRect:logo,text:f.text,textRect:text,outlined,textColor:f.textColor};})},color:spec.mode==='PMS'?{mode:'PMS',references:spec.pms.split(/[,\n]+/).map(v=>v.trim()).filter(Boolean),preview:displayColor(spec)}:{mode:'CMYK',percent:channels(spec),preview:displayColor(spec)},paper:{type:spec.stock,texture:spec.texture,code:spec.stockCode,weightGsm:+spec.gsm},review:'Confirm fit, stock grain, fold compensation, bleed and ink separations with the printer.'};
 }
 function background(spec,g){
   const {length,netHeight,bleed:b,glue}=g;
@@ -84,7 +155,7 @@ function background(spec,g){
   return `<defs><clipPath id="work-area"><rect x="${-b}" y="${-b}" width="${round(length+2*b)}" height="${height}"/></clipPath></defs><g clip-path="url(#work-area)">${content}</g>`;
 }
 
-export function sleeveSvg(spec,preview=false,texture=false){
+export function sleeveSvg(spec,preview=false,texture=false,editor=null){
   const g=sleeveGeometry(spec),{length,netHeight,bleed:b,glue}=g;
   const margin=preview===true?26:preview||0,x=round(-b-margin),y=round(-b-margin);
   const w=round(g.canvasWidth+2*margin),h=round(g.canvasHeight+2*margin);
@@ -92,10 +163,11 @@ export function sleeveSvg(spec,preview=false,texture=false){
   const cut=glue?`M 0 0 H ${length} V ${seam} L ${round(length-taper)} ${netHeight} H ${round(taper)} L 0 ${seam} Z`:`M 0 0 H ${length} V ${netHeight} H 0 Z`;
   const folds=g.panels.slice(1).map(p=>`<path d="M 0 ${p.y} H ${length}"/>`).join('');
   const dimensions=preview?`<g fill="#293b53" font-family="Arial,sans-serif" font-size="5" text-anchor="middle"><text x="${length/2}" y="-7">${length} mm</text>${g.panels.map(p=>`<text transform="translate(-7 ${p.y+p.h/2}) rotate(-90)">${p.id==='glue'?'Glue ':''}${p.h} mm</text>`).join('')}</g>`:'';
+  const selection=editor?`<g id="EditorOverlay">${facePanels(g).map(p=>`<rect data-sleeve-face-target="${p.id}" x="0" y="${p.y}" width="${length}" height="${p.h}" fill="${p.id===editor.selected?'#50a4ff18':'transparent'}" stroke="${p.id===editor.selected?'#50a4ff':'transparent'}" stroke-width=".8" style="cursor:pointer"/>${editor.guide?`<rect x="${Math.min(2,length*.1)}" y="${p.y+Math.min(2,p.h*.1)}" width="${length-2*Math.min(2,length*.1)}" height="${p.h-2*Math.min(2,p.h*.1)}" fill="none" stroke="#ffd33d" stroke-width=".45" stroke-dasharray="2 1" pointer-events="none"/>`:''}`).join('')}</g>`:'';
   const guides=texture?'':`<g id="Crease" fill="none" stroke="#e33d43" stroke-width=".28" stroke-dasharray="2 1">${folds}</g><path id="Cut" d="${cut}" fill="none" stroke="#ea3d61" stroke-width=".28"/>`;
   const textureScale=1400/Math.max(w,h);
   const sizeAttr=texture?`width="${Math.max(1,round(w*textureScale))}" height="${Math.max(1,round(h*textureScale))}"`:`width="${w}mm" height="${h}mm"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${sizeAttr} viewBox="${x} ${y} ${w} ${h}"><title>SCCUSTOM Sleeve Dieline 1:1</title><metadata>${e(JSON.stringify(printSpec(spec)))}</metadata>${preview?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>`:''}<g id="Artwork">${background(spec,g)}</g>${guides}${dimensions}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${sizeAttr} viewBox="${x} ${y} ${w} ${h}"><title>SCCUSTOM Sleeve Dieline 1:1</title><metadata>${e(JSON.stringify(printSpec(spec)))}</metadata>${preview?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>`:''}<g id="Artwork">${background(spec,g)}${faceArtMarkup(spec,g)}</g>${guides}${dimensions}${selection}</svg>`;
 }
 
 function imageOf(src){
@@ -190,6 +262,15 @@ export function sleeveWorkspace(job,icon,methodControl){
         <span><strong>ตัวอย่างเอกสาร</strong><small>Artwork Document Preview</small></span>
         <span class="preview-only-badge">${icon('eye',13)} Preview only</span>
       </header>
+      <section class="sleeve-face-editor" aria-label="จัดวางอาร์ตเวิร์กแยกตามด้าน">
+        <header><h2>จัดวาง Logo / Text แต่ละด้าน</h2><span data-sleeve-selected-size></span></header>
+        <div class="sleeve-face-tabs" data-sleeve-face-tabs role="group" aria-label="เลือกด้าน"></div>
+        <div class="sleeve-face-grid">
+          <div class="sleeve-face-diagram" data-sleeve-face-diagram></div>
+          <div class="sleeve-face-controls" data-sleeve-face-controls></div>
+        </div>
+        <p class="small-footnote">เลือกด้านจากแบบคลี่หรือปุ่มด้านบน · แถบกาวไม่ใช่พื้นที่พิมพ์ · แบบคลี่ทั้งแผ่นที่อัปโหลดเดิมยังอยู่ด้านล่างเลเยอร์</p>
+      </section>
       <div class="sleeve-sheet-frame" data-sleeve-sheet-frame>
         <iframe title="ตัวอย่างใบปรู๊ฟปลอกสวมกล่อง A4" data-sleeve-sheet sandbox tabindex="-1"></iframe>
       </div>
@@ -209,6 +290,7 @@ export function sleeveWorkspace(job,icon,methodControl){
     </section>
       <section class="panel approval-panel sleeve-summary">
         <h2>ตรวจแบบก่อนส่ง</h2>
+        ${qualityPanel(sleeveQuality(state),{scope:'sleeve'})}
         <div class="review-metrics">
           <span>${icon('ruler',15)} <output data-sleeve-net></output></span>
           <span>${icon('layers',15)} <output data-sleeve-structure></output></span>
@@ -282,6 +364,7 @@ export function disposeSleeve(){
 export function initSleeve(root,job,persist){
   if(!root)return;
   let state={...initial,...job.sleeveArtwork};
+  let selectedFace='front',showGuide=false,squint=false,faceRevision=0;
   const get=selector=>root.querySelector(selector);
   const canvas=get('[data-sleeve-3d]'),status=get('[data-sleeve-status]');
   const png=get('[data-sleeve-export="png"]'),note=get('[data-sleeve-render-note]');
@@ -320,7 +403,53 @@ export function initSleeve(root,job,persist){
   function updateDocument(){
     preview.srcdoc=sleeveProofMarkup(proofPlan(),'preview');
   }
-  function update(){
+  function faceEditor(rebuild=true){
+    const g=sleeveGeometry(state),panels=facePanels(g);
+    if(!panels.some(p=>p.id===selectedFace))selectedFace='front';
+    const panel=panels.find(p=>p.id===selectedFace),{f,logo,text,outlined}=sleeveFaceLayout(state,panel);
+    get('[data-sleeve-selected-size]').textContent=FACE_NAMES[selectedFace]+' · '+g.length+' × '+panel.h+' mm';
+    get('[data-sleeve-face-tabs]').innerHTML=panels.map(p=>`<button type="button" data-sleeve-face="${p.id}" aria-pressed="${p.id===selectedFace}">${FACE_NAMES[p.id]}${state.faces?.[p.id]?.logo||state.faces?.[p.id]?.text?' •':''}</button>`).join('');
+    const diagram=get('[data-sleeve-face-diagram]');
+    diagram.innerHTML=sleeveSvg(state,11,false,{selected:selectedFace,guide:showGuide});
+    diagram.classList.toggle('show-quality-squint',squint);
+    if(!rebuild){
+      const controls=get('[data-sleeve-face-controls]');
+      const outline=controls.querySelector('[data-face-outline]');
+      const remove=controls.querySelector('[data-face-remove-text]');
+      const note=controls.querySelector('[data-face-outline-note]');
+      if(outline){outline.disabled=!f.text.trim();outline.textContent=outlined?'Outline แล้ว · แปลงใหม่':'แปลง Text เป็น Outline';}
+      if(remove)remove.disabled=!f.text;
+      if(note)note.textContent=outlined?'เวกเตอร์ที่บันทึกแล้ว':'Preview ฟอนต์ระบบ · ต้อง Outline ก่อน SVG ผลิต';
+      return;
+    }
+    const num=(key,label,value,min,max)=>`<label>${label}<input type="number" data-face-field="${key}" value="${value}" min="${min}" max="${max}" step=".1"></label>`;
+    get('[data-sleeve-face-controls]').innerHTML=`<h3>${FACE_NAMES[selectedFace]}</h3>
+      <div class="face-object-group"><b>Logo</b><input type="file" data-face-logo-input accept=".svg,.png,.jpg,.jpeg,.webp" hidden><button type="button" class="outline-btn" data-face-logo-pick>${f.logo?'เปลี่ยนไฟล์โลโก้':'เลือกไฟล์โลโก้'}</button><small>${e(f.logo?.name||'SVG / PNG / JPEG / WebP')}</small>
+      ${f.logo?`<div class="addon-fields">${num('logoWidth','กว้าง (mm)',logo.w,.1,g.length)}${num('logoHeight','สูง (mm)',logo.h,.1,panel.h)}${num('logoX','เลื่อน X (mm)',logo.offsetX,-g.length,g.length)}${num('logoY','เลื่อน Y (mm)',logo.offsetY,-panel.h,panel.h)}</div><button type="button" class="text-link" data-face-remove-logo>ลบ Logo ด้านนี้</button>`:''}</div>
+      <div class="face-object-group"><b>Text</b><label>ข้อความ<input type="text" data-face-field="text" maxlength="120" value="${e(f.text)}" placeholder="พิมพ์ข้อความ"></label><div class="addon-fields">${num('textHeight','สูง (mm)',f.textHeight,.1,panel.h)}<label>สีข้อความ<input type="color" data-face-field="textColor" value="${e(f.textColor)}"></label>${num('textX','เลื่อน X (mm)',text.offsetX,-g.length,g.length)}${num('textY','เลื่อน Y (mm)',text.offsetY,-panel.h,panel.h)}</div>
+      <button type="button" class="outline-btn small" data-face-outline ${f.text?'':'disabled'}>${outlined?'Outline แล้ว · แปลงใหม่':'แปลง Text เป็น Outline'}</button><small data-face-outline-note>${outlined?'เวกเตอร์ที่บันทึกแล้ว':'Preview ฟอนต์ระบบ · ต้อง Outline ก่อน SVG ผลิต'}</small><button type="button" class="text-link" data-face-remove-text ${f.text?'':'disabled'}>ลบ Text ด้านนี้</button></div>`;
+  }
+  function patchFace(id,patch,rebuild=true){
+    const panel=facePanels(sleeveGeometry(state)).find(p=>p.id===id);if(!panel)return;
+    state={...state,faces:{...state.faces,[id]:{...sleeveFaceState(state,panel),...patch}}};
+    faceRevision++;save();update(rebuild);
+  }
+  async function readFaceLogo(file,id){
+    if(!file)return;
+    const token=++assetChange;
+    try{
+      if(file.size>2_500_000)throw Error('ไฟล์โลโก้ต้องไม่เกิน 2.5 MB');
+      let art;
+      if(/\.svg$/i.test(file.name)){
+        const {markup,viewBox}=parseSafeSvg(await file.text(),{maxColors:Infinity});art={name:file.name,markup,viewBox};
+      }else{
+        if(!/\.(png|jpe?g|webp)$/i.test(file.name))throw Error('รองรับ SVG, PNG, JPEG และ WebP');
+        const data=await fileFromInput(file);await imageOf(data);art={name:file.name,data};
+      }
+      if(token===assetChange&&!disposed)patchFace(id,{logo:art});
+    }catch(error){if(!disposed)status.textContent=error.message;}
+  }
+  function update(rebuild=true){
     const snapshot=state,g=sleeveGeometry(snapshot),seq=++generation;
     png.disabled=true;
     get('[data-sleeve-glue]').hidden=!g.glue;
@@ -330,6 +459,7 @@ export function initSleeve(root,job,persist){
     get('[data-sleeve-filename]').textContent=snapshot.art?.name||'SVG · PNG · JPEG · WebP';
     get('[data-sleeve-net]').textContent=`${g.length} × ${g.netHeight} mm · ตัดตก ${g.bleed} mm`;
     get('[data-sleeve-structure]').textContent=g.glue?'4 ด้าน + แถบกาว':'3 ด้าน';
+    faceEditor(rebuild);updateQualityPanel(get('[data-quality-scope="sleeve"]'),sleeveQuality(snapshot));
     updateDocument();
     void imageOf(svgImage(sleeveSvg(snapshot,false,true))).then(async image=>{
       if(seq!==generation||disposed)return;
@@ -361,9 +491,32 @@ export function initSleeve(root,job,persist){
       state={...state,art};fit();save();update();
     }catch(error){if(seq===assetChange&&!disposed)status.textContent=error.message;}
   }
-  bindFileDrop(root,{zone:get('[data-sleeve-drop]'),input:get('[data-sleeve-art]'),pick:get('[data-sleeve-pick]'),onFiles:addArtwork});
+  bindFileDrop(root,{zone:get('[data-sleeve-drop]'),input:get('[data-sleeve-art]'),pick:get('[data-sleeve-pick]'),onFiles:(files,event)=>{
+    const target=event?.target?.closest?.('[data-sleeve-face-target]');
+    if(event?.target?.closest?.('.sleeve-face-editor')){
+      if(files.length!==1){status.textContent='เลือกโลโก้ครั้งละหนึ่งไฟล์';return;}
+      if(target)selectedFace=target.dataset.sleeveFaceTarget;
+      void readFaceLogo(files[0],selectedFace);
+    }else void addArtwork(files);
+  }});
   root.addEventListener('change',event=>{
     const target=event.target,key=target.dataset.sleeveField;
+    if(target.matches('[data-face-logo-input]')){void readFaceLogo(target.files[0],selectedFace);return;}
+    if(target.matches('[data-quality-guide],[data-quality-squint]')){
+      if(target.matches('[data-quality-guide]'))showGuide=target.checked;else squint=target.checked;
+      faceEditor(false);return;
+    }
+    if(target.dataset.faceField){
+      const field=target.dataset.faceField;
+      const value=target.type==='number'?clamp(target.value,+target.min,+target.max,0):target.value;
+      patchFace(selectedFace,{[field]:value,...(field==='text'?{textOutline:null}:{})},false);
+      if(target.type==='number'){
+        const panel=facePanels(sleeveGeometry(state)).find(p=>p.id===selectedFace),{logo,text}=sleeveFaceLayout(state,panel);
+        const normalized={logoWidth:logo.w,logoHeight:logo.h,logoX:logo.offsetX,logoY:logo.offsetY,textHeight:text.h,textX:text.offsetX,textY:text.offsetY};
+        if(field in normalized)target.value=normalized[field];
+      }
+      return;
+    }
     if(!key)return;
     const value=target.type==='number'?clamp(target.value,+target.min,+target.max,state[key]):target.value;
     state={...state,[key]:value};
@@ -372,13 +525,32 @@ export function initSleeve(root,job,persist){
     if(changesRequiringRender.has(key))update();
     else updateDocument();
   });
-  root.addEventListener('click',event=>{
+  root.addEventListener('click',async event=>{
+    const face=event.target.closest('[data-sleeve-face-target]');
+    if(face){selectedFace=face.dataset.sleeveFaceTarget;faceEditor();return;}
     const button=event.target.closest('button');
     if(!button)return;
+    if(button.dataset.sleeveFace){selectedFace=button.dataset.sleeveFace;faceEditor();return;}
+    if(button.matches('[data-face-logo-pick]')){get('[data-face-logo-input]').click();return;}
+    if(button.matches('[data-face-remove-logo]')){assetChange++;patchFace(selectedFace,{logo:null});return;}
+    if(button.matches('[data-face-remove-text]')){patchFace(selectedFace,{text:'',textOutline:null});return;}
+    if(button.matches('[data-sleeve-quality-center]')){const p=facePanels(sleeveGeometry(state)).find(p=>p.id===selectedFace),{f,logo,text}=sleeveFaceLayout(state,p);
+      const both=f.logo&&f.text;
+      patchFace(selectedFace,{logoX:0,logoY:both?-p.h*.22:0,textX:0,textY:both?p.h*.27:0,...(both?{logoHeight:Math.min(logo.h,p.h*.38),textHeight:Math.min(text.h,p.h*.26)}:{})});return;}
+    if(button.matches('[data-face-outline]')){
+      const panel=facePanels(sleeveGeometry(state)).find(p=>p.id===selectedFace),id=selectedFace,revision=faceRevision;
+      const f=sleeveFaceState(state,panel);if(!f.text.trim())return;
+      button.disabled=true;status.textContent='กำลังแปลงข้อความเป็น Outline…';
+      try{
+        const outline=await outlineCatalogText({family:'Prompt',weight:700,text:f.text});
+        if(!disposed&&revision===faceRevision)patchFace(id,{textOutline:{name:'Outlined text',text:f.text,markup:outline.markup,viewBox:outline.viewBox}});
+      }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+      return;
+    }
     if(button.matches('[data-sleeve-fit]')){fit();save();update();}
     if(button.matches('[data-sleeve-remove]')){assetChange++;state={...state,art:null};save();update();}
     const format=button.dataset.sleeveExport;
-    if(format==='svg')downloadText(sleeveSvg(state),'SCCUSTOM-sleeve-1to1.svg');
+    if(format==='svg'){if(sleeveHasLiveText(state)){status.textContent='กรุณาแปลง Text ทุกด้านเป็น Outline ก่อนส่งออก Production SVG';return;}downloadText(sleeveSvg(state),'SCCUSTOM-sleeve-1to1.svg');}
     if(format==='spec')downloadText(JSON.stringify(printSpec(state),null,2),'SCCUSTOM-sleeve-spec.json','application/json');
     if(format==='pdf'||format==='draft'){
       try{openSleeveProof(proofPlan(),format==='draft'?'draft':'customer');}

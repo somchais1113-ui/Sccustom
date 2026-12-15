@@ -81,8 +81,18 @@ export function artworkParts(job){
   if(mode==='text'&&!printableText(job.textArtwork).trim()&&!job.logo?.vector)return [];
   return job.logo?[{kind:mode,asset:job.logo}]:[];
 }
+export function validPrintArea(area,product){
+  const w=Number(area?.width),h=Number(area?.height);
+  return Number.isFinite(w)&&Number.isFinite(h)&&w>=1&&h>=1&&w<=Math.min(500,Number(product.lengthMm)||500)&&h<=50;
+}
+export function penOverlayFrame(frame,lengthMm){
+  const len=Number(lengthMm)||140;
+  return {widthPct:100*frame.outerWidth/len,aspect:frame.outerWidth/frame.outerHeight};
+}
 export function layoutFor(job,product,profiles=PRINT_PROFILES){
-  const safe=getPrintFrame(product,job.printSide==='standard'?'barrel-standard':job.printLocationId,profiles);
+  const manual=validPrintArea(job.printAreaOverride,product);
+  const reference=manual?{...product,printWidthMm:Number(job.printAreaOverride.width),printHeightMm:Number(job.printAreaOverride.height)}:product;
+  const safe=getPrintFrame(reference,job.printSide==='standard'?'barrel-standard':job.printLocationId,manual?[]:profiles);
   const mode=artworkMode(job);
   let parts=artworkParts(job);
   if(mode==='both'&&job.textSide==='left')parts=[...parts].reverse();
