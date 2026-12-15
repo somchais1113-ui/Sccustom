@@ -1,3 +1,4 @@
+import {GENERATED_PRODUCTS} from './generated-product-catalog.js';
 import {layoutFor,artInkCount,artworkParts,artworkMode} from './print-layout.js';
 // SCCUSTOM | Editable product master and default template branding.
 // All six colourway examples below are visual DEMOS, not verified factory SKUs.
@@ -55,14 +56,15 @@ export const NOTICES = [
   'ข้อความที่พิมพ์เองต้องแปลงเป็น Vector Outlines และตรวจตำแหน่งสระ/วรรณยุกต์ภาษาไทยก่อนส่ง Supplier'
 ];
 export function newJob(){
+  const initial=withRememberedLength(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'});
   return {
     id:'ART-'+new Date().getFullYear()+'-'+Math.floor(Date.now()%1000000).toString().padStart(6,'0'),
     createdAt:new Date().toISOString(), modifiedAt:new Date().toISOString(), revision:1,
-    customer:'',representative:'',departmentCode:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(productCatalog().find(p=>p.id===PRODUCT.id)||{...PRODUCT,printProcess:'Silkscreen'}),brandId:null,
+    customer:'',representative:'',departmentCode:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(initial),brandId:null,
     inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
-    variants:Object.fromEntries(PRODUCT.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
+    variants:Object.fromEntries(initial.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},
-    textArtwork:{text:'',family:'Prompt',weight:'700',status:'not-generated',fontFileName:''},fit:94,offsetX:0,offsetY:0,selectedVariant:PRODUCT.variants[0].id,ackNotes:false,customerApproved:false,approvedAt:null,
+    textArtwork:{text:'',family:'Prompt',weight:'700',status:'not-generated',fontFileName:''},fit:94,offsetX:0,offsetY:0,selectedVariant:initial.variants[0].id,ackNotes:false,customerApproved:false,approvedAt:null,
     status:'Draft'
   };
 }
@@ -118,8 +120,8 @@ const DEMO_PRODUCT=structuredClone(PRODUCT);
 const smoothVariants=[
   {id:'sky',name:'ฟ้า',en:'Sky Blue',swatch:'#72C4DD',sku:'314224'},
   {id:'pink',name:'ชมพู',en:'Pink',swatch:'#EF98C9',sku:'314231'},
-  {id:'green',name:'เขียว',en:'Green',swatch:'#39ABB1'},
-  {id:'red',name:'แดง',en:'Red',swatch:'#E92C35'},
+  {id:'green',name:'เขียว',en:'Green',swatch:'#39ABB1',sourceCode:'31422x'},
+  {id:'red',name:'แดง',en:'Red',swatch:'#E92C35',sourceCode:'31422x'},
   {id:'peach',name:'พีช',en:'Peach',swatch:'#F8A66D',sku:'314217'},
   {id:'purple',name:'ม่วง',en:'Purple',swatch:'#9685B3',sku:'314248'},
 ];
@@ -153,12 +155,14 @@ export function refreshProductPhotos(product){
   const variants=product.variants?.map(v=>{
     const old='assets/products/quantum/QTM-314231/qtm_314231_'+v.id+'_side_web_v001.webp';
     const current=smoothProduct.variants.find(item=>item.id===v.id);
-    return current&&v.photo===old?{...v,photo:current.photo}:v;
+    if(!current)return v;
+    const next=v.photo===old?{...v,photo:current.photo}:v;
+    return !next.sourceCode&&current.sourceCode?{...next,sourceCode:current.sourceCode}:next;
   });
   return {...product,variants};
 }
 export function productCatalog(){
-  const byId=new Map([DEMO_PRODUCT,smoothProduct].map(product=>[product.id,product]));
+  const byId=new Map([DEMO_PRODUCT,smoothProduct,...GENERATED_PRODUCTS].map(product=>[product.id,product]));
   for(const product of savedProductMasters()){
     if(product?.id)byId.set(product.id,refreshProductPhotos(product));
   }
@@ -182,7 +186,7 @@ export function activateJobProduct(j){
 }
 export function applyProductToJob(j,p){
   if(j.productId!==p.id){j.stickerHandling='';j.printSide='opposite';j.sidePhotos=null;}
-  j.productId=p.id;j.productSpec=structuredClone(p);activateJobProduct(j);
+  j.productId=p.id;j.productSpec=structuredClone(withRememberedLength(p));activateJobProduct(j);
   j.variants=Object.fromEntries(p.variants.map(v=>[v.id,{enabled:true,qty:0,inks:['black','red','blue']} ]));
   j.selectedVariant=p.variants[0].id;j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;
   j.status='Draft';j.revision++;j.fit=94;j.offsetX=0;j.offsetY=0;j.printLocationId=j.printSide==='standard'?'barrel-standard':'barrel';j.gapMm=undefined;
@@ -192,3 +196,35 @@ export function proposedFilename(brandCode,model,variant,kind='side',type='web',
   return [scrub(brandCode),scrub(model),scrub(variant),scrub(kind),scrub(type),scrub(version)].join('_')+'.'+scrub(ext);
 }
 
+
+export function variantDisplayName(v){
+  return (v?.sku||v?.sourceCode||'รอยืนยันรหัส')+'_'+(v?.name||'');
+}
+const LENGTH_KEY='sccustom-product-lengths-v1';
+function storedLengths(){
+  try { const data=JSON.parse(localStorage.getItem(LENGTH_KEY)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}; }
+  catch {return {};}
+}
+export function validProductLength(value){
+  return Number.isFinite(Number(value))&&Number(value)>=1&&Number(value)<=500;
+}
+export function rememberedProductLength(id){
+  const value=storedLengths()[id];return validProductLength(value)?Number(value):null;
+}
+function manualLength(product,value){
+  const changed=Number(product.lengthMm)!==value;
+  return {...product,lengthMm:value,lengthSource:'manual',
+    ...(changed?{previewOnly:true,verified:false}:{})};
+}
+function withRememberedLength(product){
+  const value=rememberedProductLength(product.id);
+  return value===null?product:manualLength(product,value);
+}
+export function setJobProductLength(j,value){
+  if(!validProductLength(value))return false;
+  const length=Math.round(Number(value)*10)/10;
+  const original=j.productSpec||PRODUCT;
+  j.productSpec=manualLength(original,length);
+  try {const lengths=storedLengths();lengths[j.productId]=length;localStorage.setItem(LENGTH_KEY,JSON.stringify(lengths));}catch{}
+  activateJobProduct(j);return true;
+}

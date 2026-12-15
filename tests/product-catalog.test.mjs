@@ -51,3 +51,32 @@ test('public model names follow the brand-code and series pattern without changi
     assert.equal(PRODUCT.previewOnly,true);
   }finally{activateJobProduct({productSpec:productCatalog()[0]});}
 });
+
+test('manual pen length is recalled by model, not a global value or certification',async t=>{
+  const {newJob,applyProductToJob,activateJobProduct,PRODUCT,setJobProductLength,rememberedProductLength,variantDisplayName}=await import('../data.js');
+  const data=new Map();
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
+  t.after(()=>{original?Object.defineProperty(globalThis,'localStorage',original):delete globalThis.localStorage;activateJobProduct({productSpec:productCatalog()[0]});});
+  const [demo,smooth]=productCatalog();
+  const j=newJob();
+  applyProductToJob(j,smooth);
+  assert.equal(variantDisplayName(smooth.variants[0]),'314224_ฟ้า');
+  assert.equal(variantDisplayName(smooth.variants[2]),'31422x_เขียว');
+  assert.equal(variantDisplayName(demo.variants[0]),'รอยืนยันรหัส_ฟ้า');
+  assert.equal(setJobProductLength(j,''),false);
+  assert.equal(setJobProductLength(j,501),false);
+  assert.equal(setJobProductLength(j,144.5),true);
+  assert.equal(PRODUCT.lengthMm,144.5);
+  assert.equal(PRODUCT.previewOnly,true);
+  assert.equal(rememberedProductLength(smooth.id),144.5);
+  const old=structuredClone(j);
+  applyProductToJob(j,demo);
+  assert.equal(PRODUCT.lengthMm,140);
+  applyProductToJob(j,smooth);
+  assert.equal(j.productSpec.lengthMm,144.5);
+  assert.equal(newJob().productSpec.lengthMm,144.5);
+  assert.equal(setJobProductLength(j,145),true);
+  activateJobProduct(old);
+  assert.equal(PRODUCT.lengthMm,144.5);
+});
