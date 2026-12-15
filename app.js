@@ -21,7 +21,7 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261214-brand-
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261214-brand-sheet01';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261214-brand-sheet01';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261215-packaging01';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';

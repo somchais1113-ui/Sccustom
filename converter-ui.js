@@ -1,4 +1,4 @@
-import {conversionFormats,convertProductionFile,fileFormat} from './file-converter.js?v=20261215-packaging01';
+import {RAR_MAX_MB,conversionFormats,convertProductionFile,fileFormat} from './file-converter.js?v=20261215-rar40';
 import {escapeHtml as escape} from './data.js';
 import {downloadBlob} from './exporter.js';
 import {translateLabel} from './i18n.js?v=20261214-converter02';
@@ -91,7 +91,7 @@ export function bindConverter(root){
     const selected=entries.length?(outputs.length===1?outputs[0]:''):preferred;
     source.textContent=sources.length?sources.map(formatName).join(' · '):translateLabel('ตรวจจากไฟล์อัตโนมัติ');
     support.textContent=translateLabel(sources.includes('rar')
-      ?'RAR → ZIP ในเบราว์เซอร์ · รองรับ RAR ไฟล์เดียว ไม่มีรหัสผ่าน ขนาดไม่เกิน 20 MB'
+      ?`RAR → ZIP ในเบราว์เซอร์ · รองรับ RAR ไฟล์เดียว ไม่มีรหัสผ่าน ขนาดไม่เกิน ${RAR_MAX_MB} MB`
       :'เปิด SVG หรือ PDF เวกเตอร์จากไฟล์ PLT ใน Illustrator แล้วบันทึกเป็น AI ได้');
     selection.dataset.format=selected;
     selection.textContent=selected?formatName(selected):translateLabel(outputs.length>1?'เลือกแยกตามไฟล์':'เลือกสกุลไฟล์');

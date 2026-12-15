@@ -1,6 +1,7 @@
 const plotterUnits=40;
 const strokeMm=.1;
 const plotPointLimit=250000;
+export const RAR_MAX_MB=40;
 export const conversionFormats=Object.freeze({
   plt:['svg','pdf','png'], hpgl:['svg','pdf','png'], svg:['png','jpg','webp'],
   png:['jpg','webp'], jpg:['png','webp'], webp:['png','jpg'], rar:['zip'],
@@ -169,7 +170,8 @@ async function rarToZip(file){
 export async function convertProductionFile(file,output){
   const input=fileFormat(file.name);
   if(!conversionFormats[input]?.includes(output))throw Error('ยังไม่รองรับการแปลงไฟล์คู่นี้');
-  if(file.size>20_000_000)throw Error('ไฟล์เกิน 20 MB');
+  const maxMb=input==='rar'?RAR_MAX_MB:20;
+  if(file.size>maxMb*1_000_000)throw Error(`ไฟล์เกิน ${maxMb} MB`);
   if(input==='rar')return rarToZip(file);
   if(input==='plt'||input==='hpgl'){
     if(file.size>3_000_000)throw Error('ไฟล์ PLT เกิน 3 MB');

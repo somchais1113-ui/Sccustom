@@ -32,3 +32,10 @@ test('relative moves and arcs preserve the plot and unsafe scale commands report
   assert.throws(()=>readPlotter('IN;SP1;PU;LBLabel;'),/LB/);
   assert.throws(()=>readPlotter('IN;SP1;PU0,0;PD20;'),/คู่ X\/Y/);
 });
+
+test('RAR alone accepts a 40 MB input and rejects 40 MB plus one byte before reading',async()=>{
+  const read=async()=>{throw Error('reading the archive');};
+  await assert.rejects(convertProductionFile({name:'production.RAR',size:40_000_000,arrayBuffer:read},'zip'),/reading the archive/);
+  await assert.rejects(convertProductionFile({name:'production.rar',size:40_000_001,arrayBuffer:read},'zip'),/เกิน 40 MB/);
+  await assert.rejects(convertProductionFile({name:'production.png',size:20_000_001},'jpg'),/เกิน 20 MB/);
+});
