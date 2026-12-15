@@ -27,3 +27,27 @@ test('saving or reimporting a user catalog preserves the built-in products witho
   assert.equal(productCatalog().find(product=>product.id==='QTM-314231').name,'Local SMOOTH 05 revised');
   assert.equal(productCatalog()[0].id,'QTM-341224');
 });
+
+test('public model names follow the brand-code and series pattern without changing IDs',async()=>{
+  const {productDisplayName,refreshProductPhotos,activateJobProduct,PRODUCT}=await import('../data.js');
+  const smooth=productCatalog().find(p=>p.id==='QTM-314231');
+  assert.equal(productDisplayName(smooth),'QTM-SMOOTH 05');
+  assert.equal(productDisplayName(productCatalog()[0]),'QTM-341224');
+  assert.equal(productDisplayName({brand:'Elfen',model:'EFN-Super 07'}),'EFN-SUPER 07');
+  const old={...smooth,variants:smooth.variants.map(v=>({...v,photo:v.photo.replace('v002','v001')}))};
+  old.variants[1].photo='custom-pink.webp';
+  const refreshed=refreshProductPhotos(old);
+  assert.equal(refreshed.variants[0].photo,smooth.variants[0].photo);
+  assert.equal(refreshed.variants[1].photo,'custom-pink.webp');
+  assert.equal(old.variants[0].photo,smooth.variants[0].photo.replace('v002','v001'));
+  const job={productSpec:old,productId:old.id,variants:{sky:{enabled:false}},selectedVariant:'pink',fit:77};
+  try{
+    activateJobProduct(job);
+    assert.equal(PRODUCT.variants[0].photo,smooth.variants[0].photo);
+    assert.equal(job.productId,old.id);
+    assert.equal(job.variants.sky.enabled,false);
+    assert.equal(job.fit,77);
+    assert.equal(job.selectedVariant,'pink');
+    assert.equal(PRODUCT.previewOnly,true);
+  }finally{activateJobProduct({productSpec:productCatalog()[0]});}
+});

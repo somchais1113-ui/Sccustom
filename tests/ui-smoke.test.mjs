@@ -80,7 +80,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(departmentPicker,/<option value="1214022">1214022 - CROSS MARKETING EXPENSE<\/option><option value="1214023">1214023 - ARTIFACT MARKETING EXPENSE<\/option>/);
   assert.match(departmentPicker,/<option value="1009070">1009070 - OFFICE OF DIRECTOR \(TAR\)<\/option><option value="other">Other \/ อื่น ๆ<\/option>$/);
   assert.doesNotMatch(app.innerHTML,/id="department-code-file"|data-action="department-import"/);
-  assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
+  assert.match(app.innerHTML.slice(orderCard,productCard),/product-spec-card[\s\S]*28\.3 × 4\.5 mm/);
+  assert.match(app.innerHTML.slice(productCard),/data-product-brand="1"[\s\S]*data-product="1"[\s\S]*product-colour-gallery[\s\S]*product-colour-checks/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-standard"[^>]+value="standard"/);
   assert.match(app.innerHTML,/type="radio" id="product-print-side-opposite"[^>]+ checked/);
   assert.match(app.innerHTML,/ฝั่งโลโก้เดิม.*ด้านที่มีโลโก้เดิม/);

@@ -30,3 +30,15 @@ test('unknown products or changed assets never get silently retouched',async()=>
   assert.equal(stickerPhoto(job,other,variants[0]),variants[0].photo);
   assert.equal(stickerPhotoSummary({stickerHandling:'keep'},product,variants),'original');
 });
+
+test('all six registered SMOOTH photos use their own matching clone profile; arbitrary photos do not',async()=>{
+  const {productCatalog}=await import('../data.js');
+  const smooth=productCatalog().find(p=>p.id==='QTM-314231');
+  for(const v of smooth.variants){
+    const profile=stickerPatchProfile(smooth,v);
+    assert.ok(profile);
+    assert.equal(profile.width,1300);
+    assert.equal(profile.height,202);
+    assert.equal(stickerPatchProfile(smooth,{...v,photo:'user-photo.png'}),null);
+  }
+});
