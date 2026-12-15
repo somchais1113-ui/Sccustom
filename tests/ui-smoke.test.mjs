@@ -227,9 +227,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   await click('go-view',{view:'converter'});
   assert.match(app.innerHTML,/data-file-converter/);
-  assert.match(app.innerHTML,/data-converter-overlay/);
+  assert.match(app.innerHTML,/data-file-drop-overlay/);
   assert.match(app.innerHTML,/<details class="converter-picker" data-converter-picker>/);
-  assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp"/);
+  assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp,.rar"/);
   await click('go-view',{view:'library'});
   assert.match(app.innerHTML,/Product Master/);
   assert.match(app.innerHTML,/Master Art/);

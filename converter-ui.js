@@ -1,15 +1,17 @@
-import {conversionFormats,convertProductionFile,fileFormat} from './file-converter.js';
+import {conversionFormats,convertProductionFile,fileFormat} from './file-converter.js?v=20261215-packaging01';
 import {escapeHtml as escape} from './data.js';
 import {downloadBlob} from './exporter.js';
 import {translateLabel} from './i18n.js?v=20261214-converter02';
 
+import {bindFileDrop,fileDropOverlay,uploadIcon} from './file-drop.js?v=20261215-packaging01';
+
 const formatGroups=[
   {label:'เวกเตอร์',formats:['svg','pdf']},
   {label:'ภาพ',formats:['png','jpg','webp']},
+  {label:'ไฟล์บีบอัด',formats:['zip']},
 ];
 const formatNames={svg:'SVG',pdf:'PDF',png:'PNG',jpg:'JPEG',webp:'WebP',plt:'PLT',hpgl:'HPGL'};
 const formatName=format=>formatNames[format]||format.toUpperCase();
-const uploadIcon='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16v4h18v-4M12 16V4m-5 5 5-5 5 5"/></svg>';
 
 export function converterPage(){
   return `<main class="content-page converter-page" data-file-converter>
@@ -19,8 +21,8 @@ export function converterPage(){
         <span class="converter-upload-icon">${uploadIcon}</span>
         <strong>ลากไฟล์มาวางที่นี่</strong>
         <button type="button" class="outline-btn converter-pick" data-converter-pick>เลือกไฟล์จากเครื่อง</button>
-        <input type="file" id="converter-files" hidden accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp" multiple>
-        <small>PLT · HPGL · SVG · PNG · JPEG · WebP</small>
+        <input type="file" id="converter-files" hidden accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp,.rar" multiple>
+        <small>PLT · HPGL · SVG · PNG · JPEG · WebP · RAR</small>
       </div>
       <div class="converter-flow">
         <div class="converter-source"><span>ต้นทาง</span><strong data-converter-source>ตรวจจากไฟล์อัตโนมัติ</strong></div>
@@ -46,11 +48,8 @@ export function converterPage(){
       <ul data-converter-list></ul>
     </section>
     <p class="converter-status" data-converter-status role="status"></p>
-    <p class="converter-support">เปิด SVG หรือ PDF เวกเตอร์จากไฟล์ PLT ใน Illustrator แล้วบันทึกเป็น AI ได้</p>
-    <div class="logo-drop-overlay" data-converter-overlay aria-hidden="true">
-      <div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${uploadIcon}</span></div>
-      <strong>ปล่อยไฟล์เพื่อเพิ่มในรายการ</strong>
-    </div>
+    <p class="converter-support" data-converter-support>เปิด SVG หรือ PDF เวกเตอร์จากไฟล์ PLT ใน Illustrator แล้วบันทึกเป็น AI ได้</p>
+    ${fileDropOverlay('ปล่อยไฟล์เพื่อเพิ่มในรายการ')}
   </main>`;
 }
 
@@ -63,15 +62,15 @@ export function bindConverter(root){
   const input=root.querySelector('#converter-files');
   const pick=root.querySelector('[data-converter-pick]');
   const drop=root.querySelector('[data-converter-drop]');
-  const overlay=root.querySelector('[data-converter-overlay]');
   const source=root.querySelector('[data-converter-source]');
+  const support=root.querySelector('[data-converter-support]');
   const picker=root.querySelector('[data-converter-picker]');
   const summary=picker.querySelector('summary');
   const selection=root.querySelector('[data-converter-selection]');
   const search=root.querySelector('[data-converter-search]');
   const options=root.querySelector('[data-converter-options]');
   const entries=[];
-  let busy=false,dragDepth=0,preferred='';
+  let busy=false,preferred='';
 
   function drawOptions(){
     const available=formatGroups.flatMap(group=>group.formats).filter(format=>
@@ -91,6 +90,9 @@ export function bindConverter(root){
     const outputs=[...new Set(entries.map(entry=>entry.output))];
     const selected=entries.length?(outputs.length===1?outputs[0]:''):preferred;
     source.textContent=sources.length?sources.map(formatName).join(' · '):translateLabel('ตรวจจากไฟล์อัตโนมัติ');
+    support.textContent=translateLabel(sources.includes('rar')
+      ?'RAR → ZIP ในเบราว์เซอร์ · รองรับ RAR ไฟล์เดียว ไม่มีรหัสผ่าน ขนาดไม่เกิน 20 MB'
+      :'เปิด SVG หรือ PDF เวกเตอร์จากไฟล์ PLT ใน Illustrator แล้วบันทึกเป็น AI ได้');
     selection.dataset.format=selected;
     selection.textContent=selected?formatName(selected):translateLabel(outputs.length>1?'เลือกแยกตามไฟล์':'เลือกสกุลไฟล์');
     drawOptions();
@@ -135,36 +137,7 @@ export function bindConverter(root){
     ].filter(Boolean).join(' · ');
     draw();
   }
-  function showDrop(active){
-    drop.classList.toggle('is-dragging',active);
-    overlay.classList.toggle('is-active',active);
-  }
-  const isFileDrag=ev=>Array.from(ev.dataTransfer?.types||[]).includes('Files');
-  root.addEventListener('dragenter',ev=>{
-    if(!isFileDrag(ev))return;
-    ev.preventDefault();
-    if(!busy){dragDepth++;showDrop(true);}
-  });
-  root.addEventListener('dragover',ev=>{
-    if(!isFileDrag(ev))return;
-    ev.preventDefault();
-    ev.dataTransfer.dropEffect=busy?'none':'copy';
-  });
-  root.addEventListener('dragleave',()=>{
-    dragDepth=Math.max(0,dragDepth-1);
-    if(!dragDepth)showDrop(false);
-  });
-  root.addEventListener('drop',ev=>{
-    if(!isFileDrag(ev)&&!ev.dataTransfer?.files.length)return;
-    ev.preventDefault();
-    dragDepth=0;showDrop(false);
-    addFiles(ev.dataTransfer.files);
-  });
-  pick.addEventListener('click',()=>input.click());
-  input.addEventListener('change',()=>{
-    addFiles(input.files);
-    input.value='';
-  });
+  bindFileDrop(root,{zone:drop,input,pick,enabled:()=>!busy,onFiles:addFiles});
   summary.addEventListener('click',ev=>{if(busy)ev.preventDefault();});
   picker.addEventListener('toggle',()=>{
     if(!picker.open&&search.value){search.value='';drawOptions();}

@@ -3,7 +3,7 @@ const strokeMm=.1;
 const plotPointLimit=250000;
 export const conversionFormats=Object.freeze({
   plt:['svg','pdf','png'], hpgl:['svg','pdf','png'], svg:['png','jpg','webp'],
-  png:['jpg','webp'], jpg:['png','webp'], webp:['png','jpg'],
+  png:['jpg','webp'], jpg:['png','webp'], webp:['png','jpg'], rar:['zip'],
 });
 
 export function fileFormat(name){
@@ -149,10 +149,28 @@ async function rasterize(blob,output,dimensions){
   }finally{URL.revokeObjectURL(url);}
 }
 
+async function rarToZip(file){
+  const data=await file.arrayBuffer();
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./archive-worker.js?v=20261215-packaging01',import.meta.url),{type:'module'});
+    const finish=({blob,message})=>{
+      clearTimeout(timeout);
+      worker.terminate();
+      if(blob)resolve(blob);
+      else reject(Error(message));
+    };
+    const timeout=setTimeout(()=>finish({message:'แปลง RAR ใช้เวลานานเกินไป กรุณาลองไฟล์ขนาดเล็กลง'}),60_000);
+    worker.onmessage=event=>finish(event.data);
+    worker.onerror=()=>finish({message:'เริ่มตัวแปลง RAR ไม่สำเร็จ'});
+    worker.postMessage(data,[data]);
+  });
+}
+
 export async function convertProductionFile(file,output){
   const input=fileFormat(file.name);
   if(!conversionFormats[input]?.includes(output))throw Error('ยังไม่รองรับการแปลงไฟล์คู่นี้');
   if(file.size>20_000_000)throw Error('ไฟล์เกิน 20 MB');
+  if(input==='rar')return rarToZip(file);
   if(input==='plt'||input==='hpgl'){
     if(file.size>3_000_000)throw Error('ไฟล์ PLT เกิน 3 MB');
     const drawing=readPlotter(await file.text());
