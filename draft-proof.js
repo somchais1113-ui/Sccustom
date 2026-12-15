@@ -5,7 +5,6 @@ import {downloadBlob} from './exporter.js?v=20261215-product-layout';
 import {createExportAudit,recordExportAudit,embedPngExportAudit} from './export-audit.js';
 import {artworkSheetPlan,actualFrame,penRows,mmLabel,sheetLayout,SHEET_MM} from './artwork-sheet.js?v=20261215-product-layout';
 
-export const DRAFT_NOTICE='ฉบับร่าง • สำหรับตรวจแบบ • ไม่ใช่ไฟล์ผลิต';
 export const draftProofPlan=artworkSheetPlan;
 export const SHEET_SCALE=12; // pixels per millimetre; full A4 PDF placement restores physical dimensions.
 
@@ -85,7 +84,7 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
   });
   const p=sheet.actual;
   box(p.x,p.y,p.w,p.h);block(p.x,p.y,p.w,p.bar,'#a41624');
-  text(plan.previewOnly?'ขนาดอ้างอิงสำหรับจัดวาง · รอยืนยันสเปกพิมพ์':format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
+  text(plan.previewOnly?'ขนาดอ้างอิงสำหรับจัดวาง':format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
   if(focus.art&&plan.size.width>0&&plan.size.height>0){
     const f=actualFrame(plan),s=plan.size,x=f.x+s.x,y=f.y+s.y;
     if(focus.inks.some(c=>c.hex.toLowerCase()==='#ffffff'))block(x-.5,y-.5,s.width+1,s.height+1,'#d1d5db');
@@ -96,16 +95,13 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
     rule(x+s.width+3,y,12,.18);rule(x+s.width+3,y+s.height,12,.18);
     text(mmLabel(s.height)+' mm',x+s.width+3,y+s.height/2+1,{size:2.8,max:18});
   }else text('Artwork not supplied',105,128,{size:3.8,align:'center'});
-  if(plan.stickerPreviewNote)text(plan.stickerPreviewNote,105,149.5+sheet.shift,{size:2.8,color:'#555',align:'center',max:190});
   rows.forEach(row=>{
     const labelH=Math.min(4.7,row.h*.28);
     const [px,py,pw,ph]=picture(row.photo,row.x,row.y,row.w,Math.max(1,row.h-labelH),row.flipPhoto);
     if(plan.barrel&&row.art){const w=pw*(plan.overlay?.widthPct||22.8)/100,h=w/(plan.overlay?.aspect||6);ctx.drawImage(row.art,px+(pw-w)/2+w*(plan.overlay?.shiftXPct||0)/100,py+(ph-h)/2+h*(plan.overlay?.shiftYPct||0)/100,w,h);}
     text(row.label||row.color,105,row.y+row.h-.9,{size:Math.min(2.8,labelH*.65),color:'#263448',weight:600,align:'center',max:174});
   });
-  // Minimal safety notice; no quantity, cards, SKU duplicates, or large dashboard footer.
-  const notes=[DRAFT_NOTICE,plan.sample?'แบบตัวอย่าง':!plan.complete?'อาร์ตเวิร์กยังไม่ครบ':'','ด้านพิมพ์: '+plan.location,plan.flipPhoto?'ภาพจำลองพลิกด้าม':'',plan.placement?'จุดกึ่งกลาง X '+mmLabel(plan.penLength/2+plan.placement.x)+' / Y '+mmLabel(plan.placement.y)+' mm':'',plan.previewOnly?'รอยืนยันขนาดจริง':format==='pdf'?'Print 100% / Actual Size':'PNG: ใช้ขนาด mm ที่ระบุ'].filter(Boolean);
-  text(notes.join(' · '),105,291.7,{size:2.55,color:'#494949',align:'center',max:194});
+  // Draft/status information stays in the export controls and filename; no technical footer on the artwork.
   if(audit)text('SCX Export '+audit.auditId+' · '+audit.exportedAtBangkok.replace('T',' ')+' ICT',105,295.2,{size:1.75,color:'#999',align:'center',max:194});
   return canvas;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newJob,escapeHtml} from '../data.js';
 import {actualFrame,penRows,customerProofMarkup,SHEET_MM} from '../artwork-sheet.js';
 import {canExportProduction} from '../exporter.js';
-import {draftProofPlan,draftPdfBlob,DRAFT_NOTICE,SHEET_SCALE,renderDraft} from '../draft-proof.js';
+import {draftProofPlan,draftPdfBlob,SHEET_SCALE,renderDraft} from '../draft-proof.js';
 
 test('text-only review works without brand/customer/outline, keeps selected colours and leaves production locked',()=>{
   const job=newJob();
@@ -13,7 +13,6 @@ test('text-only review works without brand/customer/outline, keeps selected colo
   for(const id of Object.keys(job.variants))job.variants[id].enabled=id==='mint';
   job.variants.mint.qty=37;
   const before=structuredClone(job),draft=draftProofPlan(job);
-  assert.match(DRAFT_NOTICE,/ไม่ใช่ไฟล์ผลิต/);
   assert.match(draft.name,/-DRAFT$/);
   assert.deepEqual(draft.rows.map(r=>r.id),['mint']);
   assert.ok(draft.rows.every(r=>!('qty' in r)));
@@ -67,7 +66,7 @@ test('full A4 JPEG PDF is placed edge-to-edge so actual-size measurements are no
 });
 test('draft rendering includes header, actual-size band and one product photo per selected colour without quantities',async()=>{
   const job=newJob();job.customer='Customer A';job.representative='Sales B';job.variants.sky.qty=987654;
-  const plan=draftProofPlan(job),labels=[],draws=[];
+  const plan={...draftProofPlan(job),stickerPreviewNote:'บางสี/รุ่นยังไม่มีภาพลอกสติ๊กเกอร์ · แสดงภาพต้นฉบับ โปรดตรวจสินค้าจริง'},labels=[],draws=[];
   const oldImage=globalThis.Image,oldDocument=globalThis.document;
   globalThis.Image=class {naturalWidth=970;naturalHeight=151;set src(v){this.url=v;queueMicrotask(()=>this.onload());}};
   const canvas={getContext:()=>({fillRect(){},fillText(v){labels.push(v);},drawImage(...args){draws.push(args);}})};
@@ -78,6 +77,9 @@ test('draft rendering includes header, actual-size band and one product photo pe
     assert.ok(labels.includes('Customer A'));assert.ok(labels.includes('Sales B'));
     assert.ok(labels.includes('Actual Size / ขนาดโลโก้ (mm)'));
     assert.ok(!labels.some(t=>t.includes('987654')));
+    assert.ok(!labels.some(t=>/บางสี\/รุ่นยังไม่มีภาพลอกสติ๊กเกอร์|ฉบับร่าง • สำหรับตรวจแบบ|จุดกึ่งกลาง X|รอยืนยันขนาดจริง/.test(t)));
+    const html=customerProofMarkup({...plan,brand:{url:'test.svg',name:'Test'}},escapeHtml,x=>x);
+    assert.doesNotMatch(html,/<footer class="art-footer"|บางสี\/รุ่นยังไม่มีภาพลอกสติ๊กเกอร์/);
     assert.equal(draws.filter(([img])=>img.url.includes('/assets/pen-')).length,6);
   }finally{globalThis.Image=oldImage;globalThis.document=oldDocument;}
 });
