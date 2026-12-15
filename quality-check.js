@@ -13,7 +13,7 @@ export function qualityScore(checks){
   const tested=checks.filter(c=>c.state!=='unknown');
   return tested.length?Math.round(tested.reduce((s,c)=>s+(c.state==='pass'?1:c.state==='warn'?.5:0),0)*100/tested.length):null;
 }
-export function penQuality(layout,{inkColors=[],background=null,engraving=false}={}){
+export function penQuality(layout,{inkColors=[],background=null,engraving=false,photoArea=null}={}){
   const f=layout.safe,parts=layout.parts.filter(p=>p.asset.sourceType!=='demo'),complete=parts.length===(layout.mode==='both'?2:1)&&parts.every(p=>p.width>0&&p.height>0);
   const clear=complete?Math.min(...parts.flatMap(p=>[p.x-f.x,p.y-f.y,f.x+f.width-p.x-p.width,f.y+f.height-p.y-p.height])):null;
   const small=complete&&parts.some(p=>p.height<2);
@@ -21,10 +21,10 @@ export function penQuality(layout,{inkColors=[],background=null,engraving=false}
   const contrast=contrasts.length?Math.min(...contrasts):null;
   return [
     row('Artwork',complete?'pass':'fail',complete?'องค์ประกอบครบ':'ยังไม่มี Artwork จริงหรือองค์ประกอบไม่ครบ'),
-    row('Safe Zone',!complete?'unknown':clear>=-0.00001?'pass':'fail',!complete?'รอ Artwork':clear>=0?'อยู่ในกรอบปลอดภัย':'ตรวจขอบ Artwork'),
-    row('Edge QA',clear===null?'unknown':clear>=.2?'pass':clear>=-.00001?'warn':'fail',clear===null?'รอ Artwork':`ระยะถึงเส้น Safe Zone ต่ำสุด ${Math.max(0,clear).toFixed(2)} mm · เกณฑ์เตือนทดลอง 0.2 mm`),
+    row('Safe Zone',!complete||layout.freePlacement?'unknown':clear>=-0.00001?'pass':'fail',!complete?'รอ Artwork':layout.freePlacement?'ย้ายบนด้ามอิสระ · ยังไม่ได้ยืนยันกรอบผลิต':clear>=0?'อยู่ในกรอบปลอดภัย':'ตรวจขอบ Artwork'),
+    row('Edge QA',layout.freePlacement?(photoArea?(layout.width<=photoArea.width&&layout.height<=photoArea.height?'pass':'warn'):'unknown'):clear===null?'unknown':clear>=.2?'pass':clear>=-.00001?'warn':'fail',layout.freePlacement?(photoArea?'เทียบกรอบเงาภาพโดยประมาณ ไม่ใช่พื้นที่พิมพ์จริง':'ตรวจขอบบนภาพด้วยตา'):clear===null?'รอ Artwork':`ระยะถึงเส้น Safe Zone ต่ำสุด ${Math.max(0,clear).toFixed(2)} mm · เกณฑ์เตือนทดลอง 0.2 mm`),
     row('ความอ่านง่าย',!complete?'unknown':small?'warn':'pass',!complete?'รอ Artwork':small?'องค์ประกอบสูงต่ำกว่า 2 mm · ตรวจตัวอย่างจริง':'ความสูงองค์ประกอบ ≥ 2 mm · ยังต้องตรวจรายละเอียดเส้น'),
-    row('Contrast',contrast===null?'unknown':contrast>=3?'pass':contrast>=1.8?'warn':'fail',contrast===null?'ยังไม่ประเมินจากภาพ / Engraving':`ประมาณ ${contrast.toFixed(1)}:1 จากสีหมึกและพิกเซลกลางด้าม · ตรวจวัสดุจริง`),
+    row('Contrast',contrast===null?'unknown':contrast>=3?'pass':contrast>=1.8?'warn':'fail',contrast===null?'ยังไม่ประเมินจากภาพ / Engraving':`ประมาณ ${contrast.toFixed(1)}:1 จากสีหมึกและพิกเซลบริเวณ Artwork · ตรวจวัสดุจริง`),
     row('ไฟล์ผลิต',!complete?'unknown':parts.every(p=>p.asset.vector)?'pass':'warn',!complete?'รอ Artwork':parts.every(p=>p.asset.vector)?'เป็นเวกเตอร์':'ตรวจไฟล์ Raster / Outline ก่อนผลิต'),
   ];
 }
@@ -45,13 +45,15 @@ export function updateQualityPanel(panel,checks){
 }
 // Approximate average silhouette colour at the centre of the selected photo.
 // No analysis of actual physical material, gloss, opacity or stroke width.
-export function sampleBarrel(image,frameWidthPct=20){
+export function sampleBarrel(image,frameWidthPct=20,centre=null,length=140,flipped=false){
   if(!image?.complete||!image.naturalWidth||typeof document==='undefined')return null;
   try{
     const canvas=document.createElement('canvas');canvas.width=16;canvas.height=8;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
     const sw=image.naturalWidth*Math.min(.72,Math.max(.03,frameWidthPct/100)),sh=image.naturalHeight*.20;
-    ctx.drawImage(image,(image.naturalWidth-sw)/2,(image.naturalHeight-sh)/2,sw,sh,0,0,16,8);
+    const scale=image.naturalWidth/length,x=(image.naturalWidth-sw)/2+(centre?.x||0)*scale,y=(image.naturalHeight-sh)/2+(centre?.y||0)*scale*(flipped?-1:1);
+    if(x<0||y<0||x+sw>image.naturalWidth||y+sh>image.naturalHeight)return null;
+    ctx.drawImage(image,x,y,sw,sh,0,0,16,8);
     const data=ctx.getImageData(0,0,16,8).data,channels=[[],[],[]];
     for(let i=0;i<data.length;i+=4)if(data[i+3]>160)for(let c=0;c<3;c++)channels[c].push(data[i+c]);
     if(channels[0].length<20)return null;

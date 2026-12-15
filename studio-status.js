@@ -8,7 +8,7 @@ export function studioStatus(job){
   const complete=count===(p.mode==='both'?2:1)&&p.width>0&&p.height>0;
   const within=complete&&p.parts.every(r=>r.x>=p.safe.x-1e-6&&r.y>=p.safe.y-1e-6
     &&r.x+r.width<=p.safe.x+p.safe.width+2e-6&&r.y+r.height<=p.safe.y+p.safe.height+2e-6);
-  const fit=within?{tone:'ok',label:'แบบอยู่ในกรอบปลอดภัย'}:complete?{tone:'hold',label:'ตรวจตำแหน่งแบบในกรอบ'}:{tone:'muted',label:'ยังใส่แบบพิมพ์ไม่ครบ'};
+  const fit=within?{tone:p.freePlacement?'hold':'ok',label:p.freePlacement?'จัดวางอิสระ · ตรวจพื้นที่จริง':'แบบอยู่ในกรอบปลอดภัย'}:complete?{tone:'hold',label:'ตรวจตำแหน่งแบบในกรอบ'}:{tone:'muted',label:'ยังใส่แบบพิมพ์ไม่ครบ'};
   const blockers=preflight(job).filter(i=>i.level==='block');
   const priority=['artwork','variants','vector','inks','design','profile','approval'];
   const issue=!complete&&blockers.length?{code:'artwork'}:priority.map(code=>blockers.find(i=>i.code===code)).find(Boolean)||blockers[0];

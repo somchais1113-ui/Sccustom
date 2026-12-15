@@ -22,6 +22,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/Quantum/);
   assert.match(app.innerHTML,/จัดวางอาร์ตเวิร์ค[\s\S]*เลือกสีด้ามปากกา[\s\S]*ตรวจแบบ \/ ส่งออก/);
   assert.match(app.innerHTML,/data-product-brand="1"/);
+  assert.doesNotMatch(app.innerHTML,/ประเภทหัวปากกา|หัวปากกา :/);
   assert.doesNotMatch(app.innerHTML,/template-brand|CREATIVE WORKSPACE/);
   assert.doesNotMatch(app.innerHTML,/name="brand"|role="radiogroup"/);
   assert.doesNotMatch(app.innerHTML,/data-action="proof"/);
@@ -173,6 +174,15 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/data-tracking/);
   await click('artwork-mode',{value:'both'});
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
+  // Regression: on-pen drag uses the full photo coordinate space, not the tiny artwork frame.
+  const photo={naturalWidth:1400,naturalHeight:180,getBoundingClientRect:()=>({width:1400,height:180})};
+  const frame={dataset:{dragArea:'pen'},getBoundingClientRect:()=>({width:283,height:45}),closest:()=>({querySelector:()=>photo}),setPointerCapture(){},classList:{add(){},remove(){}}};
+  listeners.pointerdown({target:{closest:()=>frame},pointerId:1,button:0,clientX:700,clientY:90,preventDefault(){}});
+  listeners.pointermove({pointerId:1,clientX:1020,clientY:135});
+  listeners.pointerup({pointerId:1});
+  const moved=JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0];
+  assert.deepEqual(moved.penPlacement,{x:32,y:4.5});
+  assert.match(app.innerHTML,/--placement-y:[^;]+%/);
   await click('studio-next');
   assert.match(app.innerHTML,/Colour Variants/);
   assert.match(app.innerHTML,/data-step="2" aria-current="step"/);
@@ -182,6 +192,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('next-step');
   assert.equal(focused,'review-heading');
   assert.match(app.innerHTML,/id="review-heading"/);
+  assert.match(app.innerHTML,/review-product-codes[\s\S]*รอยืนยันรหัส_/);
   assert.match(app.innerHTML,/data-sheet-preview>[\s\S]*?<canvas hidden/);
   assert.match(app.innerHTML,/<section class="production-options" aria-labelledby="production-heading">/);
   assert.doesNotMatch(app.innerHTML,/data-artwork-email|open-artwork-email/);

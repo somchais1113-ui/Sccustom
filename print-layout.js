@@ -1,3 +1,4 @@
+import {penPlacement,hasFreePlacement} from './pen-area.js';
 import {PRINT_PROFILES} from './config/print-profiles.js';
 
 const sides=['left','right','top','bottom'];
@@ -85,14 +86,16 @@ export function validPrintArea(area,product){
   const w=Number(area?.width),h=Number(area?.height);
   return Number.isFinite(w)&&Number.isFinite(h)&&w>=1&&h>=1&&w<=Math.min(500,Number(product.lengthMm)||500)&&h<=50;
 }
-export function penOverlayFrame(frame,lengthMm){
+export function penOverlayFrame(frame,lengthMm,job){
   const len=Number(lengthMm)||140;
-  return {widthPct:100*frame.outerWidth/len,aspect:frame.outerWidth/frame.outerHeight};
+  const placement=penPlacement(job);
+  return {widthPct:100*frame.outerWidth/len,aspect:frame.outerWidth/frame.outerHeight,xMm:placement.x,yMm:placement.y,shiftXPct:100*placement.x/frame.outerWidth,shiftYPct:100*placement.y/frame.outerHeight};
 }
 export function layoutFor(job,product,profiles=PRINT_PROFILES){
   const manual=validPrintArea(job.printAreaOverride,product);
   const reference=manual?{...product,printWidthMm:Number(job.printAreaOverride.width),printHeightMm:Number(job.printAreaOverride.height)}:product;
   const safe=getPrintFrame(reference,job.printSide==='standard'?'barrel-standard':job.printLocationId,manual?[]:profiles);
+  if(hasFreePlacement(job))safe.verified=false;
   const mode=artworkMode(job);
   let parts=artworkParts(job);
   if(mode==='both'&&job.textSide==='left')parts=[...parts].reverse();
@@ -128,12 +131,12 @@ export function layoutFor(job,product,profiles=PRINT_PROFILES){
     nextX+=width+gap;
     return rect;
   });
-  return {mode,safe,gap,minGap,maxGap,x:roundMm(x),y:roundMm(y),width:roundMm(w),height:roundMm(h),offsetX:roundMm(offsetX),offsetY:roundMm(offsetY),parts};
+  return {mode,safe,freePlacement:hasFreePlacement(job),gap,minGap,maxGap,x:roundMm(x),y:roundMm(y),width:roundMm(w),height:roundMm(h),offsetX:roundMm(offsetX),offsetY:roundMm(offsetY),parts};
 }
 export function layoutFingerprint(job,product,profiles=PRINT_PROFILES){
   const p=layoutFor(job,product,profiles);
   return JSON.stringify([product.id,product.printProcess,product.printWidthMm,product.printHeightMm,
-    p.safe.locationId,p.safe.outerWidth,p.safe.outerHeight,p.safe.version,p.safe.verified,p.safe.margins,p.minGap,p.gap,
+    ...(hasFreePlacement(job)?[penPlacement(job)]:[]),p.safe.locationId,p.safe.outerWidth,p.safe.outerHeight,p.safe.version,p.safe.verified,p.safe.margins,p.minGap,p.gap,
     p.parts.map(({kind,x,y,width,height})=>[kind,x,y,width,height])]);
 }
 export function artInkCount(job){
