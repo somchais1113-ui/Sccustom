@@ -198,7 +198,10 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/data-artwork-email|open-artwork-email/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="pdf"(?! disabled)/);
   assert.match(app.innerHTML,/data-action="draft-export" data-format="png"(?! disabled)/);
-  assert.match(app.innerHTML,/data-action="proof" disabled/);
+  assert.doesNotMatch(app.innerHTML,/data-action="(?:proof|prod-pdf)" disabled/);
+  assert.match(app.innerHTML,/data-action="prod-svg"[^>]+aria-disabled="false"/);
+  assert.match(app.innerHTML,/data-action="prod-zip"[^>]+aria-disabled="false"/);
+  assert.doesNotMatch(app.innerHTML,/data-ack="1"|data-approved="1"/);
 
   assert.match(app.innerHTML,/id="draft-export-status"[^>]+role="status"/);
   // A pending export blocks duplicate format requests; failed exports remain visible across renders.

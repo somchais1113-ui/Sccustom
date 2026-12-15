@@ -5,7 +5,7 @@ import {actualFrame,penRows,customerProofMarkup,SHEET_MM} from '../artwork-sheet
 import {canExportProduction} from '../exporter.js';
 import {draftProofPlan,draftPdfBlob,SHEET_SCALE,renderDraft} from '../draft-proof.js';
 
-test('text-only review works without brand/customer/outline, keeps selected colours and leaves production locked',()=>{
+test('text-only review works without brand/customer/outline, keeps selected colours and allows direct production export',()=>{
   const job=newJob();
   job.artworkMode='text';
   job.logo={sourceType:'text',vector:false,aspect:4,notes:[],palette:['#181b21']};
@@ -18,7 +18,7 @@ test('text-only review works without brand/customer/outline, keeps selected colo
   assert.ok(draft.rows.every(r=>!('qty' in r)));
   assert.match(draft.focus.artwork,/ทดสอบชื่อผู้สั่งซื้อ/);
   assert.equal('total' in draft,false);
-  assert.equal(canExportProduction(job),false);
+  assert.equal(canExportProduction(job),true);
   assert.deepEqual(job,before);
   job.variants.mint.enabled=false;
   assert.throws(()=>draftProofPlan(job),/เลือกสีด้าม/);

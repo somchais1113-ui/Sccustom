@@ -1,5 +1,5 @@
 import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving,printInkSummary} from './data.js';
-import {printableText} from './print-layout.js';
+import {printableText,printableRows} from './print-layout.js';
 
 const VECTOR_TAGS=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line']);
 const SHAPE_TAGS=new Set(['path','rect','circle','ellipse','polygon','polyline','line']);
@@ -76,7 +76,8 @@ function partSvg(part,job,inks,layer){
   const {asset,kind,x,y,width,height}=part;
   if(width<=0||height<=0)return '';
   const bounds=`x="${x}" y="${y}" width="${width}" height="${height}"`;
-  if(asset.vector&&['svg','text'].includes(asset.sourceType)){
+  const currentText=kind!=='text'||!printableText(job.textArtwork).trim()||asset.text===printableText(job.textArtwork)&&(asset.trackingEm||0)===(job.textArtwork?.trackingEm||0)&&printableRows(job.textArtwork).every((row,i)=>row.size===(asset.lineSizes?.[i]??100));
+  if(asset.vector&&currentText&&['svg','text'].includes(asset.sourceType)){
     return `<svg ${bounds} viewBox="${escapeHtml(asset.viewBox)}" preserveAspectRatio="xMidYMid meet" overflow="hidden">${coloredMarkup(asset,inks,layer,kind)}</svg>`;
   }
   if(layer>=0)return '';

@@ -20,7 +20,7 @@ test('both print sides share the base photo and only the second side flips in pr
   assert.equal(artworkSheetPlan(j).focus.flipPhoto,false);
   j.printSide='standard';
   assert.equal(layoutFor(j,PRODUCT).safe.locationId,'barrel-standard');
-  assert.ok(preflight(j).some(i=>i.code==='profile'&&i.level==='block'));
+  assert.ok(preflight(j).some(i=>i.code==='profile'&&i.level==='warn'));
   const plan=artworkSheetPlan(j);
   assert.equal(plan.barrel,true);
   assert.equal(plan.focus.flipPhoto,true);
@@ -55,7 +55,7 @@ test('actual color count requires matching vector layers and distinct valid inks
   j.sharedInks=['red',customPantoneId('186 C')];
   assert.equal(inkSelection(j,'sky').count,1);
   assert.equal(printInkSummary(j).count,null);
-  assert.ok(preflight(j).some(i=>i.code==='inks'&&i.level==='block'));
+  assert.ok(preflight(j).some(i=>i.code==='inks'&&i.level==='warn'));
   j.sharedInks=['white',customPantoneId('186 U')];
   assert.equal(printInkSummary(j).count,2);
   j.sameInk=false;

@@ -32,5 +32,5 @@ test('text outline builds path data, not editable text elements',()=>{
   assert.match(artworkSvg(j,PRODUCT.variants[0].id),/width="18mm" height="3mm"/);
   assert.doesNotMatch(artworkSvg(j,PRODUCT.variants[0].id),/<text[\s>]/);
   j.textArtwork={text:'AB',status:'not-generated'};j.logo.vector=false;
-  assert.ok(preflight(j).some(i=>i.level==='block'));
+  assert.ok(preflight(j).some(i=>i.code==='vector'&&i.level==='warn'));
 });
