@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BRANDS, createBrandLogoRegistry, isBrandLogoPath } from '../brand-logos.js';
 import { access } from 'node:fs/promises';
-import { CATALOG_BRANDS, newJob } from '../data.js';
-import { openPdfPrint } from '../exporter.js';
+import { CATALOG_BRANDS, newJob, escapeHtml } from '../data.js';
+import {artworkSheetPlan,customerProofMarkup} from '../artwork-sheet.js';
 
 test('managed brands have stable IDs and no job-upload entry', () => {
   assert.equal(BRANDS.length, 10);
@@ -45,13 +45,14 @@ test('supplied logos belong to the expected catalog brands and exist under the P
   for(const id of ['mitsubishi','sccustom'])assert.equal(registry.status(id),'unset');
 });
 
-test('unset brands cannot print placeholder or imported per-job brand marks', () => {
+test('unset brands print the real brand name instead of an imported per-job mark', () => {
   for(const brand of ['Mitsubishi','Unconfigured']){
     const j=newJob();
     j.productSpec.brand=brand;
     j.brandId='quantum';
     j.customBrandLogo='data:image/png;base64,unused';
-    assert.throws(()=>openPdfPrint(j,'proof'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
-    assert.throws(()=>openPdfPrint(j,'production'),/ยังไม่มีโลโก้แบรนด์สินค้า/);
+    const html=customerProofMarkup(artworkSheetPlan(j),escapeHtml,x=>x);
+    assert.match(html,new RegExp('<strong>'+brand+'</strong>'));
+    assert.doesNotMatch(html,/data:image\/png;base64,unused|class="brand-img"/);
   }
 });

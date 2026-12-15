@@ -22,7 +22,7 @@ import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-product-layout';
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
+import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261215-rar40';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -194,10 +194,9 @@ function header(){
   </header>`;
 }
 function brandLogoSmall(logo){return logo?`<img alt="" src="${e(logo.url)}">`:'<span class="brand-placeholder">ยังไม่ได้เลือกโลโก้</span>';}
-function documentGate(j){return !PRODUCT.previewOnly&&!hasFreePlacement(j)&&!validPrintArea(j.printAreaOverride,PRODUCT)&&brandLogoForJob(j)?'':'disabled';}
 function documentBrandHint(j){
   if(brandLogoForJob(j))return '';
-  return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ส่งออกฉบับร่างได้</p>`;
+  return `<p class="brand-doc-hint">ยังไม่มีโลโก้พร้อมใช้สำหรับ ${e(documentBrandName(j))} · ใช้ชื่อแบรนด์ในเอกสารแทน</p>`;
 }
 function aiAssistMenu(){
   const th=currentLanguage()==='th';
@@ -792,18 +791,17 @@ function compactIssue(issue){
 }
 function proofStep(){
   const j=job(),a=activeVariants(j),p=position(j),issues=preflight(j),ready=canExportProduction(j);
-  const listed=issues.filter(i=>i.code!=='profile'&&!(i.level==='warn'&&i.text.includes('จำนวน 0'))&&!(i.code==='approval'&&(i.text.startsWith('กรุณารับทราบ')||i.text.startsWith('ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ'))));
+  const listed=issues.filter(i=>i.level==='block');
   return `<div class="review-grid"><section class="panel approval-panel">
     <h3 id="review-heading" tabindex="-1">ตรวจแบบก่อนส่ง</h3>
     ${isEngraving(j)?'<button type="button" class="outline-btn small" data-action="open-roster">ใบปรู๊ฟรายชื่อ Engraving</button>':''}
     <div class="review-metrics"><span>${icon('ruler',15)} ขนาดอาร์ตเวิร์ค ${p.parts.length?p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm':'—'}</span><span>${icon('pen',15)} ${a.length} สีด้าม</span></div>
   </section><section class="panel output-panel"><h3>Export</h3>
-  <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${documentGate(job())} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · ${PRODUCT.previewOnly?'รอยืนยันสเปกพิมพ์':brandLogoForJob(j)?e(documentBrandName(j)):'รอโลโก้แบรนด์'}</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
+  <div class="output-actions draft-output export-card-grid" role="group" aria-label="ไฟล์ฉบับร่างสำหรับตรวจแบบ"><button type="button" class="action-card export-card export-card--draft-pdf" data-action="draft-export" data-format="pdf" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('file',21)}</span><span><b>Draft PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button><button type="button" class="action-card export-card export-card--draft-png" data-action="draft-export" data-format="png" aria-describedby="draft-export-status" aria-disabled="${draftExportBusy||!a.length}" ${a.length?'':'disabled'}><span class="export-icon-badge">${icon('image',21)}</span><span><b>Draft PNG</b><small>ภาพ PNG</small></span>${icon('arrow',17)}</button><button data-action="proof" ${ready?'':'disabled'} class="action-card export-card export-card--proof"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Customer Proof PDF</b><small>A4 · PDF</small></span>${icon('arrow',17)}</button></div><p id="draft-export-status" class="draft-export-status" data-draft-export-status data-state="${draftExportBusy?'busy':draftExportStates.get(j)?.phase||'idle'}" role="status" aria-live="polite" aria-atomic="true">${e(draftExportMessage(j))}</p>
   <section class="production-options" aria-labelledby="production-heading">
     <h4 id="production-heading">ไฟล์ผลิตและการตรวจสอบสำหรับทีม</h4>
     ${listed.length?`<ul class="compact-checks">${listed.map(i=>`<li class="${i.level==='block'?'block':'warn'}" title="${e(i.text)}">${icon('alert',15)} <span>${e(compactIssue(i))}</span></li>`).join('')}</ul>`:''}
-    <div class="approval-box compact-approval"><label><input type="checkbox" data-ack="1" ${j.ackNotes?'checked':''}> รับทราบข้อควรระวัง</label><label><input type="checkbox" data-approved="1" ${j.customerApproved?'checked':''}> ลูกค้าอนุมัติ Rev. ${j.revision}</label></div>
-    <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${isEngraving(j)?'disabled':documentGate(j)} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>${isEngraving(j)||PRODUCT.previewOnly?'รอยืนยันสเปกโรงงาน':'สเปกผลิต'}</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>เวกเตอร์ · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}"><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>แยกสีหมึก</small></span>${icon('download',17)}</button></div>
+    <div class="output-actions export-card-grid"><button data-action="prod-pdf" ${ready?'':'disabled'} class="action-card export-card export-card--spec"><span class="export-icon-badge">${icon('file',24)}</span><span><b>Production Spec PDF</b><small>A4 · สเปกปัจจุบัน</small></span>${icon('arrow',17)}</button><button data-action="prod-svg" class="action-card export-card export-card--svg ${!ready?'disabled':''}" aria-disabled="${!ready}" ${ready?'':'disabled'}><span class="export-icon-badge">${icon('layers',24)}</span><span><b>Production SVG 1:1</b><small>Artwork · mm</small></span>${icon('download',17)}</button><button data-action="prod-zip" class="action-card export-card export-card--zip ${!ready?'disabled':''}" aria-disabled="${!ready}" ${ready?'':'disabled'}><span class="export-icon-badge">${icon('download',24)}</span><span><b>Production ZIP</b><small>${canSeparateProduction(j)?'แยกสีหมึก':'Artwork + ข้อมูลสเปก'}</small></span>${icon('download',17)}</button></div>
   </section>
   <details class="review-note"><summary>${icon('info',15)} วิธีพิมพ์ PDF</summary><p>พิมพ์ 100% / Actual Size ปิด Fit to Page แล้ววัดขนาดบนเอกสาร</p></details>
   </section></div>`;
@@ -1294,7 +1292,7 @@ app.addEventListener('click',async ev=>{
     if(action==='proof'){openPdfPrint(j,'proof');return;}
     if(action==='prod-pdf'){openPdfPrint(j,'production');return;}
     if(action==='prod-svg'||action==='prod-zip'){
-      if(!canExportProduction(j)){step=4;render();notify('ยังไม่ผ่านเงื่อนไข Production Export กรุณาตรวจสอบรายการด้านบน',true);return;}
+      if(!canExportProduction(j)){step=4;render();notify(preflight(j).find(i=>i.level==='block')?.text||'ไม่มี Artwork สำหรับส่งออก',true);return;}
       if(action==='prod-svg')exportSvg(j);else exportProductionZip(j);
       notify('ดาวน์โหลดไฟล์สำหรับ Prepress Review แล้ว (ยังต้องตรวจโรงงาน)');return;
     }

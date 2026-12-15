@@ -5,7 +5,7 @@ import {PRINT_PROFILES} from '../config/print-profiles.js';
 import {getPrintFrame,layoutFor,layoutFingerprint,artInkCount,printableText} from '../print-layout.js';
 import {glyphTrackingSlots,outlineRun,outlineText} from '../text-outline.js';
 import {artworkSvg} from '../vector.js';
-import {canExportProduction,designReviewEntries,exportSvg,preflight} from '../exporter.js';
+import {canExportProduction,designReviewEntries,createProductionSvgFile,preflight} from '../exporter.js';
 
 const profile={productId:PRODUCT.id,method:PRODUCT.printProcess,locationId:'clip',locationLabel:'คลิป',revision:'TEST-1',verified:true,
   areaMm:{width:18,height:4},marginsMm:{left:1,right:2,top:.75,bottom:.25},minGapMm:.55};
@@ -118,11 +118,11 @@ test('verified combined artwork exports at location size and text belongs to ink
     assert.match(red,/d="M2 0H3V1Z" fill="#ce2445"/);
     assert.match(artworkSvg(j,'sky',-1,{guides:true}),/data-layout-guides/);
     j.gapMm=2;
-    assert.equal(canExportProduction(j),false);
+    assert.equal(canExportProduction(j),true);
     j.approvalLayoutKey=layoutFingerprint(j,PRODUCT);
     j.designReview={status:'pending',note:'ขอเช็กสโลแกน'};
-    assert.equal(canExportProduction(j),false);
-    assert.throws(()=>exportSvg(j),/ยังส่งออก/);
+    assert.equal(canExportProduction(j),true);
+    assert.equal(createProductionSvgFile(j).blob.type,'image/svg+xml');
     const items=new Map(designReviewEntries(j));
     assert.match(items.get('DESIGN-REVIEW.txt'),/ขอเช็กสโลแกน/);
     assert.match(items.get('DESIGN-PREVIEW.svg'),/data-layout-guides/);
@@ -133,7 +133,7 @@ test('verified combined artwork exports at location size and text belongs to ink
     assert.ok(preflight(j).some(i=>i.text.includes('แปลงเป็นเส้นใหม่')));
     j.textArtwork.trackingEm=.08;
     j.savedLogo={...j.savedLogo,vector:false,sourceType:'raster',data:'data:image/png;base64,TEST'};
-    assert.equal(canExportProduction(j),false);
+    assert.equal(canExportProduction(j),true);
     assert.match(artworkSvg(j,'sky'),/<image/);
     assert.doesNotMatch(artworkSvg(j,'sky',0),/<image/);
   }finally{PRINT_PROFILES.pop();}

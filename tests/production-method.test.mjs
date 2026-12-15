@@ -18,8 +18,8 @@ test('method belongs to a job, not the catalog or a new order; preview and Proof
   assert.ok(plan.rows.every(row=>row.inks.length===0));
   const proof=customerProofMarkup({...plan,brand:{name:'Example',url:'https://example.test/logo.svg'}},escapeHtml,x=>x);
   assert.match(proof,/ARTWORK FOR ENGRAVING/);
-  assert.match(proof,/Engraving · No ink · Preview only/);
-  assert.ok(preflight(job).some(x=>x.code==='profile'&&x.level==='block'));
+  assert.match(proof,/Engraving · No ink/);
+  assert.ok(preflight(job).some(x=>x.code==='profile'&&x.level==='warn'));
   assert.ok(preflight(job).every(x=>x.code!=='inks'));
   assert.equal(canExportProduction(job),false);
   activateJobProduct(legacy);

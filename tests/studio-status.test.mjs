@@ -16,25 +16,25 @@ test('fit stays separate from production locks and routes to the relevant panel'
   const j={...newJob(),logo:{...readyLogo}};
   const initial=studioStatus(j);
   assert.equal(initial.fit.tone,'ok');
-  assert.equal(initial.production.tone,'hold');
-  assert.equal(initial.production.target,'studio-profile');
+  assert.equal(initial.production.tone,'ok');
+  assert.equal(initial.production.target,'review');
   j.designReview={status:'pending'};
-  assert.equal(studioStatus(j).production.target,'studio-design-review');
+  assert.equal(studioStatus(j).production.target,'review');
   j.inkCount=2;
-  assert.equal(studioStatus(j).production.target,'variants');
+  assert.equal(studioStatus(j).production.target,'review');
   j.logo={...readyLogo,vector:false,sourceType:'raster'};
   assert.equal(studioStatus(j).production.target,'studio-content');
   Object.values(j.variants).forEach(v=>{v.enabled=false;});
   assert.equal(studioStatus(j).production.target,'variants');
 });
-test('verified profile still requires approval, and positive production status agrees with exporter',()=>{
+test('verified profile does not require approval, and positive production status agrees with exporter',()=>{
   const p=PRINT_PROFILES.find(p=>p.productId===PRODUCT.id);
   const original=p.verified;
   try{
     p.verified=true;
     const j={...newJob(),logo:{...readyLogo}};
     assert.equal(studioStatus(j).production.target,'review');
-    assert.equal(studioStatus(j).production.tone,'hold');
+    assert.equal(studioStatus(j).production.tone,'ok');
     j.customerApproved=j.ackNotes=true;
     j.approvalLayoutKey=layoutFingerprint(j,PRODUCT);
     assert.equal(studioStatus(j).production.tone,'ok');

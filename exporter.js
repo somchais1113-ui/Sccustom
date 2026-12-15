@@ -1,9 +1,9 @@
-import {hasFreePlacement} from './pen-area.js';
-import {stickerPhoto,stickerPhotoSummary,printSideLabel,printSide} from './sticker-photo.js?v=20261215-product-layout';
-import {validPrintArea,artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
-import { brandLogoForJob, BRAND_LOGO_REQUIRED } from './brand-logos.js?v=20261214-brand-sheet01';
-import {PRODUCT,productDisplayName,NOTICES,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
-import {artworkSvg,svgDataUri} from './vector.js';
+import {artworkCentre} from './pen-area.js';
+import {stickerPhoto,printSideLabel,printSide} from './sticker-photo.js?v=20261215-product-layout';
+import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
+import { brandLogoForJob, documentBrandName } from './brand-logos.js?v=20261214-brand-sheet01';
+import {PRODUCT,productDisplayName,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
+import {artworkSvg} from './vector.js';
 import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261215-product-layout';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
 
@@ -14,30 +14,32 @@ export function preflight(job){
   if(!(job.customer||'').trim())issues.push({level:'warn',text:'ยังไม่ได้ระบุชื่อลูกค้า'});
   const layout=position(job), engraving=isEngraving(job);
   const parts=artworkParts(job);
-  if(engraving||!layout.safe.verified)issues.push({level:'block',code:'profile',text:'กรอบนี้เป็นตัวอย่างหรือยังไม่ได้ยืนยันสเปก ให้ Design ตั้งค่าก่อนส่งออกไฟล์ผลิต'});
-  if(!parts.length||(layout.mode==='both'&&parts.length!==2))issues.push({level:'block',code:'artwork',text:'แบบยังไม่ครบ กรุณาใส่โลโก้และ/หรือข้อความตามโหมดที่เลือก'});
-  if(parts.some(p=>!p.asset.vector))issues.push({level:'block',code:'vector',text:'โลโก้ต้องเป็น SVG เวกเตอร์ และข้อความต้องแปลงเป็นเส้นก่อนส่งออกไฟล์ผลิต'});
+  if(engraving||!layout.safe.verified)issues.push({level:'warn',code:'profile',text:'พื้นที่พิมพ์อ้างอิงจากการจัดวางปัจจุบัน ยังไม่ใช่สเปกที่โรงงานรับรอง'});
+  const actual=layout.parts.filter(p=>p.asset.sourceType!=='demo'&&p.width>0&&p.height>0&&(p.asset.vector&&p.asset.markup||p.asset.data||p.kind==='text'&&printableText(job.textArtwork).trim()));
+  if(!actual.length)issues.push({level:'block',code:'artwork',text:'ใส่โลโก้หรือข้อความก่อนส่งออก'});
+  else if(layout.mode==='both'&&actual.length!==2)issues.push({level:'warn',code:'artwork',text:'ส่งออกเฉพาะ Artwork ที่มีอยู่'});
+  if(parts.some(p=>!p.asset.vector))issues.push({level:'warn',code:'vector',text:'SVG จะมีภาพฝังหรือข้อความที่ยังแก้ไขได้ตามต้นฉบับ'});
   if(parts.some(p=>p.kind==='text'&&p.asset.vector&&
     (p.asset.text!==printableText(job.textArtwork)||(p.asset.trackingEm||0)!==(job.textArtwork?.trackingEm||0))))
-    issues.push({level:'block',code:'vector',text:'ข้อความหรือช่องไฟไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+    issues.push({level:'warn',code:'vector',text:'ข้อความหรือช่องไฟไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
   const rowSizes=printableRows(job.textArtwork).map(row=>row.size);
   if(parts.some(p=>p.kind==='text'&&p.asset.vector&&rowSizes.some((size,i)=>size!==(p.asset.lineSizes?.[i]??100)))){
-    issues.push({level:'block',code:'vector',text:'ขนาดฟอนต์ไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
+    issues.push({level:'warn',code:'vector',text:'ขนาดฟอนต์ไม่ตรงกับเส้นเวกเตอร์ กรุณาแปลงเป็นเส้นใหม่'});
   }
   if(parts.some(p=>p.kind==='text')&&textLineCount(job.textArtwork)===3)
     issues.push({level:'warn',code:'text-lines',text:'ข้อความ 3 บรรทัดอาจเล็กมาก เสี่ยงสกรีนแล้วอ่านยาก กรุณาตรวจตัวอย่างที่ขนาดจริง'});
   const inkCheck=printInkSummary(job);
-  if(inkCheck.kind==='review')issues.push({level:'block',code:'inks',text:inkCheck.detail});
-  if(job.designReview?.status==='pending')issues.push({level:'block',code:'design',text:'รอ Design ตรวจรายละเอียด กรุณาบันทึกว่าได้รับผลตรวจแล้วก่อนส่งออกไฟล์ผลิต'});
+  if(inkCheck.kind==='review')issues.push({level:'warn',code:'inks',text:inkCheck.detail});
+  if(job.designReview?.status==='pending')issues.push({level:'warn',code:'design',text:'Design Review ยังไม่เสร็จ'});
   if(job.customerApproved&&job.approvalLayoutKey!==layoutFingerprint(job,PRODUCT))
-    issues.push({level:'block',code:'approval',text:'กรอบหรือการจัดวางไม่ตรงกับที่บันทึกไว้ กรุณาขออนุมัติแบบปัจจุบันอีกครั้ง'});
+    issues.push({level:'warn',code:'approval',text:'Artwork เปลี่ยนจาก Revision ที่อนุมัติ'});
   if(active.some(v=>(Number(job.variants[v.id].qty)||0)<=0))issues.push({level:'warn',text:'สีด้ามที่เลือกบางสีมีจำนวน 0'});
   if(!engraving&&active.some(v=>variantInks(job,v.id).includes('white')))issues.push({level:'warn',text:'ตัวอย่างปากการุ่นนี้มีพื้นที่พิมพ์สีขาว — หมึกสีขาวอาจมองไม่เห็น ควรตรวจวัสดุและสีผิวจริง'});
-  if(!job.ackNotes)issues.push({level:'block',code:'approval',text:'กรุณารับทราบข้อควรระวังก่อนส่งออกไฟล์ผลิต'});
-  if(!job.customerApproved)issues.push({level:'block',code:'approval',text:'ยังไม่มีการยืนยันว่าลูกค้าอนุมัติ Revision ปัจจุบัน'});
   return issues;
 }
 export function canExportProduction(job){return preflight(job).every(x=>x.level!=='block');}
+export function canSeparateProduction(job){return !isEngraving(job)&&printInkSummary(job).kind==='matched'&&!preflight(job).some(i=>['vector','artwork'].includes(i.code));}
+function requireArtwork(job){const blocker=preflight(job).find(i=>i.level==='block');if(blocker)throw Error(blocker.text);}
 function toBytes(value){return value instanceof Uint8Array?value:new TextEncoder().encode(value);}
 function u16(arr,pos,n){arr[pos]=n&255;arr[pos+1]=(n>>>8)&255;}
 function u32(arr,pos,n){arr[pos]=n&255;arr[pos+1]=(n>>>8)&255;arr[pos+2]=(n>>>16)&255;arr[pos+3]=(n>>>24)&255;}
@@ -59,7 +61,7 @@ export function zipFile(entries){
 export function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export function downloadText(text,name,type='image/svg+xml'){downloadBlob(new Blob([text],{type}),name);}
 export function createProductionSvgFile(job){
-  if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
+  requireArtwork(job);
   const active=activeVariants(job);const variant=active.find(v=>v.id===job.selectedVariant)||active[0];
   if(!variant)throw Error('ยังไม่ได้เลือกสีด้าม');
   const audit=createExportAudit(job,'production-svg',{variantId:variant.id});
@@ -71,34 +73,38 @@ export function exportSvg(job){
   downloadBlob(blob,name);
   recordExportAudit(audit);
 }
-export function exportProductionZip(job){
-  if(!canExportProduction(job))throw Error('ยังส่งออกไฟล์ผลิตไม่ได้ กรุณาดูรายการตรวจสอบ');
+export function createProductionZipFile(job){
+  requireArtwork(job);
   const groups=new Map();
   for(const v of activeVariants(job)){
-    const keys=variantInks(job,v.id);const signature=keys.join('__');
+    const keys=isEngraving(job)?[]:variantInks(job,v.id);const signature=keys.join('__');
     if(!groups.has(signature))groups.set(signature,{inks:keys,variants:[]});
     groups.get(signature).variants.push(v);
   }
   const audit=createExportAudit(job,'production-zip');
   const entries=[];
+  const separable=canSeparateProduction(job);
   let num=0;
   const summary=[];
   for(const [,group] of groups){
     ++num;const groupId='INK-GROUP-'+String(num).padStart(2,'0');
     const exemplar=group.variants[0].id;
     entries.push([groupId+'/ARTWORK-COMPOSITE-1to1.svg',artworkSvg(job,exemplar)]);
-    group.inks.forEach((inkId,i)=>entries.push([groupId+`/SEPARATION-${i+1}-${safeFilename(ink(inkId).short)}-1to1.svg`,artworkSvg(job,exemplar,i)]));
-    summary.push({group:groupId,barrelColours:group.variants.map(v=>v.en),inks:group.inks.map(id=>ink(id).name)});
+    if(separable)group.inks.forEach((inkId,i)=>entries.push([groupId+`/SEPARATION-${i+1}-${safeFilename(ink(inkId).short)}-1to1.svg`,artworkSvg(job,exemplar,i)]));
+    summary.push({group:groupId,barrelColours:group.variants.map(v=>v.en),inks:group.inks.map(id=>ink(id).name),separationsIncluded:separable});
   }
-  const manifest={system:'SCCUSTOM Smart Artwork Studio',job:job.id,revision:job.revision,customer:job.customer,model:PRODUCT.model,process:PRODUCT.printProcess,printSide:printSideLabel(job),inkCount:printInkSummary(job).count,stickerHandling:stickerHandlingLabel(job),printAreaMm:[position(job).safe.outerWidth,position(job).safe.outerHeight],safeLayout:{location:position(job).safe.locationId,profileRevision:position(job).safe.version,clearances:position(job).safe.margins,gapMm:position(job).gap},quantity:activeVariants(job).reduce((sum,v)=>sum+Number(job.variants[v.id].qty||0),0),approvalRecordedAt:job.approvedAt,inkGroups:summary,notes:NOTICES};
+  const manifest={system:'SCCUSTOM Smart Artwork Studio',job:job.id,revision:job.revision,customer:job.customer,model:PRODUCT.model,process:PRODUCT.printProcess,printSide:printSideLabel(job),inkCount:printInkSummary(job).count,stickerHandling:stickerHandlingLabel(job),printAreaMm:[position(job).safe.outerWidth,position(job).safe.outerHeight],artworkSizeMm:[position(job).width,position(job).height],artworkCentreFromPenMidpointMm:artworkCentre(position(job),job),safeLayout:{location:position(job).safe.locationId,profileRevision:position(job).safe.version,clearances:position(job).safe.margins,gapMm:position(job).gap},quantity:activeVariants(job).reduce((sum,v)=>sum+Number(job.variants[v.id].qty||0),0),approvalRecordedAt:job.approvedAt||null,profileVerified:position(job).safe.verified,customerApproved:!!job.customerApproved&&job.approvalLayoutKey===layoutFingerprint(job,PRODUCT),separationsIncluded:separable,inkGroups:summary,notes:preflight(job).map(i=>i.text)};
   manifest.exportAuditId=audit.auditId;
   manifest.exportedAtUtc=audit.exportedAtUtc;
   manifest.exportedAtBangkok=audit.exportedAtBangkok;
   entries.push(['JOB-MANIFEST.json',JSON.stringify(manifest,null,2)]);
-  entries.push(['IMPORTANT-READ-ME.txt','SCCUSTOM Artwork Export\n\nAll SVG artwork files have physical width '+position(job).safe.outerWidth+'mm and height '+position(job).safe.outerHeight+'mm.\nComposite and separation files contain only artwork, NOT product photos or guides.\nColours in SVG are RGB preview equivalents, NOT native named PDF spot separations.\nFactory/prepress MUST assign verified spot colours, verify overprint/trapping, check stroke weights, rasterization and actual mm output before block-making.\nOne ink-group can serve multiple pen barrel colours if manufacturing setup is approved.\nNever use Fit to Page.\nThis workflow records a sales-side approval check but is NOT a digital signature / final production authorization.\n']);
+  entries.push(['IMPORTANT-READ-ME.txt','SCCUSTOM Artwork Export\n\nSVG dimensions: '+position(job).safe.outerWidth+' × '+position(job).safe.outerHeight+' mm. Print at 100%.\n'+(separable?'Composite and separations use RGB preview equivalents, not native spot colours.':isEngraving(job)?'Engraving layout; no ink separations.':'Composite artwork included; ink separations not generated because vector paths or matching ink slots are unavailable.')+'\nExport is independent of approval. Dimensions and materials are not certified by this application.\n']);
   entries.push(['AUDIT-LOG.json',exportAuditPayload(audit,auditFileEntries(entries))]);
-  downloadBlob(zipFile(entries),safeFilename(job.id)+'-production-rev'+job.revision+'.zip');
-  recordExportAudit(audit);
+  return {blob:zipFile(entries),name:safeFilename(job.id)+'-production-rev'+job.revision+'.zip',audit,entries};
+}
+export function exportProductionZip(job){
+  const {blob,name,audit}=createProductionZipFile(job);
+  downloadBlob(blob,name);recordExportAudit(audit);
 }
 export function designReviewEntries(job){
   const first=activeVariants(job).find(v=>v.id===job.selectedVariant)||activeVariants(job)[0]||PRODUCT.variants[0];
@@ -127,37 +133,32 @@ export function exportDesignReview(job){
 }
 function brandHeader(job){
   const logo=brandLogoForJob(job);
-  if(!logo)throw Error(BRAND_LOGO_REQUIRED);
+  if(!logo)return '<div class="brand-wordmark">'+escapeHtml(documentBrandName(job))+'</div>';
   return `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(logo.name)}" class="brand-img"/>`;
 }
-function penLine(v,job){const raw=artworkSvg(job,v.id);return `<div class="pen-line"><div class="pen-photo"><img${printSide(job)==='standard'?' style="transform:scaleY(-1)"':''} src="${escapeHtml(relFile(stickerPhoto(job,PRODUCT,v)))}" alt="${escapeHtml(v.en)}"/><div class="mark-overlay">${['barrel','barrel-standard'].includes(position(job).safe.locationId)?raw:''}</div></div><span class="pen-name"><b>${escapeHtml(v.name)}</b> (${escapeHtml(v.en)})</span><span class="pen-qty">${Number(job.variants[v.id].qty||0).toLocaleString('en-US')} ด้าม</span></div>`;}
+function penLine(v,job,overlay){const raw=artworkSvg(job,v.id);return `<div class="pen-line"><div class="pen-photo"><img${printSide(job)==='standard'?' style="transform:scaleY(-1)"':''} src="${escapeHtml(relFile(stickerPhoto(job,PRODUCT,v)))}" alt="${escapeHtml(v.en)}"/><div class="mark-overlay" style="left:50%;top:50%;width:${overlay.widthPct}%;height:auto;aspect-ratio:${overlay.aspect};transform:translate(${-50+overlay.shiftXPct}%,${-50+overlay.shiftYPct}%)">${['barrel','barrel-standard'].includes(position(job).safe.locationId)?raw:''}</div></div><span class="pen-name"><b>${escapeHtml(v.name)}</b> (${escapeHtml(v.en)})</span><span class="pen-qty">${Number(job.variants[v.id].qty||0).toLocaleString('en-US')} ด้าม</span></div>`;}
 function inkLegend(job){return activeVariants(job).map(v=>`<tr><td><span class="dot" style="background:${v.swatch}"></span>${escapeHtml(v.name)} / ${escapeHtml(v.en)}</td><td>${variantInks(job,v.id).map(x=>escapeHtml(ink(x).name)).join(' + ')}</td><td>${escapeHtml(job.variants[v.id].qty)}</td></tr>`).join('');}
 function printTemplate(job,mode){
   const active=activeVariants(job),first=active.find(v=>v.id===job.selectedVariant)||active[0];
   if(!first)throw Error('ต้องเลือกสีด้ามก่อน');
   const layout=position(job);
-  const actual=artworkSvg(job,first.id),proof=mode==='proof';
+  const actual=artworkSvg(job,first.id),proof=mode==='proof',overlay=artworkSheetPlan(job).overlay;
   const date=new Date().toLocaleDateString('th-TH');
   const amount=active.reduce((t,v)=>t+Number(job.variants[v.id].qty||0),0);
   return `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>${proof?'Customer Proof':'Production Specification'} — ${escapeHtml(job.id)}</title>
 <style>
 @page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Tahoma,sans-serif;color:#1d2836;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:white}.sheet{width:210mm;min-height:297mm;padding:6mm 10mm 6mm;position:relative}.top{display:flex;border:1px solid #d5dfe8;border-radius:8px;overflow:hidden;min-height:17mm}.brand{width:64mm;height:27mm;align-self:center;flex:none}.brand-img{display:block;width:100%;height:100%;object-fit:contain}.brand-wordmark{font-style:italic;font-weight:900;font-size:20pt;color:#132f4b;letter-spacing:-1px}.heading{flex:1;padding:6mm 7mm}.heading strong{font-size:17pt;display:block;letter-spacing:.1px}.heading small{font-size:9pt;color:#63748a}.darkstrip{background:#112f4c;height:2mm}.meta{margin:2mm 0 1mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm 5mm}.meta>div{border-bottom:1px solid #e1e6ec;padding:.5mm 0 1mm;font-size:8.3pt}.label{color:#6d7b8c;font-size:8pt;display:block;margin-bottom:1mm}.h{font-weight:800;margin:2mm 0 1mm;font-size:11pt;border-bottom:1px solid #ced9e5;padding-bottom:2mm}.actual{background:#f0f3f6;padding:2mm 5mm;border-radius:5px;text-align:center;min-height:16mm}.actual svg{display:block;margin:4mm auto 2mm;max-width:none;max-height:none}.actual .sz{font-weight:700;font-size:9pt}.actual .remark{font-size:7.4pt;color:#5d7183}.pens{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm}.pen-line{border:1px solid #e2e9f0;border-radius:5px;padding:.7mm 2mm;min-width:0}.pen-photo{position:relative;width:100%;height:9.5mm;display:flex;align-items:center}.pen-photo>img:first-child{width:100%;height:100%;object-fit:contain}.pen-photo .mark-overlay{position:absolute;width:20.5%;height:25%;left:43%;top:38%;display:flex;align-items:center;justify-content:center}.pen-photo .mark-overlay svg{width:100%;height:100%}.pen-name{font-size:7.5pt}.pen-qty{float:right;font-size:7.5pt;color:#64748b}.table{width:100%;border-collapse:collapse;font-size:8pt}.table td,.table th{border-bottom:1px solid #e3e9ee;padding:1.2mm;text-align:left}.table th{background:#eff3f8;color:#38506a}.dot{display:inline-block;width:2.5mm;height:2.5mm;border-radius:3px;margin-right:2mm;border:1px solid #999;vertical-align:middle}.notices{background:#f5f7fa;border-radius:4px;padding:2mm 3mm;font-size:6.8pt;line-height:1.55;color:#405469}.notices div{margin:1mm 0}.signrow{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:2mm}.sign{border:1px solid #cbd5e1;border-radius:4px;min-height:10mm;padding:2mm 3mm;font-size:8pt}.sign .dash{border-bottom:1px solid #a9b6c6;margin:3mm 5mm 1mm}.foot{position:absolute;bottom:6mm;left:10mm;right:10mm;display:flex;justify-content:space-between;border-top:1px solid #dce4ec;padding-top:2mm;color:#718096;font-size:7pt}button{position:fixed;right:18px;top:15px;padding:12px 18px;background:#0d3762;color:white;border:0;border-radius:6px;cursor:pointer;font:600 14px Arial;z-index:10}@media print{button,#proof-status{display:none}.sheet{page-break-after:always}}
-</style></head><body><button id="proof-print" disabled>Print / Save as PDF</button><p id="proof-status" role="status" hidden></p><main class="sheet"><div class="top"><div class="brand">${brandHeader(job)}</div><div class="heading"><strong>${proof?'ARTWORK FOR '+escapeHtml(String(PRODUCT.printProcess).toUpperCase()):'PRODUCTION SPECIFICATION'}</strong><small>${proof?'CUSTOMER ARTWORK APPROVAL':'TECHNICAL DETAILS / NOT FINAL MACHINE VALIDATION'}</small></div></div><div class="darkstrip"></div>
+</style></head><body><button id="proof-print" disabled>Print / Save as PDF</button><p id="proof-status" role="status" hidden></p><main class="sheet"><div class="top"><div class="brand">${brandHeader(job)}</div><div class="heading"><strong>${proof?'ARTWORK FOR '+escapeHtml(String(PRODUCT.printProcess).toUpperCase()):'PRODUCTION SPECIFICATION'}</strong><small>${proof?'CUSTOMER ARTWORK APPROVAL':'TECHNICAL DETAILS'}</small></div></div><div class="darkstrip"></div>
 <section class="meta"><div><span class="label">Customer Name</span>${escapeHtml(job.customer)||'—'}</div><div><span class="label">Representative</span>${escapeHtml(job.representative)||'—'}</div><div><span class="label">P.O. Number</span>${escapeHtml(job.po)||'—'}</div><div><span class="label">EXT. / Reference</span>${escapeHtml(job.ext)||'—'}</div><div><span class="label">Product / Model</span>${escapeHtml(productDisplayName(PRODUCT))} · ${active.map(v=>escapeHtml((v.sku||v.sourceCode||'รอยืนยันรหัส')+'_'+v.name)).join(' · ')}</div><div><span class="label">Job / Revision / Date</span>${escapeHtml(job.id)} / Rev.${job.revision} / ${date}</div><div><span class="label">Print Process / Colours</span>${escapeHtml(PRODUCT.printProcess)} / ${escapeHtml(printInkSummary(job).label)}</div><div><span class="label">ด้านที่ต้องการพิมพ์</span>${escapeHtml(printSideLabel(job))}</div><div><span class="label">Sticker / ฉลากสินค้า</span>${escapeHtml(stickerHandlingLabel(job))}</div><div><span class="label">Total Quantity</span>${amount.toLocaleString('en-US')} ด้าม / ${active.length} variants</div></section>
-<h3 class="h">ACTUAL SIZE 1:1 — ARTWORK</h3><div class="actual"><div class="sz">${layout.safe.outerWidth} × ${layout.safe.outerHeight} mm (Maximum Print Area) · Safe ${layout.safe.width} × ${layout.safe.height} mm${layout.safe.verified?'':' (Preview only)'}</div>${actual}<div class="remark">SVG vector area above has real mm dimensions in printed output at 100%. Do not use Fit to Page.</div></div>
-${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต</p>':''}<h3 class="h">PRODUCT PREVIEW — ${active.length} BARREL COLOUR${active.length>1?'S':''}</h3><div class="pens">${active.map(v=>penLine(v,job)).join('')}</div>
+<h3 class="h">ACTUAL SIZE 1:1 — ARTWORK</h3><div class="actual"><div class="sz">${layout.safe.outerWidth} × ${layout.safe.outerHeight} mm (Maximum Print Area) · Safe ${layout.safe.width} × ${layout.safe.height} mm${layout.safe.verified?'':' (Current layout estimate)'}</div>${actual}<div class="remark">Artwork area above uses mm dimensions in printed output at 100%. Do not use Fit to Page.</div></div>
+${printSide(job)==='standard'?'<p class="remark">ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต</p>':''}<h3 class="h">PRODUCT PREVIEW — ${active.length} BARREL COLOUR${active.length>1?'S':''}</h3><div class="pens">${active.map(v=>penLine(v,job,overlay)).join('')}</div>
 <h3 class="h">PRINT COLOUR & QUANTITY MAP</h3><table class="table"><thead><tr><th>Barrel colour</th><th>Ink colour(s) / Named reference</th><th>Qty</th></tr></thead><tbody>${inkLegend(job)}</tbody></table>
-<h3 class="h">IMPORTANT ARTWORK & PRINTING NOTES</h3><div class="notices">${NOTICES.map((n,i)=>`<div>${i+1}. ${escapeHtml(n)}</div>`).join('')}<div>Print separations, opaque white, trapping, screen line minimum and Pantone matching require factory prepress verification.</div></div>
-<div class="signrow"><div class="sign">${proof?'Customer Approval':'Prepared By'}<div class="dash"></div>Name / Date</div><div class="sign">${proof?'Sales Representative':'Production Preflight Approval'}<div class="dash"></div>Name / Date</div></div>
+<h3 class="h">PRINT DETAILS</h3><div class="notices">Artwork: ${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm · Pen: ${PRODUCT.lengthMm} mm · Centre from pen midpoint: X ${artworkCentre(layout,job).x.toFixed(2)} / Y ${artworkCentre(layout,job).y.toFixed(2)} mm · ${layout.safe.verified?'Configured profile':'Current layout estimate'}</div>
 <div class="foot"><span>SCCUSTOM • Smart Artwork Studio</span><span>${escapeHtml(job.id)} · Rev.${job.revision} · ${proof?'Customer proof':'Production spec'} · Page 1/1</span></div></main></body></html>`;
 }
 export function openPdfPrint(job,mode){
-  if(stickerPhotoSummary(job,PRODUCT,activeVariants(job))==='pending')throw Error('กำลังเตรียมภาพลอกสติ๊กเกอร์ กรุณารอสักครู่แล้วเปิด PDF อีกครั้ง');
-  if(!brandLogoForJob(job))throw Error(BRAND_LOGO_REQUIRED);
-  if(PRODUCT.previewOnly||hasFreePlacement(job)||validPrintArea(job.printAreaOverride,PRODUCT))throw Error('รุ่นนี้ใช้ส่งออกฉบับร่างได้ รอยืนยันสเปกพิมพ์ก่อนออกใบปรู๊ฟหรือไฟล์ผลิต');
-  if(mode==='proof'&&printInkSummary(job).kind==='review')throw Error('ตรวจจำนวนสีและสีหมึกก่อนออก Customer Proof ทางการ · ยังส่งออกฉบับร่างได้');
+  requireArtwork(job);
   const audit=createExportAudit(job,mode==='proof'?'customer-proof-pdf':'production-spec-pdf');
-  if(mode!=='proof'&&isEngraving(job))throw Error('ยังไม่เปิดไฟล์ผลิต Engraving จนกว่าโรงงานจะยืนยันสเปก');
   const source=mode==='proof'?customerProofMarkup(artworkSheetPlan(job),escapeHtml,relFile):printTemplate(job,mode);
   // Place provenance outside product/artwork geometry and keep it faint when printed.
   const printStyle='<style>.sc-export-audit{position:fixed;bottom:.8mm;left:8mm;right:8mm;'+
@@ -171,15 +172,13 @@ export function openPdfPrint(job,mode){
   const logo=popup.document.querySelector('.brand-img');
   const button=popup.document.getElementById('proof-print');
   const status=popup.document.getElementById('proof-status');
-  const report=()=>{
-    const loaded=logo.complete&&logo.naturalWidth>0;
-    button.disabled=!loaded;
-    status.hidden=loaded;
-    status.textContent=loaded?'':'โหลดโลโก้หัวเอกสารไม่สำเร็จ กรุณาเปิดเอกสารใหม่';
-  };
-  logo.addEventListener('load',report,{once:true});
-  logo.addEventListener('error',report,{once:true});
-  if(logo.complete)report();
+  // Allow a missing logo to fall back to its real brand name, not a fake logo.
+  const fallback=()=>{if(logo){const name=popup.document.createElement('strong');name.className='brand-wordmark';name.textContent=documentBrandName(job);logo.replaceWith(name);}button.disabled=false;status.hidden=true;};
+  button.disabled=false;
+  if(logo){
+    logo.addEventListener('error',fallback,{once:true});
+    if(logo.complete&&!logo.naturalWidth)fallback();
+  }
   button.addEventListener('click',()=>{recordExportAudit(audit);popup.print();});
 }
 
