@@ -9,65 +9,118 @@
 }
 .studio-inspector .artwork-mode-select:focus-visible{outline:2px solid #3a68e8;outline-offset:2px}
 .studio-inspector .artwork-roster-link{width:100%;min-height:44px}
-/* Original customer-supplied graphic. Crop only the baked demonstration steps;
-   the actual progression stays rendered as a separate, accessible HTML list. */
+/* Composited converter hero: clean illustration, live four-step progress, and
+   the same registered 30-frame Chang•Bird layered ON TOP of all four steps. */
 .converter-page .converter-banner{
-  padding:0;gap:0;overflow:hidden;border:1px solid #71212b;
-  background:linear-gradient(110deg,#40090e,#7d1220 48%,#37070b);color:white;
+  position:relative;isolation:isolate;container-type:inline-size;display:block;
+  aspect-ratio:2024/290;min-height:164px;
+  padding:0;gap:0;overflow:hidden;border:1px solid #71212b;border-radius:20px;
+  background:#41090f;color:#fff;
   box-shadow:0 10px 30px #690d1c1f;
 }
 .converter-banner-visual{
-  position:relative;aspect-ratio:2024/185;overflow:hidden;
-  background:#620b11;min-width:0;
+  position:absolute;inset:0;overflow:hidden;background:#620b11;min-width:0;z-index:0;
 }
 .converter-banner-visual img{
-  position:absolute;display:block;width:103%;height:auto;max-width:none;
-  left:50%;top:-13%;transform:translateX(-50%);
+  display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center 47%;
   pointer-events:none;user-select:none;
 }
-.converter-page .converter-banner-status{
-  margin:0;padding:9px clamp(12px,1.5vw,20px) 3px;
-  text-align:left;color:#ffe8d3;background:none;
+.converter-page .converter-banner .converter-banner-status{
+  position:absolute;z-index:3;left:81%;right:2.2%;top:20%;
+  min-width:0;margin:0;padding:0;text-align:left;color:#ffedcf;
+  background:none;border:0;box-shadow:none;
+  text-shadow:0 2px 5px #240307b0;
 }
-.converter-page .converter-banner-status p{font-size:.88rem;line-height:1.5}
-/* The lead line is already in the approved Thai image. Keep the live region
-   available to assistive technology, but reveal it visually when the state changes. */
-html[lang="th"] .converter-banner[data-guide-key="upload"] .converter-banner-status{
-  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
-  clip-path:inset(50%);white-space:nowrap;
+.converter-page .converter-banner-status [data-converter-guide-text]{
+  font-size:clamp(15px,1.49cqw,31px);line-height:1.22;font-weight:800;
+  overflow-wrap:anywhere;margin:0 0 .28em;
 }
+.converter-page .converter-banner-status .converter-banner-subtitle{
+  font-size:clamp(11px,.93cqw,19px);line-height:1.4;color:#fff5ef;font-weight:600;margin:0;
+}
+.converter-page .converter-banner:not([data-guide-key="upload"]) .converter-banner-subtitle{display:none}
 .converter-page .converter-banner[data-tone="attention"] .converter-banner-status{color:#ffd09b}
 .converter-page .converter-banner[data-tone="ready"] .converter-banner-status{color:#b9ffde}
+/* The character's square atlas cell is larger than its visible body, so 15.5%
+   of the hero width makes the actual body approx. 90% of the banner height. */
+.converter-page .converter-banner .converter-banner-mascot{
+  position:absolute;display:block;z-index:5;left:71.2%;top:-3.8%;width:15.5%;height:auto;
+  aspect-ratio:1;transform:translateX(-50%);background:transparent;border-radius:0;
+  pointer-events:none;overflow:visible;isolation:isolate;
+}
+.converter-page .converter-banner-mascot .ai-mascot{
+  width:100%;height:100%;display:block;aspect-ratio:1;
+}
+.converter-page .converter-banner-mascot .ai-mascot-sprite{
+  filter:url(#chang-bird-converter-alpha);
+  animation:ai-assist-frames 4.357s steps(1,end) infinite,ai-assist-motion 4.357s ease-in-out infinite;
+}
+/* The progress UI is drawn by the app, not baked into the picture. */
 .converter-page .converter-banner .chang-bird-converter-steps{
-  padding:8px clamp(12px,1.5vw,20px) clamp(12px,1.5vw,20px);
-  gap:8px;
+  position:absolute;z-index:2;left:1.3%;right:1.3%;bottom:8.2%;
+  height:24%;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr;
+  gap:.65%;padding:0;margin:0;
 }
 .converter-page .converter-banner .chang-bird-converter-steps li{
-  background:#fff4;border:1px solid #ffd8ce55;color:#fff;
-  border-radius:11px;box-shadow:inset 0 1px 0 #ffffff16;
+  position:relative;min-height:0;height:100%;display:flex;align-items:center;gap:clamp(6px,.75cqw,15px);
+  background:linear-gradient(105deg,#eaa9ab33,#a66d7566);
+  border:1px solid #ffdece66;color:#fff;border-radius:clamp(9px,.85cqw,17px);
+  padding:0 clamp(7px,.9cqw,18px);box-shadow:inset 0 1px 0 #ffffff21;
+  font-size:clamp(.74rem,1.02cqw,1.24rem);overflow:visible;
 }
-.converter-page .converter-banner .chang-bird-converter-steps li span{background:#fff3;color:#fff}
+.converter-page .converter-banner .chang-bird-converter-steps li span{
+  width:clamp(23px,2.03cqw,41px);height:clamp(23px,2.03cqw,41px);
+  border-radius:clamp(6px,.55cqw,11px);background:#fff3;color:#fff;position:relative;z-index:1;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li b{position:relative;z-index:1}
 .converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"]{
-  background:linear-gradient(115deg,#104b80,#092a54);
-  border-color:#85dbff;box-shadow:0 0 0 2px #3ebcff42,inset 0 0 15px #38afff38;
+  background:linear-gradient(105deg,#124d7e,#081f3e 95%);
+  border-color:#8ae3ff;box-shadow:0 0 0 2px #42c5ff6b,0 0 14px #3cbbf686,inset 0 0 12px #35b7fa4d;
   color:white;
 }
-.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"] span{background:#d9f4ff;color:#163e64}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"]::before{
+  content:"";position:absolute;inset:3px;border:1px solid #7bdbff5c;border-radius:inherit;pointer-events:none;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"]::after{
+  content:"";position:absolute;right:7%;width:23%;height:66%;top:17%;
+  background:
+    radial-gradient(circle at 96% 50%,#c5f6ff 0 3px,#5bddff 4px,transparent 8px),
+    radial-gradient(circle at 70% 27%,#8be8ff 0 2px,transparent 5px),
+    radial-gradient(circle at 70% 73%,#8be8ff 0 2px,transparent 5px),
+    linear-gradient(90deg,transparent 0%,#7ce1ff8f 50%,#9befff 95%) 0 50%/100% 1px no-repeat,
+    linear-gradient(90deg,transparent 0%,#61cfff70 50%,#adf6ff 70%,transparent 71%) 0 27%/100% 1px no-repeat,
+    linear-gradient(90deg,transparent 0%,#61cfff70 50%,#adf6ff 70%,transparent 71%) 0 73%/100% 1px no-repeat;
+  pointer-events:none;opacity:.85;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"] span{
+  background:#d9f4ff;color:#163e64;box-shadow:0 0 9px #8bdfff9c;
+}
 .converter-page .converter-banner .chang-bird-converter-steps li[data-state="done"]{
   background:#183b32;border-color:#8bd9b6;color:#eafff4;
 }
 .converter-page .converter-banner .chang-bird-converter-steps li[data-state="done"] span{background:#b6e7cf;color:#205842}
-html[data-theme="dark"] .converter-page .converter-banner-status{color:#ffe8d3}
 html[data-theme="dark"] .studio-inspector .artwork-mode-select{
   color:#f6eef2;background-color:#28242c;border-color:#5c4c59;
 }
-@media(max-width:700px){
-  .converter-banner-visual{aspect-ratio:auto;height:clamp(78px,23vw,118px)}
-  .converter-banner-visual img{
-    width:auto;height:181%;max-width:none;left:auto;right:-12px;top:-13%;transform:none;
+/* On compact widths the mascot remains fully visible, and steps become 2×2. */
+@media(max-width:900px){
+  .converter-page .converter-banner{aspect-ratio:auto;min-height:210px;border-radius:15px}
+  .converter-banner-visual img{object-position:38% center}
+  .converter-banner-visual::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#43070e22,#34070c99 100%);pointer-events:none}
+  .converter-page .converter-banner .converter-banner-mascot{left:22%;top:-3px;width:132px;height:auto}
+  .converter-page .converter-banner .converter-banner-status{left:43%;right:4%;top:19px}
+  .converter-page .converter-banner-status [data-converter-guide-text]{font-size:clamp(15px,4.05cqw,21px);margin-bottom:5px}
+  .converter-page .converter-banner-status .converter-banner-subtitle{font-size:clamp(11px,2.8cqw,14px)}
+  .converter-page .converter-banner .chang-bird-converter-steps{
+    bottom:10px;left:10px;right:10px;height:78px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;
   }
-  .converter-page .converter-banner .chang-bird-converter-steps{padding:7px 9px 10px;gap:6px}
-  .converter-page .converter-banner-status{padding:8px 10px 2px}
-  .converter-page .converter-banner-status p{font-size:.82rem}
+  .converter-page .converter-banner .chang-bird-converter-steps li{font-size:.82rem;gap:7px;padding:0 7px;border-radius:9px}
+  .converter-page .converter-banner .chang-bird-converter-steps li span{width:23px;height:23px;border-radius:6px}
+  .converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"]::after{display:none}
 }
-@media print{.converter-banner-visual{display:none}}
+@media(max-width:350px){
+  .converter-page .converter-banner .converter-banner-mascot{left:21%;width:120px;top:2px}
+  .converter-page .converter-banner .converter-banner-status{left:43%;right:3%;top:19px}
+}
+@media(prefers-reduced-motion:reduce){.converter-page .converter-banner-mascot .ai-mascot-sprite{animation:none!important;transform:none!important}}
+@media print{.converter-page .converter-banner{display:none}}
