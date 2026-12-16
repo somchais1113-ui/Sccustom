@@ -115,7 +115,7 @@ test('Workflow coaching follows actual stage IDs and job state without changing 
   assert.match(artworkGuidance({...base,stage:2},'en').text,/3 pen colour/);
 });
 
-test('Converter helper advances through actual file states and uses the same mascot',()=>{
+test('Converter banner preserves actual file states and uses the approved static artwork',()=>{
   const check=(state,stage,key)=>{
     const result=conversionGuidance(state);assert.equal(result.stage,stage);assert.equal(result.key,key);
   };
@@ -128,11 +128,15 @@ test('Converter helper advances through actual file states and uses the same mas
   check({total:2,ready:2},4,'download');
   assert.match(conversionGuidance({total:3,ready:3},'en').text,/3 file\(s\) converted/);
   assert.match(converter,/\$\{converterGuideBanner\(\)\}\s*<section class="panel converter-workspace"/);
-  assert.match(converter,/data-converter-guide-text[\s\S]*mascotMarkup\('chang-bird-converter-alpha'\)/);
+  assert.match(converter,/converter-banner-visual[\s\S]*assets\/converter-banner\.webp[\s\S]*data-converter-guide-text/);
+  assert.doesNotMatch(converter,/mascotMarkup\(/);
+  assert.ok(readFileSync(new URL('../assets/converter-banner.webp',import.meta.url)).subarray(0,4).equals(Buffer.from('RIFF')));
   assert.match(css,/\.chang-bird-converter-copy\{[^}]*background:none;border:0/);
   assert.match(converter,/drawGuide\(\);/);
   assert.match(converter,/data-converter-guide-text role="status" aria-live="polite"/);
-  assert.match(css,/filter:url\(#chang-bird-converter-alpha\)/);
+  const bannerCss=readFileSync(new URL('../converter-banner.css',import.meta.url),'utf8');
+  assert.match(bannerCss,/converter-banner-visual\{[^}]*overflow:hidden/);
+  assert.match(bannerCss,/\.chang-bird-converter-steps li\[data-state="current"\]/);
   assert.match(css,/\.chang-bird-converter-steps li\[data-state="current"\]/);
 });
 

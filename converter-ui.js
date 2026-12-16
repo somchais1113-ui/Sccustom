@@ -1,8 +1,8 @@
 import {RAR_MAX_MB,conversionFormats,convertProductionFile,fileFormat} from './file-converter.js?v=20261215-rar40';
 import {escapeHtml as escape} from './data.js';
 import {downloadBlob} from './exporter.js';
-import {translateLabel,currentLanguage} from './i18n.js?v=20261214-converter02';
-import {conversionGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
+import {translateLabel,currentLanguage} from './i18n.js?v=20261216-mode-select';
+import {conversionGuidance} from './chang-bird.js?v=20261216-bird-30-inline';
 
 import {bindFileDrop,fileDropOverlay,uploadIcon} from './file-drop.js?v=20261215-packaging01';
 
@@ -17,13 +17,9 @@ const formatName=format=>formatNames[format]||format.toUpperCase();
 function converterGuideBanner(){
   const lang=currentLanguage(),th=lang==='th',guide=conversionGuidance({},lang);
   const steps=th?['เลือกไฟล์','เลือกปลายทาง','แปลงไฟล์','ดาวน์โหลด']:['Choose file','Output format','Convert','Download'];
-  return `<section class="chang-bird-converter" data-converter-guide data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
-    <div class="chang-bird-converter-head">
-      <div class="chang-bird-converter-copy">
-        <p data-converter-guide-text role="status" aria-live="polite" aria-atomic="true">${escape(guide.text)}</p>
-      </div>
-      <div class="chang-bird-converter-mascot">${mascotMarkup('chang-bird-converter-alpha')}</div>
-    </div>
+  return `<section class="chang-bird-converter converter-banner" data-converter-guide data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
+    <div class="converter-banner-visual" aria-hidden="true"><img src="./assets/converter-banner.webp?v=20261216" alt="" width="2048" height="335" decoding="async"></div>
+    <div class="chang-bird-converter-copy converter-banner-status"><p data-converter-guide-text role="status" aria-live="polite" aria-atomic="true">${escape(guide.text)}</p></div>
     <ol class="chang-bird-converter-steps" aria-label="${th?'ขั้นตอนแปลงไฟล์':'Conversion steps'}">
       ${steps.map((label,i)=>`<li data-converter-guide-step="${i+1}" data-state="${i===0?'current':'next'}"${i===0?' aria-current="step"':''}><span aria-hidden="true">${i+1}</span><b>${escape(label)}</b></li>`).join('')}
     </ol>
