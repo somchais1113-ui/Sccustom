@@ -23,8 +23,8 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-produc
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261215-chang-bird-50';
-import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261215-chang-bird-50';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261216-bird-30-inline';
+import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
 
 const STORE='sccustom-artwork-studio-v1';
 const THEME_KEY='sccustom-ui-theme-v1';
@@ -224,8 +224,11 @@ function currentBirdGuide(j=job()){
 }
 function birdGuideMarkup(j){
   const guide=currentBirdGuide(j);
-  return `<div class="chang-bird-guide" data-chang-bird-guide data-tone="${guide.tone}">
-    <div class="chang-bird-guide-copy"><strong data-chang-bird-greeting>${e(CHANG_BIRD_NAME)}</strong><span id="chang-bird-tip" data-chang-bird-tip role="status" aria-live="polite" aria-atomic="true">${e(guide.text)}</span></div>
+  return `<div class="chang-bird-inline">
+    <div class="chang-bird-guide" data-chang-bird-guide data-tone="${guide.tone}">
+      <span id="chang-bird-tip" data-chang-bird-tip role="status" aria-live="polite" aria-atomic="true">${e(guide.text)}</span>
+    </div>
+    ${aiAssistMenu()}
   </div>`;
 }
 function refreshBirdGuide(){
@@ -251,15 +254,14 @@ function workflowRibbon(){
           <span class="ribbon-job" title="${e(j.id)}">${icon('file',20)} <b>${e(j.id)}</b></span>
           <span class="ribbon-status">${pill(j.status,j.customerApproved?'success':'warning')}</span>
         </div>
+        ${birdGuideMarkup(j)}
         <div class="ribbon-actions">
           <span class="ribbon-save-state" data-studio-save>${studioSaveLabel()}</span>
-          ${aiAssistMenu()}
           <button type="button" class="outline-btn ribbon-save" data-action="save" aria-label="บันทึกร่าง">${icon('save',17)} <span>บันทึกร่าง</span></button>
           <button type="button" class="ribbon-preview" data-action="open-preview" aria-haspopup="dialog" aria-label="เปิด Preview เอกสาร Artwork">${icon('eye',19)} <span>Preview</span></button>
         </div>
       </div>
     </div>
-    ${birdGuideMarkup(j)}
     <nav class="workflow-tabs" aria-label="Artwork steps">
     ${WORKFLOW_NAMES.map((name,i)=>{
       const id=WORKFLOW_STAGES[i],done=currentIndex>i&&completed?.has(id);
@@ -1132,8 +1134,9 @@ function goToStage(next,advance=false){
 // Native details toggle fires for mouse, touch, keyboard and programmatic opening.
 app.addEventListener('toggle',ev=>{
   const menu=ev.target;
-  if(!menu.matches?.('details[data-ai-assist]')||!menu.open)return;
-  const bubble=app.querySelector?.('[data-chang-bird-greeting]');
+  if(!menu.matches?.('details[data-ai-assist]'))return;
+  if(!menu.open){refreshBirdGuide();return;}
+  const bubble=app.querySelector?.('[data-chang-bird-tip]');
   if(!bubble)return;
   lastChangBirdGreeting=nextChangBirdGreeting(lastChangBirdGreeting);
   bubble.textContent=CHANG_BIRD_GREETINGS[lastChangBirdGreeting];
