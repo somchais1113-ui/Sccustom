@@ -75,7 +75,9 @@ test('compact review removes mandatory approval checks and grants preview the la
 });
 
 test('AI Assist menu is beside Save Draft and production profile notice is suppressed only in the checklist',()=>{
-  assert.match(ribbon,/\$\{aiAssistMenu\(\)\}\s*<button[^>]+ribbon-save/);
+  assert.match(ribbon,/\$\{birdGuideMarkup\(j\)\}\s*<div class="ribbon-actions">[\s\S]*?<button[^>]+ribbon-save/);
+  const guide=sourceBetween("function birdGuideMarkup(j){","function refreshBirdGuide(){");
+  assert.match(guide,/class="chang-bird-inline"[\s\S]*?data-chang-bird-tip[\s\S]*?\$\{aiAssistMenu\(\)\}/);
   assert.match(app,/<details class="ai-assist" data-ai-assist>/);
   assert.match(app,/Google Chat/);assert.match(app,/Gmail/);
   assert.match(proof,/issues.filter\(i=>i.level==='block'\)/);
