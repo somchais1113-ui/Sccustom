@@ -1,10 +1,10 @@
 /* Chang•Bird: 30 registered transparent sprite poses, with continuous motion between frames. */
 .ai-assist{position:relative;flex:none;line-height:1.25}
-.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:86px;height:86px;padding:0;border:0;border-radius:12px;background:#e61a3408;cursor:pointer;outline-offset:2px;touch-action:manipulation}
+.ai-assist-trigger{list-style:none;display:grid;place-items:center;width:86px;height:86px;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer;outline-offset:2px;touch-action:manipulation}
 .ai-assist-trigger::-webkit-details-marker{display:none}
 .ai-assist-trigger::marker{content:""}
 .ai-assist-trigger:focus-visible{outline:3px solid #8cbcfb}
-.ai-assist-trigger:hover,.ai-assist[open] .ai-assist-trigger{background:#e61a340a}
+.ai-assist-trigger:hover,.ai-assist[open] .ai-assist-trigger{background:transparent}
 .ai-mascot{display:block;width:100%;height:100%;aspect-ratio:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .ai-mascot-alpha-defs{position:absolute;pointer-events:none}
 .ai-mascot-sprite{display:block;width:100%;height:100%;background-image:url("./assets/chang-bird-30-sprite.webp");background-repeat:no-repeat;background-size:600% 500%;background-position:0% 0%;transform-origin:center 87%;filter:url(#chang-bird-alpha);animation:ai-assist-frames 4.357s steps(1,end) infinite,ai-assist-motion 4.357s ease-in-out infinite}
@@ -141,7 +141,7 @@ html[data-theme="dark"] .chang-bird-guide{color:#ffadb8}
   color:var(--guide-ink);display:grid;gap:12px;min-width:0;
 }
 .chang-bird-converter-head{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:12px;align-items:start;min-width:0}
-.chang-bird-converter-mascot{width:90px;height:90px;position:relative;display:grid;place-items:center;isolation:isolate;background:#e61a3408;border-radius:14px}
+.chang-bird-converter-mascot{width:90px;height:90px;position:relative;display:grid;place-items:center;isolation:isolate;background:transparent;border-radius:14px}
 .chang-bird-converter-mascot .ai-mascot-sprite{filter:url(#chang-bird-converter-alpha)}
 .chang-bird-converter-copy{min-width:0;margin:12px 0 0;text-align:right;color:#a52745;background:none;border:0;padding:0;box-shadow:none}
 .chang-bird-converter-copy p{margin:0;font-size:.95rem;line-height:1.45;font-weight:700;overflow-wrap:anywhere}
