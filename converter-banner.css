@@ -21,8 +21,8 @@
   background:#620b11;min-width:0;
 }
 .converter-banner-visual img{
-  position:absolute;display:block;width:101.2%;height:auto;max-width:none;
-  left:50%;top:-12.4%;transform:translateX(-50%);
+  position:absolute;display:block;width:103%;height:auto;max-width:none;
+  left:50%;top:-13%;transform:translateX(-50%);
   pointer-events:none;user-select:none;
 }
 .converter-page .converter-banner-status{
@@ -30,6 +30,12 @@
   text-align:left;color:#ffe8d3;background:none;
 }
 .converter-page .converter-banner-status p{font-size:.88rem;line-height:1.5}
+/* The lead line is already in the approved Thai image. Keep the live region
+   available to assistive technology, but reveal it visually when the state changes. */
+html[lang="th"] .converter-banner[data-guide-key="upload"] .converter-banner-status{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;
+}
 .converter-page .converter-banner[data-tone="attention"] .converter-banner-status{color:#ffd09b}
 .converter-page .converter-banner[data-tone="ready"] .converter-banner-status{color:#b9ffde}
 .converter-page .converter-banner .chang-bird-converter-steps{
@@ -56,9 +62,9 @@ html[data-theme="dark"] .studio-inspector .artwork-mode-select{
   color:#f6eef2;background-color:#28242c;border-color:#5c4c59;
 }
 @media(max-width:700px){
-  .converter-banner-visual{aspect-ratio:auto;height:clamp(100px,26vw,130px)}
+  .converter-banner-visual{aspect-ratio:auto;height:clamp(78px,23vw,118px)}
   .converter-banner-visual img{
-    width:auto;height:181%;max-width:none;left:auto;right:0;top:-12.4%;transform:none;
+    width:auto;height:181%;max-width:none;left:auto;right:-12px;top:-13%;transform:none;
   }
   .converter-page .converter-banner .chang-bird-converter-steps{padding:7px 9px 10px;gap:6px}
   .converter-page .converter-banner-status{padding:8px 10px 2px}
