@@ -144,3 +144,10 @@ test('Workflow and converter guidance stays short in Thai and English',()=>{
     for(const state of [{},{rejected:true},{total:12},{total:12,checked:true},{total:12,busy:true},{total:12,ready:12},{total:12,errors:12}])assert.ok([...conversionGuidance(state,lang).text].length<=52);
   }
 });
+
+test('Mascot has no tinted background in editor or converter, including hover and open',()=>{
+  assert.match(css,/\.ai-assist-trigger\{[^}]*background:transparent/);
+  assert.match(css,/\.ai-assist-trigger:hover,\.ai-assist\[open\] \.ai-assist-trigger\{background:transparent\}/);
+  assert.match(css,/\.chang-bird-converter-mascot\{[^}]*background:transparent/);
+  assert.doesNotMatch(css,/background:#e61a340[8a]/);
+});
