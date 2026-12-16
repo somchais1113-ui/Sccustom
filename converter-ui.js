@@ -17,7 +17,7 @@ const formatName=format=>formatNames[format]||format.toUpperCase();
 function converterGuideBanner(){
   const lang=currentLanguage(),th=lang==='th',guide=conversionGuidance({},lang);
   const steps=th?['เลือกไฟล์','เลือกปลายทาง','แปลงไฟล์','ดาวน์โหลด']:['Choose file','Output format','Convert','Download'];
-  return `<section class="chang-bird-converter converter-banner" data-converter-guide data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
+  return `<section class="chang-bird-converter converter-banner" data-converter-guide data-guide-key="${guide.key}" data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
     <div class="converter-banner-visual" aria-hidden="true"><img src="./assets/converter-banner.webp?v=20261216" alt="" width="2048" height="335" decoding="async"></div>
     <div class="chang-bird-converter-copy converter-banner-status"><p data-converter-guide-text role="status" aria-live="polite" aria-atomic="true">${escape(guide.text)}</p></div>
     <ol class="chang-bird-converter-steps" aria-label="${th?'ขั้นตอนแปลงไฟล์':'Conversion steps'}">
@@ -104,6 +104,7 @@ export function bindConverter(root){
     if(!guide)return;
     const info=conversionGuidance({total:entries.length,ready:entries.filter(e=>e.blob).length,errors:entries.filter(e=>e.error).length,busy,checked,rejected:rejectedInput},currentLanguage());
     guide.dataset.tone=info.tone;
+    guide.dataset.guideKey=info.key;
     const speech=guide.querySelector('[data-converter-guide-text]');
     if(speech&&speech.textContent!==info.text)speech.textContent=info.text;
     for(const item of guide.querySelectorAll('[data-converter-guide-step]')){
