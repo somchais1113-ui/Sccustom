@@ -2,7 +2,7 @@ import {RAR_MAX_MB,conversionFormats,convertProductionFile,fileFormat} from './f
 import {escapeHtml as escape} from './data.js';
 import {downloadBlob} from './exporter.js';
 import {translateLabel,currentLanguage} from './i18n.js?v=20261214-converter02';
-import {CHANG_BIRD_NAME,conversionGuidance,mascotMarkup} from './chang-bird.js?v=20261215-chang-bird-50';
+import {conversionGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
 
 import {bindFileDrop,fileDropOverlay,uploadIcon} from './file-drop.js?v=20261215-packaging01';
 
@@ -19,11 +19,10 @@ function converterGuideBanner(){
   const steps=th?['เลือกไฟล์','เลือกปลายทาง','แปลงไฟล์','ดาวน์โหลด']:['Choose file','Output format','Convert','Download'];
   return `<section class="chang-bird-converter" data-converter-guide data-tone="${guide.tone}" aria-label="${th?'คำแนะนำการแปลงไฟล์':'File conversion guide'}">
     <div class="chang-bird-converter-head">
-      <div class="chang-bird-converter-mascot">${mascotMarkup('chang-bird-converter-alpha')}</div>
       <div class="chang-bird-converter-copy">
-        <strong>${escape(CHANG_BIRD_NAME)}</strong>
         <p data-converter-guide-text role="status" aria-live="polite" aria-atomic="true">${escape(guide.text)}</p>
       </div>
+      <div class="chang-bird-converter-mascot">${mascotMarkup('chang-bird-converter-alpha')}</div>
     </div>
     <ol class="chang-bird-converter-steps" aria-label="${th?'ขั้นตอนแปลงไฟล์':'Conversion steps'}">
       ${steps.map((label,i)=>`<li data-converter-guide-step="${i+1}" data-state="${i===0?'current':'next'}"${i===0?' aria-current="step"':''}><span aria-hidden="true">${i+1}</span><b>${escape(label)}</b></li>`).join('')}
