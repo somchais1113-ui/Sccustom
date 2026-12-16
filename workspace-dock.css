@@ -1,0 +1,127 @@
+/* SCCUSTOM brand dock, shared by every workspace route. */
+:root{
+  --dock-ticker-height:46px;
+  --dock-steps-height:48px;
+  --dock-height:calc(var(--dock-ticker-height) + var(--dock-steps-height));
+  --dock-safe:env(safe-area-inset-bottom,0px);
+  --dock-bottom:0px;
+  --dock-space:calc(var(--dock-height) + var(--dock-safe) + var(--dock-bottom));
+  --dock-crimson:#6f1226;
+  --dock-wine:#421623;
+  --dock-ink:#23151d;
+}
+#workspace-dock[hidden]{display:none}
+#workspace-dock{
+  position:fixed;inset:auto 0 var(--dock-bottom);z-index:41;
+  color:#fff;background:var(--dock-wine);
+  padding:0 max(0px,env(safe-area-inset-right,0px)) var(--dock-safe) max(0px,env(safe-area-inset-left,0px));
+  box-shadow:0 -8px 28px #30101824;
+  font-family:inherit;isolation:isolate;
+}
+.dock-ticker{
+  display:flex;align-items:center;height:var(--dock-ticker-height);min-width:0;
+  background:linear-gradient(105deg,var(--dock-wine),var(--dock-ink));
+  border-top:1px solid #ffffff1c;
+}
+.dock-heading{
+  display:flex;align-items:center;align-self:stretch;flex:none;min-width:0;
+  padding:0 clamp(15px,2.2vw,35px);
+  color:#fff;font-size:.87rem;font-weight:750;white-space:nowrap;
+  background:linear-gradient(110deg,var(--dock-crimson),var(--dock-wine));
+  border-right:1px solid #ffffff1a;
+}
+.dock-window{
+  flex:1;min-width:0;overflow:hidden;height:100%;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);
+}
+.dock-track{display:flex;width:max-content;height:100%;animation:dock-scroll 36s linear infinite;will-change:transform}
+.dock-group{
+  flex:none;display:flex;align-items:center;justify-content:space-around;
+  min-width:100vw;gap:clamp(26px,3vw,58px);padding-inline:24px;
+}
+.dock-item{
+  display:inline-flex;align-items:center;gap:9px;white-space:nowrap;
+  color:#f8e9ee;font-size:.83rem;font-weight:650;
+}
+.dock-item-icon{
+  display:grid;place-items:center;width:28px;height:28px;
+  border-radius:7px;background:#fff4f5;color:var(--dock-crimson);flex:none;
+}
+.dock-item-icon svg{display:block}
+.dock-text-icon{font:700 19px Georgia,serif}
+.dock-pause{
+  flex:0 0 44px;align-self:stretch;display:grid;place-items:center;
+  border:0;border-left:1px solid #ffffff16;background:transparent;color:#f9e0e7;
+  cursor:pointer;font-size:1rem;font-weight:800;
+}
+.dock-pause:hover{background:#ffffff14}
+@keyframes dock-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+#workspace-dock[data-paused="true"] .dock-track,.dock-window:focus-within .dock-track{animation-play-state:paused}
+@media(hover:hover){.dock-window:hover .dock-track{animation-play-state:paused}}
+.dock-steps{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:var(--dock-steps-height);
+  padding:0 clamp(10px,5vw,100px);gap:8px;
+  background:linear-gradient(100deg,#9a1026,var(--dock-crimson) 56%,#481926);
+  border-top:1px solid #ffffff20;
+}
+.dock-steps button{
+  display:flex;justify-content:center;align-items:center;gap:9px;min-width:0;
+  border:0;border-bottom:3px solid transparent;background:transparent;color:#ffeaf0;
+  font:inherit;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap;
+  padding:3px 6px 0;
+}
+.dock-steps button:hover{background:#ffffff10}
+.dock-steps button.is-current{border-bottom-color:#fff;background:#ffffff14;color:#fff}
+.dock-number{
+  display:grid;place-items:center;flex:none;width:24px;height:24px;
+  border-radius:50%;border:1px solid #ffffff90;background:#ffffff18;color:#fff;
+  font-size:.75rem;font-weight:800;
+}
+.dock-steps button.is-current .dock-number{background:#fff;color:#8b1529;border-color:#fff}
+.dock-step-short{display:none}
+#workspace-dock :focus-visible{outline:2px solid #fff;outline-offset:-3px}
+html[data-theme="dark"] #workspace-dock{--dock-wine:#361923;--dock-ink:#1b151d;--dock-crimson:#621929}
+html[data-theme="dark"] .dock-steps{background:linear-gradient(100deg,#741529,#491925)}
+/* The bar never covers the rail preferences, main contents, sticky actions or notices. */
+html.workspace-dock-ready{scroll-padding-bottom:calc(var(--dock-space) + 12px)}
+html.workspace-dock-ready #app{padding-bottom:calc(var(--dock-space) + 12px)}
+html.workspace-dock-ready .studio-actionbar{bottom:var(--dock-space)}
+html.workspace-dock-ready #app .toast{bottom:calc(var(--dock-space) + 16px)}
+html.workspace-dock-ready #app:has(.studio-shell) .toast{bottom:calc(var(--dock-space) + 104px)}
+@media(min-width:901px){
+  html.workspace-dock-ready #app > .topbar{
+    bottom:var(--dock-space);height:calc(100vh - var(--dock-space));
+    height:calc(100dvh - var(--dock-space));max-height:calc(100dvh - var(--dock-space));
+  }
+}
+@media(max-width:900px){
+  :root{--dock-ticker-height:36px;--dock-steps-height:44px;--dock-safe:0px;--dock-bottom:var(--mobile-nav-height)}
+  .dock-heading{padding-inline:12px;font-size:.75rem}
+  .dock-item{font-size:.76rem;gap:6px}
+  .dock-item-icon{width:24px;height:24px;border-radius:5px}
+  .dock-item-icon svg{width:15px;height:15px}
+  .dock-group{gap:28px;padding-inline:14px}
+  .dock-track{animation-duration:30s}
+  .dock-pause{flex-basis:36px}
+  .dock-steps{gap:2px;padding-inline:6px}
+  .dock-steps button{gap:5px;font-size:.78rem;padding-inline:2px}
+  .dock-number{width:21px;height:21px;font-size:.69rem}
+  .dock-step-full{display:none}
+  .dock-step-short{display:inline}
+  html.workspace-dock-ready #app:has(.studio-shell) .toast{bottom:calc(var(--dock-space) + 116px)}
+}
+@media(max-width:900px) and (max-height:560px) and (orientation:landscape){
+  html.workspace-dock-ready .studio-actionbar{position:relative;bottom:auto}
+  html.workspace-dock-ready #app:has(.studio-shell) .toast{bottom:calc(var(--dock-space) + 16px)}
+}
+@media(max-width:380px){.dock-heading{font-size:.67rem;padding-inline:8px}.dock-steps button{font-size:.73rem;gap:3px}}
+@media(prefers-reduced-motion:reduce){
+  .dock-track{animation:none;will-change:auto}
+  .dock-window{overflow-x:auto;scrollbar-width:none;mask-image:none;-webkit-mask-image:none}
+  .dock-group[aria-hidden="true"],.dock-pause{display:none}
+}
+@media print{
+  #workspace-dock{display:none!important}
+  html.workspace-dock-ready #app{padding-bottom:0}
+}
