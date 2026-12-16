@@ -115,7 +115,7 @@ test('Workflow coaching follows actual stage IDs and job state without changing 
   assert.match(artworkGuidance({...base,stage:2},'en').text,/3 pen colour/);
 });
 
-test('Converter banner preserves actual file states and uses the approved static artwork',()=>{
+test('Converter banner preserves actual file states and layers animated Chang•Bird over the clean art',()=>{
   const check=(state,stage,key)=>{
     const result=conversionGuidance(state);assert.equal(result.stage,stage);assert.equal(result.key,key);
   };
@@ -128,15 +128,19 @@ test('Converter banner preserves actual file states and uses the approved static
   check({total:2,ready:2},4,'download');
   assert.match(conversionGuidance({total:3,ready:3},'en').text,/3 file\(s\) converted/);
   assert.match(converter,/\$\{converterGuideBanner\(\)\}\s*<section class="panel converter-workspace"/);
-  assert.match(converter,/converter-banner-visual[\s\S]*assets\/converter-banner\.webp[\s\S]*data-converter-guide-text/);
-  assert.doesNotMatch(converter,/mascotMarkup\(/);
-  assert.ok(readFileSync(new URL('../assets/converter-banner.webp',import.meta.url)).subarray(0,4).equals(Buffer.from('RIFF')));
+  assert.match(converter,/converter-banner-visual[\s\S]*assets\/converter-banner-bg\.webp[\s\S]*data-converter-guide-text/);
+  assert.match(converter,/converter-banner-mascot[\s\S]*mascotMarkup\('chang-bird-converter-alpha'\)/);
+  assert.ok(readFileSync(new URL('../assets/converter-banner-bg.webp',import.meta.url)).subarray(0,4).equals(Buffer.from('RIFF')));
   assert.match(css,/\.chang-bird-converter-copy\{[^}]*background:none;border:0/);
   assert.match(converter,/drawGuide\(\);/);
   assert.match(converter,/data-converter-guide-text role="status" aria-live="polite"/);
   const bannerCss=readFileSync(new URL('../converter-banner.css',import.meta.url),'utf8');
   assert.match(bannerCss,/converter-banner-visual\{[^}]*overflow:hidden/);
   assert.match(bannerCss,/\.chang-bird-converter-steps li\[data-state="current"\]/);
+  assert.match(bannerCss,/\.converter-banner-mascot\{[\s\S]*?z-index:5/);
+  assert.match(bannerCss,/\.chang-bird-converter-steps\{[\s\S]*?z-index:2/);
+  assert.match(bannerCss,/\.converter-banner-mascot \.ai-mascot-sprite\{[\s\S]*?ai-assist-frames 4\.357s steps\(1,end\) infinite/);
+  assert.match(bannerCss,/@media\(prefers-reduced-motion:reduce\)/);
   assert.match(css,/\.chang-bird-converter-steps li\[data-state="current"\]/);
 });
 

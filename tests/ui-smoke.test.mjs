@@ -247,8 +247,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   await click('go-view',{view:'converter'});
   assert.match(app.innerHTML,/data-file-converter/);
-  assert.match(app.innerHTML,/src="\.\/assets\/converter-banner\.webp\?v=20261216"/);
-  assert.doesNotMatch(app.innerHTML,/chang-bird-converter-mascot/);
+  assert.match(app.innerHTML,/src="\.\/assets\/converter-banner-bg\.webp\?v=20261216-live"/);
+  assert.match(app.innerHTML,/chang-bird-converter-mascot converter-banner-mascot[\s\S]*?ai-mascot-sprite/);
   assert.match(app.innerHTML,/data-converter-guide-text role="status"/);
   assert.match(app.innerHTML,/data-converter-guide-step="1" data-state="current" aria-current="step"/);
   assert.match(app.innerHTML,/data-file-drop-overlay/);

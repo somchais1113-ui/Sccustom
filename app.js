@@ -24,7 +24,7 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-produc
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261216-converter-banner02';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261216-converter-banner-live';
 import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
 
 const STORE='sccustom-artwork-studio-v1';
