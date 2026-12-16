@@ -1,0 +1,67 @@
+/* Artwork mode is a native select, not a horizontally expanding group. */
+.studio-inspector .artwork-mode-picker{display:grid;gap:8px;min-width:0}
+.studio-inspector .artwork-mode-select{
+  display:block;width:100%;min-width:0;min-height:44px;
+  border:1px solid var(--ui-line,#d8e0ec);
+  border-radius:10px;padding:10px 12px;background-color:var(--ui-surface,#fff);
+  color:var(--ui-text,#211d24);font:inherit;font-size:1rem;font-weight:650;
+  cursor:pointer;text-overflow:ellipsis;
+}
+.studio-inspector .artwork-mode-select:focus-visible{outline:2px solid #3a68e8;outline-offset:2px}
+.studio-inspector .artwork-roster-link{width:100%;min-height:44px}
+/* Original customer-supplied graphic. Crop only the baked demonstration steps;
+   the actual progression stays rendered as a separate, accessible HTML list. */
+.converter-page .converter-banner{
+  padding:0;gap:0;overflow:hidden;border:1px solid #71212b;
+  background:linear-gradient(110deg,#40090e,#7d1220 48%,#37070b);color:white;
+  box-shadow:0 10px 30px #690d1c1f;
+}
+.converter-banner-visual{
+  position:relative;aspect-ratio:2024/185;overflow:hidden;
+  background:#620b11;min-width:0;
+}
+.converter-banner-visual img{
+  position:absolute;display:block;width:101.2%;height:auto;max-width:none;
+  left:50%;top:-12.4%;transform:translateX(-50%);
+  pointer-events:none;user-select:none;
+}
+.converter-page .converter-banner-status{
+  margin:0;padding:9px clamp(12px,1.5vw,20px) 3px;
+  text-align:left;color:#ffe8d3;background:none;
+}
+.converter-page .converter-banner-status p{font-size:.88rem;line-height:1.5}
+.converter-page .converter-banner[data-tone="attention"] .converter-banner-status{color:#ffd09b}
+.converter-page .converter-banner[data-tone="ready"] .converter-banner-status{color:#b9ffde}
+.converter-page .converter-banner .chang-bird-converter-steps{
+  padding:8px clamp(12px,1.5vw,20px) clamp(12px,1.5vw,20px);
+  gap:8px;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li{
+  background:#fff4;border:1px solid #ffd8ce55;color:#fff;
+  border-radius:11px;box-shadow:inset 0 1px 0 #ffffff16;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li span{background:#fff3;color:#fff}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"]{
+  background:linear-gradient(115deg,#104b80,#092a54);
+  border-color:#85dbff;box-shadow:0 0 0 2px #3ebcff42,inset 0 0 15px #38afff38;
+  color:white;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="current"] span{background:#d9f4ff;color:#163e64}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="done"]{
+  background:#183b32;border-color:#8bd9b6;color:#eafff4;
+}
+.converter-page .converter-banner .chang-bird-converter-steps li[data-state="done"] span{background:#b6e7cf;color:#205842}
+html[data-theme="dark"] .converter-page .converter-banner-status{color:#ffe8d3}
+html[data-theme="dark"] .studio-inspector .artwork-mode-select{
+  color:#f6eef2;background-color:#28242c;border-color:#5c4c59;
+}
+@media(max-width:700px){
+  .converter-banner-visual{aspect-ratio:auto;height:clamp(100px,26vw,130px)}
+  .converter-banner-visual img{
+    width:auto;height:181%;max-width:none;left:auto;right:0;top:-12.4%;transform:none;
+  }
+  .converter-page .converter-banner .chang-bird-converter-steps{padding:7px 9px 10px;gap:6px}
+  .converter-page .converter-banner-status{padding:8px 10px 2px}
+  .converter-page .converter-banner-status p{font-size:.82rem}
+}
+@media print{.converter-banner-visual{display:none}}

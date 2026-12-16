@@ -5,7 +5,7 @@ import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhoto
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261214-converter02';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261216-mode-select';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
@@ -24,7 +24,7 @@ import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-produc
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
-import {bindConverter,converterPage} from './converter-ui.js?v=20261216-bird-30-inline';
+import {bindConverter,converterPage} from './converter-ui.js?v=20261216-converter-banner';
 import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
 
 const STORE='sccustom-artwork-studio-v1';
@@ -741,10 +741,10 @@ function studioInspector(j,mode){
   return `<section class="panel studio-inspector" aria-labelledby="studio-inspector-title">
     <h2 id="studio-inspector-title">ปรับแบบ</h2>
     <div class="studio-segment">
-      <h3>สิ่งที่จะพิมพ์บนด้าม</h3>
-      <div class="artwork-choice compose-modes${isEngraving(j)?' has-roster':''}" role="group" aria-label="องค์ประกอบงานพิมพ์">
-        ${[['logo','โลโก้'],['text','ข้อความ'],['both','โลโก้ + ข้อความ']].map(([id,label])=>`<button type="button" data-action="artwork-mode" data-value="${id}" aria-pressed="${mode===id}" class="${mode===id?'active':''}">${label}</button>`).join('')}
-        ${isEngraving(j)?'<button type="button" data-action="open-roster">รายชื่อ Engraving</button>':''}
+      <h3 id="artwork-mode-heading">สิ่งที่จะพิมพ์บนด้าม</h3>
+      <div class="artwork-mode-picker">
+        ${select([{value:'logo',label:'เฉพาะโลโก้ (อัปโหลดไฟล์ลูกค้า)'},{value:'text',label:'เฉพาะข้อความ'},{value:'both',label:'โลโก้ + ข้อความ'}],mode,'id="artwork-mode" class="artwork-mode-select" data-artwork-mode aria-labelledby="artwork-mode-heading"')}
+        ${isEngraving(j)?'<button type="button" class="outline-btn artwork-roster-link" data-action="open-roster">รายชื่อ Engraving</button>':''}
       </div>
     </div>
     <div id="studio-content" class="studio-segment" tabindex="-1">
@@ -1278,19 +1278,6 @@ app.addEventListener('click',async ev=>{
     if(action==='duplicate-job'){const source=jobs[Number(btn.dataset.id)];const cloned=structuredClone(source);cloned.id=newJob().id;cloned.createdAt=new Date().toISOString();cloned.modifiedAt=cloned.createdAt;cloned.status='Draft';cloned.customerApproved=false;cloned.approvedAt=null;cloned.ackNotes=false;cloned.revision=1;jobs.unshift(cloned);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('สร้างสำเนา Artwork แล้ว');return;}
     if(action==='delete-job'){if(jobs.length===1){notify('ต้องมีงานอย่างน้อย 1 งาน',true);return;}if(confirm('ลบงานนี้ออกจากเบราว์เซอร์หรือไม่?')){jobs.splice(Number(btn.dataset.id),1);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();render();}return;}
     if(action==='export-job'){copyProject(jobs[Number(btn.dataset.id)]);return;}
-    if(action==='artwork-mode'){
-      const current=artworkMode(j),next=btn.dataset.value;
-      if(current===next||!['logo','text','both'].includes(next))return;
-      if(next==='logo'){
-        j.savedTextOutline=j.logo.vector?j.logo:null;
-        j.logo=j.savedLogo||newJob().logo;
-      }else if(current==='logo'){
-        j.savedLogo=j.logo;
-        j.logo=j.savedTextOutline||draftText(j.textArtwork);
-      }
-      j.layoutMode=next;normalizePlacement(j);afterCritical();
-      document.querySelector('[data-action="artwork-mode"][aria-pressed="true"]')?.focus({preventScroll:true});return;
-    }
     if(action==='download-design-review'){
       j.designReview={...j.designReview,status:'pending',requestedAt:new Date().toISOString()};
       changed(false);exportDesignReview(j);render();notify('ดาวน์โหลด ZIP แล้ว กรุณาส่งไฟล์ให้ทีม Design');return;
@@ -1438,6 +1425,19 @@ app.addEventListener('change',async ev=>{
   }
   const t=ev.target,j=job();
   try{
+    if(t.matches('[data-artwork-mode]')){
+      const current=artworkMode(j),next=t.value;
+      if(current===next||!['logo','text','both'].includes(next))return;
+      if(next==='logo'){
+        j.savedTextOutline=j.logo.vector?j.logo:null;
+        j.logo=j.savedLogo||newJob().logo;
+      }else if(current==='logo'){
+        j.savedLogo=j.logo;
+        j.logo=j.savedTextOutline||draftText(j.textArtwork);
+      }
+      j.layoutMode=next;normalizePlacement(j);afterCritical();
+      document.querySelector('[data-artwork-mode]')?.focus({preventScroll:true});return;
+    }
     if(t.matches('[data-department-code]')){
       const entries=departmentCodes(addedDepartments);
       if(t.value===OTHER_DEPARTMENT){

@@ -143,14 +143,17 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await click('goto-step',{step:'3'});
   assert.match(app.innerHTML,/จัดแบบพิมพ์/);
   assert.match(app.innerHTML,/id="logo-file"/);
-  await click('artwork-mode',{value:'text'});
+  assert.match(app.innerHTML,/<select[^>]*data-artwork-mode[^>]*>[\s\S]*value="logo" selected>เฉพาะโลโก้ \(อัปโหลดไฟล์ลูกค้า\)<[\s\S]*value="text"[^>]*>เฉพาะข้อความ<[\s\S]*value="both"[^>]*>โลโก้ \+ ข้อความ</);
+  const chooseMode=value=>listeners.change({target:{matches:q=>q==='[data-artwork-mode]',value}});
+  await chooseMode('text');
+  assert.doesNotMatch(app.innerHTML,/id="logo-file"/);
   assert.match(app.innerHTML,/data-text-value/);
   assert.match(app.innerHTML,/data-font-family/);
   assert.match(app.innerHTML,/data-line-size="1"/);
   assert.match(app.innerHTML,/data-font-weight/);
   assert.match(app.innerHTML,/data-range-fit/);
   assert.match(app.innerHTML,/เพิ่มฟอนต์ TTF \/ OTF จากเครื่อง/);
-  await click('artwork-mode',{value:'both'});
+  await chooseMode('both');
   assert.match(app.innerHTML,/id="logo-file"/);
   assert.match(app.innerHTML,/data-part-gap/);
   assert.match(app.innerHTML,/data-text-side/);
@@ -171,9 +174,10 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await change('[data-tracking]','12');
   assert.match(app.innerHTML,/data-tracking value="12"/);
   assert.equal(JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0].textArtwork.trackingEm,.12);
-  await click('artwork-mode',{value:'logo'});
-  assert.doesNotMatch(app.innerHTML,/data-tracking/);
-  await click('artwork-mode',{value:'both'});
+  await chooseMode('logo');
+  assert.match(app.innerHTML,/id="logo-file"/);
+  assert.doesNotMatch(app.innerHTML,/data-tracking|data-text-value/);
+  await chooseMode('both');
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   // Regression: on-pen drag uses the full photo coordinate space, not the tiny artwork frame.
   const photo={naturalWidth:1400,naturalHeight:180,getBoundingClientRect:()=>({width:1400,height:180})};
@@ -243,6 +247,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/แบบทดสอบ เก่า/);
   await click('go-view',{view:'converter'});
   assert.match(app.innerHTML,/data-file-converter/);
+  assert.match(app.innerHTML,/src="\.\/assets\/converter-banner\.webp\?v=20261216"/);
+  assert.doesNotMatch(app.innerHTML,/chang-bird-converter-mascot/);
   assert.match(app.innerHTML,/data-converter-guide-text role="status"/);
   assert.match(app.innerHTML,/data-converter-guide-step="1" data-state="current" aria-current="step"/);
   assert.match(app.innerHTML,/data-file-drop-overlay/);
