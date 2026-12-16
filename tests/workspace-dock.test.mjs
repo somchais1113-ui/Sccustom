@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {dockMarkup,syncWorkspaceDock} from '../workspace-dock.js';
+const icon=name=>'<svg data-icon="'+name+'"></svg>';
+test('dock has one accessible feature group and real workflow order',()=>{
+  const th=dockMarkup('th',icon),en=dockMarkup('en',icon);
+  assert.match(th,/อัปโหลดโลโก้/);
+  assert.match(en,/Upload logo/);
+  assert.equal((th.match(/class="dock-group"/g)||[]).length,2);
+  assert.equal((th.match(/class="dock-group" aria-hidden="true"/g)||[]).length,1);
+  assert.deepEqual([...th.matchAll(/data-dock-step="(\d)"/g)].map(m=>+m[1]),[1,3,2,4]);
+});
+test('route and step updates retain the marquee DOM and modal blocks navigation',()=>{
+  const button=stage=>({dataset:{dockStep:String(stage)},attrs:{},classList:{toggle(){}},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}});
+  const steps=[1,3,2,4].map(button),symbol={},pause={setAttribute(){},querySelector:()=>symbol};
+  let writes=0,target=0;
+  const root={dataset:{},hidden:true,set innerHTML(v){writes++;},querySelector:()=>pause,querySelectorAll:()=>steps};
+  const sync=(view,step,modal=false,language='th')=>syncWorkspaceDock(root,{language,view,step,modal,icon,onStep:n=>target=n});
+  sync('editor',1);assert.equal(root.hidden,false);assert.equal(steps[0].attrs['aria-current'],'step');
+  sync('dashboard',1);assert.equal(writes,1);assert.equal(steps[0].attrs['aria-current'],undefined);
+  root.onclick({target:{closest:s=>s==='[data-dock-step]'?steps[1]:null}});assert.equal(target,3);
+  sync('editor',3,true);assert.equal(steps[1].attrs['aria-current'],'step');assert.equal(root.inert,true);
+  root.onclick({target:{closest:s=>s==='[data-dock-step]'?steps[3]:null}});assert.equal(target,3);
+  sync('converter',3,false);assert.equal(root.inert,false);assert.equal(writes,1);
+  root.onclick({target:{closest:s=>s==='[data-dock-pause]'?pause:null}});assert.equal(root.dataset.paused,'true');
+  sync('profile',3,false,'en');assert.equal(writes,2);assert.equal(root.dataset.paused,'true');
+});
+test('dock sits outside regenerated app and offsets fixed/sticky mobile and desktop UI',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../workspace-dock.css',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+  assert.match(html,/<\/div><\/div>\s*<footer id="workspace-dock"[^>]*hidden/);
+  assert.match(app,/syncWorkspaceDock\(dock,\{language:currentLanguage\(\),view,step/);
+  assert.match(css,/transform:translateX\(-50%\)/);
+  assert.match(css,/--dock-bottom:var\(--mobile-nav-height\)/);
+  assert.match(css,/padding-bottom:calc\(var\(--dock-space\)/);
+  assert.match(css,/\.studio-actionbar\{bottom:var\(--dock-space\)/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/@media print/);
+});
