@@ -1,3 +1,4 @@
+import {syncWorkspaceDock} from './workspace-dock.js?v=20261216-dock01';
 import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
 import {penQuality,qualityPanel,updateQualityPanel,sampleBarrel} from './quality-check.js';
 import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhotos,printSide} from './sticker-photo.js?v=20261215-product-layout';
@@ -1029,6 +1030,15 @@ function render(){
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
   app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
+  const dock=document.getElementById?.('workspace-dock');
+  if(dock){
+    syncWorkspaceDock(dock,{language:currentLanguage(),view,step,modal:languageDialogOpen||artworkPreviewOpen,icon,onStep:next=>{
+      const returning=view!=='editor';
+      if(returning){view='editor';artworkPreviewOpen=false;render();window.scrollTo?.({top:0,behavior:'instant'});}
+      goToStage(next);
+    }});
+    document.documentElement?.classList?.add?.('workspace-dock-ready');
+  }
   syncPenPhotoFrames();refreshAutoArea();
   const allColourToggle=app.querySelector?.('#select-all-variants');
   if(allColourToggle){const count=activeVariants(job()).length;allColourToggle.indeterminate=count>0&&count<PRODUCT.variants.length;}
