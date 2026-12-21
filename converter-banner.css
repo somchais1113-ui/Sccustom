@@ -52,6 +52,7 @@
   width:100%;height:100%;display:block;aspect-ratio:1;
 }
 .converter-page .converter-banner-mascot .ai-mascot-sprite{
+  background-image:url("./assets/chang-bird-30-sprite-hd.webp?v=20261221-bird-hd");
   filter:url(#chang-bird-converter-alpha);
   animation:ai-assist-frames 4.357s steps(1,end) infinite,ai-assist-motion 4.357s ease-in-out infinite;
 }

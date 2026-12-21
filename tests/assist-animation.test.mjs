@@ -159,3 +159,22 @@ test('Mascot has no tinted background in editor or converter, including hover an
   assert.match(css,/\.chang-bird-converter-mascot\{[^}]*background:transparent/);
   assert.doesNotMatch(css,/background:#e61a340[8a]/);
 });
+
+test('Converter uses a higher-resolution transparent atlas without enlarging small editor asset',()=>{
+  const hd=readFileSync(new URL('../assets/chang-bird-30-sprite-hd.webp',import.meta.url));
+  assert.equal(hd.toString('ascii',0,4),'RIFF');
+  assert.equal(hd.toString('ascii',8,12),'WEBP');
+  assert.equal(hd.toString('ascii',12,16),'VP8X');
+  assert.ok(hd[20]&0x10);
+  assert.equal(hd.readUIntLE(24,3)+1,1500);
+  assert.equal(hd.readUIntLE(27,3)+1,1250);
+  assert.ok(hd.includes(Buffer.from('ALPH')));
+  assert.ok(hd.length<800*1024,'HD sprite should stay below 800 KiB');
+  const bannerCss=readFileSync(new URL('../converter-banner.css',import.meta.url),'utf8');
+  const selector='.converter-page .converter-banner-mascot .ai-mascot-sprite{';
+  const rule=bannerCss.split(selector)[1].split('}')[0];
+  assert.ok(rule.includes('background-image:url("./assets/chang-bird-30-sprite-hd.webp?v=20261221-bird-hd")'));
+  assert.match(rule,/ai-assist-frames 4\.357s steps\(1,end\) infinite/);
+  assert.doesNotMatch(css,/chang-bird-30-sprite-hd/);
+  assert.ok(html.includes('converter-banner.css?v=20261216-converter-banner-live-hd'));
+});
