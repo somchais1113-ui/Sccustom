@@ -158,3 +158,22 @@ html[data-theme="dark"] .studio-inspector .studio-ink-settings .ink-count-status
   .studio-workspace .studio-ink-presets button{flex-basis:38px;width:38px;height:38px}
   .studio-workspace .studio-barrel-options button{min-height:44px}
 }
+
+/* Match the existing inspector fields and keep the desktop preview compact. */
+.studio-workspace .studio-ink-settings select{
+  min-height:42px;padding:8px 30px 8px 11px;border:1px solid #d4dee9;border-radius:8px;
+  background-color:#fff;color:#172e4a;font:inherit;font-size:.88rem;line-height:1.35
+}
+.studio-workspace .studio-ink-settings select:focus-visible{outline:2px solid #2679b5;outline-offset:2px}
+html[data-theme="dark"] .studio-inspector .studio-ink-settings select{background:#2a2b33;color:#f6e4e6;border-color:#515c6c}
+@media(min-width:1001px){
+  .studio-workspace .studio-barrel-picker{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:3px}
+  .studio-barrel-label{display:contents}
+  .studio-barrel-label>strong{grid-column:1;grid-row:1}
+  .studio-barrel-options{grid-column:2;grid-row:1}
+  .studio-barrel-label>.text-link{grid-column:3;grid-row:1;justify-self:end}
+  .studio-barrel-picker>small,.studio-barrel-picker>.small-footnote{grid-column:1/-1;grid-row:2}
+}
+@media(max-width:1000px){
+  .studio-workspace .studio-ink-mobile-preview select{background:#fff;color:#172e4a}
+}
