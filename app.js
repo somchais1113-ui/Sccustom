@@ -13,7 +13,7 @@ import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,p
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
 import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
-import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast} from './data.js';
+import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast,rasterLogoAsset,rasterLogoMode,RASTER_LOGO_MODES} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
 import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
@@ -744,11 +744,16 @@ function studioPreview(j,focused){
   </section>`;
 }
 function inkMappingControls(j,variantId){
-  const {groups,unassigned}=inkAssignmentStatus(j);
-  if(!groups.length)return '';
-  const inks=variantInks(j,variantId).map(ink);
-  return `<div class="source-ink-mapping"><strong>กำหนดสีที่จะสกรีน</strong><p class="small-footnote">ระบบตรวจสีทึบใน SVG แล้ว · เลือกให้แต่ละสีต้นฉบับหรือข้อความใช้ Ink 1 หรือ Ink 2</p>
-    <div class="source-ink-rows">${groups.map(g=>`<label class="source-ink-row"><span>${g.kind==='logo'?`<i style="background:${e(g.color)}"></i> โลโก้ ${e(g.color.toUpperCase())}`:'ข้อความที่พิมพ์'}</span><select data-source-ink="${e(g.key)}" aria-label="${e(g.kind==='logo'?'กำหนดหมึกโลโก้ '+g.color:'กำหนดหมึกข้อความ')}"><option value="" ${g.slot===null?'selected':''}>ยังไม่กำหนด</option>${inks.map((c,i)=>`<option value="${i}" ${g.slot===i?'selected':''}>Ink ${i+1} · ${e(c.short)}</option>`).join('')}</select></label>`).join('')}</div>
+  const {groups,unassigned}=inkAssignmentStatus(j),raster=rasterLogoAsset(j);
+  if(!groups.length&&!raster)return '';
+  const inks=variantInks(j,variantId).map(ink),mode=rasterLogoMode(j,raster);
+  const rasterControl=raster?`<label class="studio-ink-scope">สีโลโก้ที่อัปโหลด
+    ${select([{value:'alpha',label:'ใช้สีหมึก · คงความโปร่งใส'},{value:'white',label:'ใช้สีหมึก · ตัดพื้นขาว'},{value:'original',label:'คงสีต้นฉบับ'}],mode,'data-raster-logo-mode aria-label="สีโลโก้ที่อัปโหลด"')}
+    </label><p class="small-footnote">${mode==='white'?'เหมาะกับโลโก้เข้มบนพื้นขาว · ส่วนสีอ่อนอาจจาง':mode==='original'?'โลโก้แสดงสีตามต้นฉบับ · เลือกใช้สีหมึกเพื่อเปลี่ยนสี':'เปลี่ยนสีโลโก้ทั้งชิ้นตาม Ink ที่เลือก'}</p>`:'';
+  return `<div class="source-ink-mapping"><strong>กำหนดสีที่จะสกรีน</strong>
+    ${rasterControl}
+    ${!raster&&groups.some(g=>g.kind==='logo')?'<p class="small-footnote">เลือก Ink สำหรับแต่ละสีต้นฉบับของ SVG</p>':''}
+    ${groups.length?`<div class="source-ink-rows">${groups.map(g=>`<label class="source-ink-row"><span>${g.raster?'โลโก้ทั้งชิ้น':g.kind==='logo'?`<i style="background:${e(g.color)}"></i> โลโก้ ${e(g.color.toUpperCase())}`:'ข้อความที่พิมพ์'}</span><select data-source-ink="${e(g.key)}" aria-label="${e(g.raster?'กำหนดหมึกโลโก้ทั้งชิ้น':g.kind==='logo'?'กำหนดหมึกโลโก้ '+g.color:'กำหนดหมึกข้อความ')}"><option value="" ${g.slot===null?'selected':''}>ยังไม่กำหนด</option>${inks.map((c,i)=>`<option value="${i}" ${g.slot===i?'selected':''}>Ink ${i+1} · ${e(c.short)}</option>`).join('')}</select></label>`).join('')}</div>`:''}
     ${unassigned.length?`<p class="source-ink-warning" role="status">ยังไม่ได้กำหนด ${unassigned.length} ส่วน · เลือกหมึกให้ครบก่อนส่งผลิต</p>`:''}</div>`;
 }
 function studioInkSettings(j,focused){
@@ -769,7 +774,7 @@ function studioInkSettings(j,focused){
     ${j.sameInk||variants.length?`<div class="studio-ink-slots">${!j.sameInk?`<p class="studio-ink-target"><span>สีด้ามที่กำลังปรับ:</span> <strong>${e(focused.name)}</strong></p>`:''}${Array.from({length:j.inkCount},(_,i)=>inkSlot(j,i,variant,true)).join('')}</div>`:'<p class="small-footnote">เลือกสีด้ามก่อนกำหนดหมึกแยกแต่ละด้าม</p>'}
     ${inkMappingControls(j,focused.id)}
     <p class="ink-count-status" data-ready="${summary.kind==='matched'}"><strong>${e(summary.label)}</strong> · ${e(summary.detail)}</p>
-    ${raster?'<p class="small-footnote">โลโก้ AI / PNG / JPG / WebP ใช้ดูแบบเท่านั้น · ใช้ SVG แบบ Outline เพื่อกำหนดหมึกและแยกสีผลิต</p>':''}
+    ${raster?'<p class="small-footnote">AI / PNG / JPG / WebP ปรับสีโลโก้ทั้งชิ้นเพื่อดูแบบได้ · สำหรับแยกสีผลิตให้ใช้ SVG แบบ Outline</p>':''}
   </div>`;
 }
 function studioInspector(j,mode,focused){
@@ -1605,6 +1610,11 @@ app.addEventListener('change',async ev=>{
       const file=JSON.parse(await f.text());const obj=validateImportedJob(file.project,false);
       jobs.unshift({...newJob(),...obj,id:newJob().id,status:'Draft',customerApproved:false,approvedAt:null,ackNotes:false});jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('Import Project สำเร็จ (สถานะอนุมัติถูกรีเซ็ต)');return;
     }
+    if(t.matches('[data-raster-logo-mode]')){
+      if(!isEngraving(j)&&rasterLogoAsset(j)&&RASTER_LOGO_MODES.includes(t.value)){
+        j.rasterLogoMode=t.value;afterInkEdit('[data-raster-logo-mode]');
+      }return;
+    }
     if(t.matches('[data-source-ink]')){
       const key=t.dataset.sourceInk,slot=t.value===''?null:Number(t.value);
       if(!isEngraving(j)&&inkAssignmentStatus(j).groups.some(g=>g.key===key)&&(slot===null||(Number.isInteger(slot)&&slot>=0&&slot<j.inkCount))){
@@ -1645,7 +1655,7 @@ app.addEventListener('change',async ev=>{
       document.querySelector('[data-focus-select]')?.focus?.({preventScroll:true});return;
     }
     if(t.matches('[data-ack]')){j.ackNotes=t.checked;changed(false);render();return;}
-    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){render();notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);return;}j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';changed(false);render();return;}
+    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){render();notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);return;}if(t.checked&&rasterLogoAsset(j)&&!RASTER_LOGO_MODES.includes(j.rasterLogoMode))j.rasterLogoMode=rasterLogoMode(j);j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';changed(false);render();return;}
   }catch(err){console.error(err);render();notify(err.message||'อ่านไฟล์ไม่สำเร็จ',true);}
 });
 function refreshStudioSave(){const saved=document.querySelector('[data-studio-save]');if(saved)saved.textContent=studioSaveLabel();}

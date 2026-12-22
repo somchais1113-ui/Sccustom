@@ -137,7 +137,7 @@ export function layoutFingerprint(job,product,profiles=PRINT_PROFILES){
   const p=layoutFor(job,product,profiles);
   return JSON.stringify([product.id,product.printProcess,product.printWidthMm,product.printHeightMm,
     ...(hasFreePlacement(job)?[penPlacement(job)]:[]),p.safe.locationId,p.safe.outerWidth,p.safe.outerHeight,p.safe.version,p.safe.verified,p.safe.margins,p.minGap,p.gap,
-    p.parts.map(({kind,x,y,width,height})=>[kind,x,y,width,height]),...(job.inkAssignments&&Object.keys(job.inkAssignments).length?[Object.entries(job.inkAssignments).sort(([a],[b])=>a.localeCompare(b))]:[])]);
+    p.parts.map(({kind,x,y,width,height})=>[kind,x,y,width,height]),...(job.inkAssignments&&Object.keys(job.inkAssignments).length?[Object.entries(job.inkAssignments).sort(([a],[b])=>a.localeCompare(b))]:[]),...(job.rasterLogoMode&&job.rasterLogoMode!=='original'?[job.rasterLogoMode]:[])]);
 }
 export function artInkCount(job){
   return Math.max(0,...artworkParts(job).map(p=>p.kind==='text'?1:(p.asset.palette||[]).length));
