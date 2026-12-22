@@ -13,7 +13,7 @@ import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,p
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
 import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
-import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength} from './data.js';
+import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
 import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
@@ -366,7 +366,7 @@ function actualArtwork(vId,{compact=false}={}){
   return `<div class="actual-art-card"><div class="section-mini">พื้นที่งานพิมพ์ <span>หน่วยมิลลิเมตร</span></div>
   <div class="measure-width"><span></span><b>${f.outerWidth} มม.</b><span></span></div>
   ${compact?`<div class="area-scale">${scaleRuler(f.outerWidth,5,'ไม้บรรทัดพื้นที่พิมพ์')}</div>`:''}
-  <div class="artboard-frame" data-drag-area="1" title="ลากเพื่อเลื่อนแบบในกรอบปลอดภัย" style="aspect-ratio:${f.outerWidth}/${f.outerHeight}">
+  <div class="artboard-frame" data-light-artwork="${artworkNeedsContrast(j,vId)}" data-drag-area="1" title="ลากเพื่อเลื่อนแบบในกรอบปลอดภัย" style="aspect-ratio:${f.outerWidth}/${f.outerHeight}">
     <img id="artboard-image" src="${svgDataUri(artworkSvg(j,vId,-1,{guides:true}))}" alt="ภาพตัวอย่างพื้นที่พิมพ์และกรอบปลอดภัย" draggable="false">
   </div>
   <div class="measure-bottom"><span>กรอบนอกสูง ${f.outerHeight} มม.</span><strong data-composition-size>${p.width.toFixed(2)} × ${p.height.toFixed(2)} มม.</strong></div>
@@ -376,7 +376,7 @@ function actualArtwork(vId,{compact=false}={}){
 function allPens(){const a=activeVariants(job());return `<div class="pens-list">${a.length?a.map(v=>`<button class="pen-list-item ${job().selectedVariant===v.id?'focused':''}" data-action="focus-variant" data-variant="${v.id}">${pen(v)}<span>${e(variantDisplayName(v))} · ${e(currentInkNames(v))}</span></button>`).join(''):'<div class="empty-state">ยังไม่ได้เลือกสีด้าม</div>'}</div>`;}
 function photoPanel(){const j=job(),a=activeVariants(j),focused=a.find(v=>v.id===j.selectedVariant)||a[0]||PRODUCT.variants[0];return `<section class="preview-card panel"><div class="preview-toolbar"><div class="tab-group"><button class="${previewMode==='all'?'on':''}" data-action="preview-mode" data-value="all">${icon('dashboard',16)} ตัวอย่างรวม (${a.length} สี)</button><button class="${previewMode==='single'?'on':''}" data-action="preview-mode" data-value="single">${icon('bag',16)} ดูทีละสี</button><button class="${previewMode==='actual'?'on':''}" data-action="preview-mode" data-value="actual">${icon('ruler',16)} พื้นที่พิมพ์ (1:1)</button></div><div class="zoom-tools"><button data-action="zoom-minus" aria-label="Zoom out">−</button><span>${zoom}%</span><button data-action="zoom-plus" aria-label="Zoom in">+</button></div></div><div class="preview-body ${previewMode}"><div class="product-stage">${previewMode==='all'?allPens():previewMode==='single'?`<div class="single-pen">${pen(focused)}<p>สีด้าม: ${e(focused.name)} / ${isEngraving(j)?'Engraving · ไม่ใช้หมึก':'สีสกรีน: '+e(currentInkNames(focused))}</p></div>`:`<div class="actual-large">${actualArtwork(focused.id)}</div>`}</div><div class="technical-rail">${previewMode==='actual'?`<div class="tech-note"><b>Drag to Position</b><p>สามารถลากตำแหน่งโลโก้ภายใน Print Area ได้</p></div>`:actualArtwork(focused.id)}<div class="art-data"><h4>ข้อมูล Artwork</h4><div><span>ขนาดแบบ (กว้าง × สูง)</span><b>${position(j).width.toFixed(2)} × ${position(j).height.toFixed(2)} mm</b></div>${isEngraving(j)?'<div><span>เทคนิคการผลิต</span><b>Engraving</b></div>':`<div><span>จำนวนสีสกรีน</span><b>${e(printInkSummary(j).label)}</b></div><div><span>สีสกรีน (${e(focused.en)})</span><span class="ink-dots">${variantInks(j,focused.id).map(x=>`<i style="background:${ink(x).hex}" title="${e(ink(x).name)}"></i>`).join('')}</span></div>`}<div class="good-status">${icon('check',17)} จัดวางอยู่ในกรอบ ไม่ใช่ผลอนุมัติผลิต</div></div></div></div>${stickerStatus(j)}</section>`;}
 function variantRow(v){const j=job(),p=j.variants[v.id],enabled=p.enabled,inks=isEngraving(j)?[]:variantInks(j,v.id),isCustom=!isEngraving(j)&&!j.sameInk;return `<div class="variant-row ${enabled?'':'off'}"><label class="variant-name"><input type="checkbox" data-variant-toggle="${v.id}" ${enabled?'checked':''}/><span class="swatch" style="background:${v.swatch}"></span><span>${e(variantDisplayName(v))} <small>(${e(v.en)})</small></span></label><div class="variant-inks">${inks.map(id=>`<span class="mini-ink" title="${e(ink(id).name)}" style="background:${ink(id).hex}"></span>`).join('')}<span class="ink-caption">${isEngraving(j)?'ไม่ใช้หมึก':e(inks.map(x=>ink(x).short).join(' / '))}</span>${isCustom?`<button class="mini-edit" data-action="edit-variant" data-variant="${v.id}">แก้ไข</button>`:''}</div><input type="number" min="0" max="999999" step="1" data-qty="${v.id}" value="${Number(p.qty)||0}" ${!enabled?'disabled':''} aria-label="จำนวน ${e(variantDisplayName(v))}"/></div>${j.editingVariant===v.id&&isCustom?`<div class="variant-custom-config">${Array.from({length:j.inkCount},(_,i)=>inkSlot(j,i,v.id)).join('')}</div>`:''}`;}
-function variantsPanel(){const j=job(),a=activeVariants(j),qty=a.reduce((s,v)=>s+(Number(j.variants[v.id].qty)||0),0);return `<section class="variant-card panel"><div class="card-title-row"><h3 id="variants-heading" tabindex="-1">สรุปสีและจำนวนสั่งผลิต <span>(Colour Variants)</span></h3>${pill(`เลือก ${a.length} สีด้าม`,'blue')}</div>${isEngraving(j)?'<p class="inline-help">Engraving ไม่ใช้หมึก เลือกเฉพาะสีด้ามและจำนวน</p>':`<div class="mode-options"><label class="mode-choice ${j.sameInk?'chosen':''}"><input type="radio" name="inkmode" value="same" ${j.sameInk?'checked':''}/><div><b>ใช้ Artwork / สีสกรีนเดียวกัน</b><small>แชร์ขนาด ตำแหน่ง และสีหมึก</small></div></label><label class="mode-choice ${!j.sameInk?'chosen':''}"><input type="radio" name="inkmode" value="custom" ${!j.sameInk?'checked':''}/><div><b>กำหนดสีสกรีนแต่ละด้าม</b><small>เปลี่ยนเฉด Ink ต่อสีด้าม</small></div></label></div><div class="ink-settings"><div class="inline-head"><b>จำนวนหมึกที่ตั้งไว้</b><div class="segments">${[1,2,3].map(n=>`<button data-action="ink-count" data-count="${n}" class="${n===j.inkCount?'active':''}">${n} สี</button>`).join('')}</div></div>${j.sameInk?`<div class="shared-ink-list">${Array.from({length:j.inkCount},(_,i)=>inkSlot(j,i)).join('')}</div>`:`<p class="inline-help">กด “แก้ไข” ในรายการสีด้ามเพื่อกำหนดสีหมึก 1–${j.inkCount} รายการสำหรับแต่ละสี</p>`}<p class="ink-count-status" data-ready="${printInkSummary(j).kind==='matched'}"><strong>${e(printInkSummary(j).label)}</strong> · ${e(printInkSummary(j).detail)}</p></div>`}<div class="variant-header"><span><label><input type="checkbox" id="select-all-variants" ${a.length===PRODUCT.variants.length?'checked':''}> สีด้าม (Barrel)</label></span><span>${isEngraving(j)?'เทคนิคการผลิต':'สีสกรีน (Ink)'}</span><span>จำนวน</span></div><div class="variants-scroll">${PRODUCT.variants.map(variantRow).join('')}</div><div class="variant-total"><span>รวมจำนวน</span><strong>${qty.toLocaleString('en-US')} ด้าม</strong></div><div class="small-footnote">สีตัวสินค้าเป็นภาพจำลองสำหรับทดสอบ UX ไม่ใช่รหัสสี SKU ที่ยืนยัน</div></section>`;}
+function variantsPanel(){const j=job(),a=activeVariants(j),qty=a.reduce((s,v)=>s+(Number(j.variants[v.id].qty)||0),0);return `<section class="variant-card panel"><div class="card-title-row"><h3 id="variants-heading" tabindex="-1">สรุปสีและจำนวนสั่งผลิต <span>(Colour Variants)</span></h3>${pill(`เลือก ${a.length} สีด้าม`,'blue')}</div>${isEngraving(j)?'<p class="inline-help">Engraving ไม่ใช้หมึก เลือกเฉพาะสีด้ามและจำนวน</p>':`<div class="mode-options"><label class="mode-choice ${j.sameInk?'chosen':''}"><input type="radio" name="inkmode" value="same" ${j.sameInk?'checked':''}/><div><b>ใช้ Artwork / สีสกรีนเดียวกัน</b><small>แชร์ขนาด ตำแหน่ง และสีหมึก</small></div></label><label class="mode-choice ${!j.sameInk?'chosen':''}"><input type="radio" name="inkmode" value="custom" ${!j.sameInk?'checked':''}/><div><b>กำหนดสีสกรีนแต่ละด้าม</b><small>เปลี่ยนเฉด Ink ต่อสีด้าม</small></div></label></div><div class="ink-settings"><div class="inline-head"><b>จำนวนหมึกที่ตั้งไว้</b><div class="segments">${[1,2].map(n=>`<button data-action="ink-count" data-count="${n}" class="${n===j.inkCount?'active':''}">${n} สี</button>`).join('')}</div></div>${j.sameInk?`<div class="shared-ink-list">${Array.from({length:j.inkCount},(_,i)=>inkSlot(j,i)).join('')}</div>`:`<p class="inline-help">กด “แก้ไข” ในรายการสีด้ามเพื่อกำหนดสีหมึก 1–${j.inkCount} รายการสำหรับแต่ละสี</p>`}${inkMappingControls(j,j.selectedVariant||a[0]?.id)}<p class="ink-count-status" data-ready="${printInkSummary(j).kind==='matched'}"><strong>${e(printInkSummary(j).label)}</strong> · ${e(printInkSummary(j).detail)}</p></div>`}<div class="variant-header"><span><label><input type="checkbox" id="select-all-variants" ${a.length===PRODUCT.variants.length?'checked':''}> สีด้าม (Barrel)</label></span><span>${isEngraving(j)?'เทคนิคการผลิต':'สีสกรีน (Ink)'}</span><span>จำนวน</span></div><div class="variants-scroll">${PRODUCT.variants.map(variantRow).join('')}</div><div class="variant-total"><span>รวมจำนวน</span><strong>${qty.toLocaleString('en-US')} ด้าม</strong></div><div class="small-footnote">สีตัวสินค้าเป็นภาพจำลองสำหรับทดสอบ UX ไม่ใช่รหัสสี SKU ที่ยืนยัน</div></section>`;}
 function reviewSheetThumbnail(j){
   const selected=activeVariants(j),layout=position(j),focus=selected.find(v=>v.id===j.selectedVariant)||selected[0];
   const field=(label,value)=>`<div><b>${e(label)}</b><span>${e(value||'')}</span></div>`;
@@ -388,7 +388,7 @@ function reviewSheetThumbnail(j){
     <div class="review-sheet-head"><div>${plan.brand?brandLogoSmall(plan.brand):`<b>${e(plan.brandName)}</b>`}</div><strong>ARTWORK FOR ${e(String(PRODUCT.printProcess).toUpperCase())}</strong></div>
     <div class="review-sheet-fields">${field('Customer Name :',j.customer)}${field('Representative :',j.representative)}${field('P.O.#',j.po)}${field('EXT.#',j.ext)}${field('Size :',layout.width?layout.width.toFixed(2)+' × '+layout.height.toFixed(2)+' mm':'—')}${field('Sticker :',stickerHandlingLabel(j))}<div class="review-sheet-product">${field('Product :',plan.product)}<div class="review-product-codes">${plan.productLines.map(line=>`<small>${e(line)}</small>`).join('')}</div></div></div>
     <div class="review-sheet-colour"><b>${isEngraving(j)?'Production Method :':'Colour Process :'}</b><span>${isEngraving(j)?'Engraving · No ink':e(PRODUCT.printProcess)+' · '+e(printInkSummary(j).label)}</span>${(plan?.inkGroups||[]).map(g=>`<span>${plan.inkGroups.length>1?e(g.colors.join(', '))+': ':''}${g.inks.map(c=>`<i style="background:${e(c.hex)}"></i>${e(c.short)}`).join(' ')}</span>`).join('')}</div>
-    <div class="review-sheet-actual"><b>${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
+    <div class="review-sheet-actual" data-light-artwork="${artworkNeedsContrast(j,focus?.id)}"><b>${(PRODUCT.previewOnly||hasFreePlacement(j)||validPrintArea(j.printAreaOverride,PRODUCT))?'ขนาดอ้างอิงสำหรับจัดวาง':'Actual Size 1:1'}</b><div>${focus&&layout.parts.length?`<img src="${svgDataUri(artworkSvg(j,focus.id))}" alt="Artwork"><small>${layout.width.toFixed(2)} × ${layout.height.toFixed(2)} mm</small>`:'—'}</div></div>
     <div class="review-sheet-pens">${selected.map(v=>`<div>${pen(v,true)}<small>${e(variantDisplayName(v))}</small></div>`).join('')}</div>
   </div></div>`;
 }
@@ -616,7 +616,7 @@ function textEditorControls(j){
       <label>น้ำหนัก${select([{value:'400',label:'ปกติ'},{value:'500',label:'กลาง'},{value:'700',label:'หนา'}],weight,'data-font-weight="1"'+(localArtworkFont(family)?' disabled':''))}</label>
     </div>
     <label>ช่องไฟตัวอักษร (%)<input type="number" min="0" max="35" step="1" data-tracking value="${Math.round(tracking*100)}"></label>
-    <div class="font-sample" style="font-family:${artworkFontCss(family)};font-weight:${localArtworkFont(family)?400:weight};letter-spacing:${tracking}em">${fontSample(t,j.logo)}</div>
+    <div class="font-sample" data-light-artwork="${artworkNeedsContrast(j,j.selectedVariant)}" style="color:${isEngraving(j)?'#505a67':ink(variantInks(j,j.selectedVariant)[sourceInkSlot(j,'text',null,j.logo)]).hex};font-family:${artworkFontCss(family)};font-weight:${localArtworkFont(family)?400:weight};letter-spacing:${tracking}em">${fontSample(t,j.logo)}</div>
     <p class="small-footnote" data-outline-status role="status">${e(textOutlineStatus(j))}</p>
     <button type="button" class="outline-btn full" data-action="apply-catalog-font"${t.customFont||outlineStates.get(j)?.retry?'':' hidden'}>${icon('pen',16)} ใช้ฟอนต์ที่เลือกกับแบบ</button>
     <input id="outline-font-file" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden>
@@ -677,7 +677,7 @@ function physicalScale(j,focused){
     </div>
     <div class="physical-group"><div class="physical-title"><b>พื้นที่พิมพ์จริง</b><span>${f.outerWidth} × ${f.outerHeight} mm</span></div><div class="physical-scroll"><div class="physical-print" style="width:${w}px">
       ${scaleRuler(f.outerWidth,10,'ไม้บรรทัดพื้นที่พิมพ์')}
-      <div class="physical-artwork" style="width:${w}px;height:${h}px"><img id="physical-artboard-image" src="${svgDataUri(artworkSvg(j,focused.id))}" alt="Artwork ในพื้นที่พิมพ์ ขนาดตามการสอบเทียบหน้าจอ"></div>
+      <div class="physical-artwork" data-light-artwork="${artworkNeedsContrast(j,focused.id)}" style="width:${w}px;height:${h}px"><img id="physical-artboard-image" src="${svgDataUri(artworkSvg(j,focused.id))}" alt="Artwork ในพื้นที่พิมพ์ ขนาดตามการสอบเทียบหน้าจอ"></div>
       </div></div><p class="physical-dim">ขนาดแบบ <strong data-composition-size>${p.width.toFixed(2)} × ${p.height.toFixed(2)} มม.</strong></p></div>
     ${len?`<div class="physical-group"><div class="physical-title"><b>ตัวด้าม (ภาพจำลอง)</b><span>${len} mm</span></div><div class="physical-scroll"><div class="physical-pen" style="width:${mmToPx(len,rate)}px">${scaleRuler(len,20,'ไม้บรรทัดความยาวด้าม')}${pen(focused)}</div></div></div>`:''}
     <p class="physical-disclaimer">ตรวจขนาดงานจาก Artwork และ Product Master · ภาพถ่ายด้ามเป็นภาพจำลอง ไม่ใช่ชิ้นงานจริง</p>
@@ -743,6 +743,14 @@ function studioPreview(j,focused){
     <div class="studio-preview-caption">${PRODUCT.previewOnly?'ภาพและขนาดสำหรับจัดวาง · ปรับตามความยาวที่ระบุ':physical?'ตรวจเทียบหน้าจอเท่านั้น · ยืนยันขนาดจริงที่ไฟล์ PDF 100% ก่อนผลิต':z?'ลากแบบเพื่อเลื่อนภายในกรอบ หรือกรอกพิกัดในแถบปรับแบบ':f.locationId==='barrel-standard'?'ภาพจำลองพลิกด้าม · ตรวจตำแหน่งกับชิ้นงานจริงก่อนผลิต':f.locationId!=='barrel'?'ตำแหน่งนี้ยังไม่มีภาพจำลอง ให้ดูในมุมขยายพื้นที่พิมพ์':'ภาพบนด้ามใช้ดูตำแหน่งโดยประมาณ ไม่ใช่ขนาดจริง 1:1'}</div>${stickerStatus(j)}
   </section>`;
 }
+function inkMappingControls(j,variantId){
+  const {groups,unassigned}=inkAssignmentStatus(j);
+  if(!groups.length)return '';
+  const inks=variantInks(j,variantId).map(ink);
+  return `<div class="source-ink-mapping"><strong>กำหนดสีที่จะสกรีน</strong><p class="small-footnote">ระบบตรวจสีทึบใน SVG แล้ว · เลือกให้แต่ละสีต้นฉบับหรือข้อความใช้ Ink 1 หรือ Ink 2</p>
+    <div class="source-ink-rows">${groups.map(g=>`<label class="source-ink-row"><span>${g.kind==='logo'?`<i style="background:${e(g.color)}"></i> โลโก้ ${e(g.color.toUpperCase())}`:'ข้อความที่พิมพ์'}</span><select data-source-ink="${e(g.key)}" aria-label="${e(g.kind==='logo'?'กำหนดหมึกโลโก้ '+g.color:'กำหนดหมึกข้อความ')}"><option value="" ${g.slot===null?'selected':''}>ยังไม่กำหนด</option>${inks.map((c,i)=>`<option value="${i}" ${g.slot===i?'selected':''}>Ink ${i+1} · ${e(c.short)}</option>`).join('')}</select></label>`).join('')}</div>
+    ${unassigned.length?`<p class="source-ink-warning" role="status">ยังไม่ได้กำหนด ${unassigned.length} ส่วน · เลือกหมึกให้ครบก่อนส่งผลิต</p>`:''}</div>`;
+}
 function studioInkSettings(j,focused){
   if(isEngraving(j))return '';
   const variants=activeVariants(j),variant=j.sameInk?'':focused.id,summary=printInkSummary(j);
@@ -757,10 +765,11 @@ function studioInkSettings(j,focused){
     <label class="studio-ink-scope">ใช้สีสกรีนกับ
       ${select([{value:'same',label:'ทุกสีด้าม (สีสกรีนเดียวกัน)'},{value:'custom',label:'กำหนดสีสกรีนแต่ละด้าม'}],j.sameInk?'same':'custom','name="inkmode" aria-label="ใช้สีสกรีนกับ"')}
     </label>
-    <div class="studio-ink-count"><strong>จำนวนหมึกที่ตั้งไว้</strong><div class="segments" role="group" aria-label="จำนวนหมึกที่ตั้งไว้">${[1,2,3].map(n=>`<button type="button" data-action="ink-count" data-count="${n}" class="${n===j.inkCount?'active':''}" aria-pressed="${n===j.inkCount}">${n} สี</button>`).join('')}</div></div>
+    <div class="studio-ink-count"><strong>จำนวนหมึกที่ตั้งไว้</strong><div class="segments" role="group" aria-label="จำนวนหมึกที่ตั้งไว้">${[1,2].map(n=>`<button type="button" data-action="ink-count" data-count="${n}" class="${n===j.inkCount?'active':''}" aria-pressed="${n===j.inkCount}">${n} สี</button>`).join('')}</div></div>
     ${j.sameInk||variants.length?`<div class="studio-ink-slots">${!j.sameInk?`<p class="studio-ink-target"><span>สีด้ามที่กำลังปรับ:</span> <strong>${e(focused.name)}</strong></p>`:''}${Array.from({length:j.inkCount},(_,i)=>inkSlot(j,i,variant,true)).join('')}</div>`:'<p class="small-footnote">เลือกสีด้ามก่อนกำหนดหมึกแยกแต่ละด้าม</p>'}
+    ${inkMappingControls(j,focused.id)}
     <p class="ink-count-status" data-ready="${summary.kind==='matched'}"><strong>${e(summary.label)}</strong> · ${e(summary.detail)}</p>
-    ${raster?'<p class="small-footnote">โลโก้ PNG/JPG/WebP คงสีต้นฉบับ · ใช้ SVG เพื่อปรับสีโลโก้และตรวจชั้นสี</p>':''}
+    ${raster?'<p class="small-footnote">โลโก้ AI / PNG / JPG / WebP ใช้ดูแบบเท่านั้น · ใช้ SVG แบบ Outline เพื่อกำหนดหมึกและแยกสีผลิต</p>':''}
   </div>`;
 }
 function studioInspector(j,mode,focused){
@@ -781,8 +790,8 @@ function studioInspector(j,mode,focused){
       ${mode!=='text'?`<button type="button" class="studio-logo-drop" data-action="trigger-logo" data-logo-drop aria-describedby="logo-drop-hint" ${logoUploadPending?'disabled aria-busy="true"':''}>
         <span class="logo-drop-icon">${icon(logoUploadPending?'upload':uploaded?'check':'upload',25)}</span>
         <span class="logo-drop-copy"><strong>${logoUploadPending?'กำลังอ่านไฟล์…':uploaded?'เปลี่ยนไฟล์โลโก้':'ลากไฟล์โลโก้มาวาง'}</strong><small>${uploaded?e(source.name):'หรือคลิกเลือกไฟล์'}</small></span>
-        </button><input hidden type="file" id="logo-file" accept="image/svg+xml,.svg,image/png,image/jpeg,image/webp">
-        <p id="logo-drop-hint" class="small-footnote logo-drop-hint">${uploaded&&source.vector?'SVG เวกเตอร์ · ':' SVG สำหรับผลิต · PNG/JPG/WebP สำหรับดูแบบ · '}สูงสุด 2.5 MB/ไฟล์</p>`:''}
+        </button><input hidden type="file" id="logo-file" accept=".ai,.svg,image/svg+xml,application/postscript,application/pdf,image/png,image/jpeg,image/webp">
+        <p id="logo-drop-hint" class="small-footnote logo-drop-hint">${uploaded&&source.vector?'SVG เวกเตอร์ · ':' SVG สำหรับผลิต · AI (PDF-compatible) / PNG/JPG/WebP สำหรับดูแบบ · '}สูงสุด 2.5 MB/ไฟล์</p>`:''}
       ${mode!=='logo'?textEditorControls(j):''}
     </div>
     <div class="studio-segment">${compositionControls(j,{open:studioPanels.has('layout')})}</div>
@@ -1362,7 +1371,7 @@ app.addEventListener('click',async ev=>{
     if(action==='focus-variant'){j.selectedVariant=btn.dataset.variant;changed(false);render();return;}
     if(action==='ink-count'){
       const n=Number(btn.dataset.count);
-      if(!isEngraving(j)&&[1,2,3].includes(n)&&n!==j.inkCount){j.inkCount=n;afterInkEdit('[data-action="ink-count"]',el=>+el.dataset.count===n);}return;
+      if(!isEngraving(j)&&[1,2].includes(n)&&n!==j.inkCount){setInkCount(j,n);afterInkEdit('[data-action="ink-count"]',el=>+el.dataset.count===n);}return;
     }
     if(action==='studio-ink-preset'){
       const {variant='',ink:value,index}=btn.dataset,i=Number(index);
@@ -1440,7 +1449,7 @@ async function uploadLogoFile(file){
     const logo=await processLogo(file);
     if(job()!==j||artworkMode(j)!==mode)return;
     if(mode==='both')j.savedLogo=logo;else if(mode==='logo')j.logo=logo;else return;
-    normalizePlacement(j);changed(true);message='อัปโหลดโลโก้แล้ว: '+file.name;
+    initializeLogoInks(j,logo);normalizePlacement(j);changed(true);message='อัปโหลดโลโก้แล้ว: '+file.name+(logo.originalFormat==='ai'?' · ใช้ดูแบบเท่านั้น':logo.vector?' · ตรวจพบ '+logo.palette.length+' สีต้นฉบับ':'');
   }catch(err){message=err.message||'อ่านไฟล์ไม่สำเร็จ';bad=true;}
   finally{logoUploadPending=false;render();if(message)notify(message,bad);}
 }
@@ -1596,6 +1605,12 @@ app.addEventListener('change',async ev=>{
       const file=JSON.parse(await f.text());const obj=validateImportedJob(file.project,false);
       jobs.unshift({...newJob(),...obj,id:newJob().id,status:'Draft',customerApproved:false,approvedAt:null,ackNotes:false});jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('Import Project สำเร็จ (สถานะอนุมัติถูกรีเซ็ต)');return;
     }
+    if(t.matches('[data-source-ink]')){
+      const key=t.dataset.sourceInk,slot=t.value===''?null:Number(t.value);
+      if(!isEngraving(j)&&inkAssignmentStatus(j).groups.some(g=>g.key===key)&&(slot===null||(Number.isInteger(slot)&&slot>=0&&slot<j.inkCount))){
+        j.inkAssignments={...j.inkAssignments,[key]:slot};afterInkEdit('[data-source-ink]',el=>el.dataset.sourceInk===key);
+      }return;
+    }
     if(t.matches('[name="inkmode"]')){
       if(isEngraving(j)||!['same','custom'].includes(t.value)||j.sameInk===(t.value==='same'))return;
       j.sameInk=t.value==='same';afterInkEdit('[name="inkmode"]',el=>el.value===t.value);return;
@@ -1648,6 +1663,7 @@ function updateLive(){
   refreshStudioSave();refreshBirdGuide();
   const stageStatus=document.querySelector('[data-studio-status]');
   if(stageStatus){const html=studioStatusMarkup(j);if(stageStatus.dataset.liveMarkup!==html){stageStatus.dataset.liveMarkup=html;stageStatus.innerHTML=html;}}
+  document.querySelectorAll('.artboard-frame,.physical-artwork').forEach(el=>el.dataset.lightArtwork=String(artworkNeedsContrast(j,found.id)));
   const board=document.querySelector('#artboard-image');if(board)board.src=svgDataUri(artworkSvg(j,found.id,-1,{guides:true}));
   for(const mark of document.querySelectorAll('.large-product .pen-mark,.physical-pen .pen-mark,.studio-ink-mobile-preview .pen-mark')){
     mark.src=svgDataUri(artworkSvg(j,found.id));
@@ -1661,7 +1677,7 @@ function updateLive(){
   if(status)status.textContent=textOutlineStatus(j);
   const retry=document.querySelector('[data-action="apply-catalog-font"]');
   if(retry)retry.hidden=!(j.textArtwork?.customFont||outlineStates.get(j)?.retry);
-  const sample=document.querySelector('.font-sample');if(sample)sample.innerHTML=fontSample(j.textArtwork,j.logo);
+  const sample=document.querySelector('.font-sample');if(sample){sample.innerHTML=fontSample(j.textArtwork,j.logo);sample.style.color=isEngraving(j)?'#505a67':ink(variantInks(j,found.id)[sourceInkSlot(j,'text',null,j.logo)]).hex;sample.dataset.lightArtwork=String(artworkNeedsContrast(j,found.id));}
 }
 let drag=null;
 app.addEventListener('pointerdown',ev=>{

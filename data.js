@@ -1,5 +1,5 @@
 import {GENERATED_PRODUCTS} from './generated-product-catalog.js';
-import {layoutFor,artInkCount,artworkParts,artworkMode} from './print-layout.js';
+import {layoutFor,artworkParts,artworkMode} from './print-layout.js';
 // SCCUSTOM | Editable product master and default template branding.
 // All six colourway examples below are visual DEMOS, not verified factory SKUs.
 export const PRODUCT = {
@@ -61,8 +61,8 @@ export function newJob(){
     id:'ART-'+new Date().getFullYear()+'-'+Math.floor(Date.now()%1000000).toString().padStart(6,'0'),
     createdAt:new Date().toISOString(), modifiedAt:new Date().toISOString(), revision:1,
     customer:'',representative:'',departmentCode:'',po:'',ext:'',stickerHandling:'',productId:PRODUCT.id,productSpec:structuredClone(initial),brandId:null,
-    inkCount:1,sameInk:true,sharedInks:['black','red','blue'],
-    variants:Object.fromEntries(initial.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red','blue']} ])),
+    inkCount:1,sameInk:true,sharedInks:['black','red'],inkAssignments:{},
+    variants:Object.fromEntries(initial.variants.map(v=>[v.id,{enabled:true,qty:200,inks:[v.id==='black'?'white':'black','red']} ])),
     logo:{sourceType:'demo',name:'MARDOZIA — SAMPLE',data:null,markup:null,palette:['#181b21'],aspect:6,vector:false,notes:[]},
     textArtwork:{text:'',family:'Prompt',weight:'700',status:'not-generated',fontFileName:''},fit:94,offsetX:0,offsetY:0,selectedVariant:initial.variants[0].id,ackNotes:false,customerApproved:false,approvedAt:null,
     status:'Draft'
@@ -88,20 +88,55 @@ export function ink(id){
 }
 export function inkSelection(job,id){
   const slots=variantInks(job,id), keys=slots.map(v=>ink(v).key), distinct=new Set(keys.filter(Boolean));
-  return {count:distinct.size,valid:Number.isInteger(job.inkCount)&&job.inkCount>=1&&job.inkCount<=3&&keys.length===job.inkCount&&distinct.size===keys.length};
+  return {count:distinct.size,valid:Number.isInteger(job.inkCount)&&job.inkCount>=1&&job.inkCount<=2&&keys.length===job.inkCount&&distinct.size===keys.length};
 }
 export function activeVariants(job){return PRODUCT.variants.filter(v=>job.variants?.[v.id]?.enabled);}
-export function variantInks(job,id){const list=job.sameInk?job.sharedInks:job.variants?.[id]?.inks;return Array.isArray(list)?list.slice(0,Math.max(0,Math.min(3,Number(job.inkCount)||0))):[];}
+export function variantInks(job,id){const list=job.sameInk?job.sharedInks:job.variants?.[id]?.inks;return Array.isArray(list)?list.slice(0,Math.max(0,Math.min(2,Number(job.inkCount)||0))):[];}
+export function inkSourceGroups(job){
+  return artworkParts(job).flatMap(({kind,asset})=>kind==='text'
+    ?[{key:'text',kind:'text',color:null,asset}]
+    :asset.vector?(asset.palette||[]).map(color=>({key:'logo:'+color.toLowerCase(),kind:'logo',color,asset})):[]);
+}
+export function sourceInkSlot(job,kind,color,asset){
+  if(isEngraving(job))return 0;
+  const key=kind==='text'?'text':'logo:'+String(color).toLowerCase();
+  const assignments=job.inkAssignments||{};
+  const slot=Object.hasOwn(assignments,key)?assignments[key]:kind==='text'?0:(asset?.palette||[]).indexOf(color);
+  return Number.isInteger(slot)&&slot>=0&&slot<Math.min(2,job.inkCount)?slot:null;
+}
+export function inkAssignmentStatus(job){
+  const groups=inkSourceGroups(job).map(g=>({...g,slot:sourceInkSlot(job,g.kind,g.color,g.asset)}));
+  return {groups,unassigned:groups.filter(g=>g.slot===null),used:new Set(groups.filter(g=>g.slot!==null).map(g=>g.slot)).size};
+}
+export function setInkCount(job,count){
+  if(![1,2].includes(count))return false;
+  job.inkCount=count;
+  if(count===1)job.inkAssignments=Object.fromEntries(inkSourceGroups(job).map(g=>[g.key,0]));
+  return true;
+}
+export function initializeLogoInks(job,logo){
+  job.inkAssignments=Object.fromEntries(Object.entries(job.inkAssignments||{}).filter(([k])=>k==='text'));
+  if(logo.vector&&(logo.palette||[]).length>1)job.inkCount=2;
+}
+export function artworkNeedsContrast(job,id){
+  if(isEngraving(job))return false;
+  const pale=c=>/^#[a-f0-9]{6}$/i.test(c||'')&&[1,3,5].every(i=>parseInt(c.slice(i,i+2),16)>=220);
+  const inks=variantInks(job,id).map(ink);
+  return artworkParts(job).some(({kind,asset})=>kind==='logo'&&!asset.vector
+    ?asset.hasLightArtwork??asset.sourceType==='raster'
+    :kind==='text'?pale(inks[sourceInkSlot(job,kind,null,asset)]?.hex)
+    :(asset.palette||[]).some(color=>pale(color)||pale(inks[sourceInkSlot(job,kind,color,asset)]?.hex||color)));
+}
 export function printInkSummary(job){
   if(isEngraving(job))return {kind:'none',count:0,label:'ไม่ใช้หมึก',detail:'Engraving'};
   const parts=artworkParts(job),selected=activeVariants(job);
   const counts=selected.map(v=>inkSelection(job,v.id));
   const known=parts.length===(artworkMode(job)==='both'?2:1)&&parts.every(p=>p.asset.vector&&!(p.kind==='logo'&&!(p.asset.palette||[]).length));
-  const layers=known?artInkCount(job):null;
+  const {unassigned,used}=inkAssignmentStatus(job);
   const valid=counts.length>0&&counts.every(x=>x.valid);
-  const details=!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม':!known?'รอตรวจจำนวนสีจากไฟล์เวกเตอร์':layers!==job.inkCount?'ไฟล์เวกเตอร์มี '+layers+' ชั้นสี แต่ตั้งหมึกไว้ '+job.inkCount+' สี':'ตรวจจำนวนชั้นสีกับหมึกที่เลือกแล้ว';
-  if(!valid||!known||layers!==job.inkCount)return {kind:'review',count:null,label:(Number.isInteger(job.inkCount)&&job.inkCount>=1&&job.inkCount<=3?job.inkCount+' สีพิมพ์ (ตั้งไว้)':'ยังไม่ระบุจำนวนสี'),detail:details};
-  return {kind:'matched',count:layers,label:layers+' สีพิมพ์',detail:details};
+  const details=unassigned.length?'กำหนด Ink ให้ครบทุกสีต้นฉบับ ('+unassigned.length+' สี/ส่วนที่ยังไม่ได้กำหนด)':!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม (สูงสุด 2 สี)':!known?'รอตรวจจำนวนสีจากไฟล์เวกเตอร์':used!==job.inkCount?'Artwork ใช้ '+used+' ชั้นหมึก แต่ตั้งไว้ '+job.inkCount+' สี':'ตรวจการกำหนดชั้นหมึกแล้ว';
+  if(!valid||!known||unassigned.length||used!==job.inkCount)return {kind:'review',count:null,label:([1,2].includes(job.inkCount)?job.inkCount+' สีพิมพ์ (ตั้งไว้)':'กำหนดหมึกใหม่ (สูงสุด 2 สี)'),detail:details};
+  return {kind:'matched',count:used,label:used+' สีพิมพ์',detail:details};
 }
 export function logoSize(job){const {width,height}=position(job);return {width,height};}
 export function position(job){return layoutFor(job,PRODUCT);}
@@ -182,6 +217,8 @@ export function useProduct(p){
   Object.assign(PRODUCT,structuredClone(p));
 }
 export function activateJobProduct(j){
+  if(![1,2].includes(j.inkCount)){j.inkCount=Number(j.inkCount)>=2?2:1;j.ackNotes=false;j.approvalLayoutKey=null;j.customerApproved=false;}
+
   const p=refreshProductPhotos(j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT);
   if(j.productSpec)j.productSpec=p;
   useProduct({...p,printProcess:productionMethod(j,p)});
@@ -230,3 +267,4 @@ export function setJobProductLength(j,value){
   try {const lengths=storedLengths();lengths[j.productId]=length;localStorage.setItem(LENGTH_KEY,JSON.stringify(lengths));}catch{}
   activateJobProduct(j);return true;
 }
+
