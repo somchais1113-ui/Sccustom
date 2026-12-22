@@ -92,16 +92,30 @@ export function inkSelection(job,id){
 }
 export function activeVariants(job){return PRODUCT.variants.filter(v=>job.variants?.[v.id]?.enabled);}
 export function variantInks(job,id){const list=job.sameInk?job.sharedInks:job.variants?.[id]?.inks;return Array.isArray(list)?list.slice(0,Math.max(0,Math.min(2,Number(job.inkCount)||0))):[];}
+// Raster files can be tinted for customer proof, but are never verified color separations.
+export const RASTER_LOGO_MODES=Object.freeze(['alpha','white','original']);
+export function rasterLogoAsset(job){
+  return artworkParts(job).find(p=>p.kind==='logo'&&!p.asset.vector&&p.asset.data)?.asset||null;
+}
+export function rasterLogoMode(job,asset=rasterLogoAsset(job)){
+  if(!asset||isEngraving(job))return 'original';
+  if(RASTER_LOGO_MODES.includes(job.rasterLogoMode))return job.rasterLogoMode;
+  if(RASTER_LOGO_MODES.includes(asset.previewMask))return asset.previewMask;
+  // Legacy uploads: AI is rendered with transparency; JPEG usually has a white matte.
+  return /^data:image\/jpeg;/i.test(asset.data||'')?'white':'alpha';
+}
 export function inkSourceGroups(job){
   return artworkParts(job).flatMap(({kind,asset})=>kind==='text'
     ?[{key:'text',kind:'text',color:null,asset}]
-    :asset.vector?(asset.palette||[]).map(color=>({key:'logo:'+color.toLowerCase(),kind:'logo',color,asset})):[]);
+    :asset.vector?(asset.palette||[]).map(color=>({key:'logo:'+color.toLowerCase(),kind:'logo',color,asset}))
+    :asset.data&&rasterLogoMode(job,asset)!=='original'?[{key:'logo:raster',kind:'logo',color:null,raster:true,asset}]:[]);
 }
 export function sourceInkSlot(job,kind,color,asset){
   if(isEngraving(job))return 0;
-  const key=kind==='text'?'text':'logo:'+String(color).toLowerCase();
+  const raster=kind==='logo'&&!asset?.vector&&!!asset?.data;
+  const key=kind==='text'?'text':raster?'logo:raster':'logo:'+String(color).toLowerCase();
   const assignments=job.inkAssignments||{};
-  const slot=Object.hasOwn(assignments,key)?assignments[key]:kind==='text'?0:(asset?.palette||[]).indexOf(color);
+  const slot=Object.hasOwn(assignments,key)?assignments[key]:(kind==='text'||raster)?0:(asset?.palette||[]).indexOf(color);
   return Number.isInteger(slot)&&slot>=0&&slot<Math.min(2,job.inkCount)?slot:null;
 }
 export function inkAssignmentStatus(job){
@@ -116,6 +130,8 @@ export function setInkCount(job,count){
 }
 export function initializeLogoInks(job,logo){
   job.inkAssignments=Object.fromEntries(Object.entries(job.inkAssignments||{}).filter(([k])=>k==='text'));
+  delete job.rasterLogoMode;
+  if(!logo.vector&&logo.data)job.rasterLogoMode=rasterLogoMode(job,logo);
   if(logo.vector&&(logo.palette||[]).length>1)job.inkCount=2;
 }
 export function artworkNeedsContrast(job,id){
@@ -123,7 +139,7 @@ export function artworkNeedsContrast(job,id){
   const pale=c=>/^#[a-f0-9]{6}$/i.test(c||'')&&[1,3,5].every(i=>parseInt(c.slice(i,i+2),16)>=220);
   const inks=variantInks(job,id).map(ink);
   return artworkParts(job).some(({kind,asset})=>kind==='logo'&&!asset.vector
-    ?asset.hasLightArtwork??asset.sourceType==='raster'
+    ?((rasterLogoMode(job,asset)!=='original'&&pale(inks[sourceInkSlot(job,kind,null,asset)]?.hex))||(asset.hasLightArtwork??asset.sourceType==='raster'))
     :kind==='text'?pale(inks[sourceInkSlot(job,kind,null,asset)]?.hex)
     :(asset.palette||[]).some(color=>pale(color)||pale(inks[sourceInkSlot(job,kind,color,asset)]?.hex||color)));
 }
@@ -134,7 +150,7 @@ export function printInkSummary(job){
   const known=parts.length===(artworkMode(job)==='both'?2:1)&&parts.every(p=>p.asset.vector&&!(p.kind==='logo'&&!(p.asset.palette||[]).length));
   const {unassigned,used}=inkAssignmentStatus(job);
   const valid=counts.length>0&&counts.every(x=>x.valid);
-  const details=unassigned.length?'กำหนด Ink ให้ครบทุกสีต้นฉบับ ('+unassigned.length+' สี/ส่วนที่ยังไม่ได้กำหนด)':!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม (สูงสุด 2 สี)':!known?'รอตรวจจำนวนสีจากไฟล์เวกเตอร์':used!==job.inkCount?'Artwork ใช้ '+used+' ชั้นหมึก แต่ตั้งไว้ '+job.inkCount+' สี':'ตรวจการกำหนดชั้นหมึกแล้ว';
+  const details=unassigned.length?'กำหนด Ink ให้ครบทุกสีต้นฉบับ ('+unassigned.length+' สี/ส่วนที่ยังไม่ได้กำหนด)':!counts.length?'ยังไม่ได้เลือกสีด้าม':!valid?'เลือกสีหมึกให้ครบและไม่ซ้ำกันในแต่ละสีด้าม (สูงสุด 2 สี)':!known?(rasterLogoAsset(job)?(rasterLogoMode(job)==='original'?'ภาพต้นฉบับ · ยังไม่ยืนยันชั้นหมึกผลิต':'ปรับสีสำหรับ Preview แล้ว · ยังไม่ยืนยันชั้นหมึกผลิต'):'รอตรวจจำนวนสีจากไฟล์เวกเตอร์'):used!==job.inkCount?'Artwork ใช้ '+used+' ชั้นหมึก แต่ตั้งไว้ '+job.inkCount+' สี':'ตรวจการกำหนดชั้นหมึกแล้ว';
   if(!valid||!known||unassigned.length||used!==job.inkCount)return {kind:'review',count:null,label:([1,2].includes(job.inkCount)?job.inkCount+' สีพิมพ์ (ตั้งไว้)':'กำหนดหมึกใหม่ (สูงสุด 2 สี)'),detail:details};
   return {kind:'matched',count:used,label:used+' สีพิมพ์',detail:details};
 }
@@ -217,6 +233,8 @@ export function useProduct(p){
   Object.assign(PRODUCT,structuredClone(p));
 }
 export function activateJobProduct(j){
+  // Preserve legacy approved raster proofs; unapproved ones use the new live recoloring.
+  if(j.customerApproved&&!RASTER_LOGO_MODES.includes(j.rasterLogoMode)&&rasterLogoAsset(j))j.rasterLogoMode='original';
   if(![1,2].includes(j.inkCount)){j.inkCount=Number(j.inkCount)>=2?2:1;j.ackNotes=false;j.approvalLayoutKey=null;j.customerApproved=false;}
 
   const p=refreshProductPhotos(j.productSpec||productCatalog().find(p=>p.id===j.productId)||DEMO_PRODUCT);

@@ -1,4 +1,4 @@
-import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving,printInkSummary,sourceInkSlot} from './data.js';
+import {PRODUCT,ink,position,escapeHtml,variantInks,isEngraving,printInkSummary,sourceInkSlot,rasterLogoMode} from './data.js';
 import {printableText,printableRows} from './print-layout.js';
 
 const VECTOR_TAGS=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line']);
@@ -131,6 +131,14 @@ function coloredMarkup(asset,inks,layer,kind,job){
     return '<'+tag+next+'>';
   });
 }
+// A live SVG mask keeps the source image intact and preserves anti-aliased alpha.
+// White-matte mode is optional for a dark logo on an opaque white background.
+export function rasterInkMarkup(asset,bounds,hex,mode){
+  const imageBody='<image '+bounds+' href="'+escapeHtml(asset.data)+'" preserveAspectRatio="xMidYMid meet"';
+  if(!/^#[0-9a-f]{6}$/i.test(hex||'')||!['alpha','white'].includes(mode))return imageBody+'/>';
+  const matte=mode==='white'?'<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.2126 -0.7152 -0.0722 0 1" result="darkness"/><feComposite in="darkness" in2="SourceAlpha" operator="in" result="inkMask"/>':'';
+  return '<defs><filter id="sc-raster-ink" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">'+matte+'<feFlood flood-color="'+hex+'" result="inkColor"/><feComposite in="inkColor" in2="'+(mode==='white'?'inkMask':'SourceAlpha')+'" operator="in"/></filter></defs>'+imageBody+' filter="url(#sc-raster-ink)"/>';
+}
 function partSvg(part,job,inks,layer){
   const {asset,kind,x,y,width,height}=part;
   if(width<=0||height<=0)return '';
@@ -152,7 +160,7 @@ function partSvg(part,job,inks,layer){
     }).join('');
     return `<svg ${bounds} overflow="hidden"><text text-anchor="middle" font-size="${height*.70/rows.length}" font-family="${family},sans-serif" font-weight="${weight}" letter-spacing="${tracking}em" fill="${inks[sourceInkSlot(job,'text',null,asset)]?.hex||'#111111'}">${content}</text></svg>`;
   }
-  if(asset.data)return `<image ${bounds} href="${escapeHtml(asset.data)}" preserveAspectRatio="xMidYMid meet"/>`;
+  if(asset.data)return rasterInkMarkup(asset,bounds,inks[sourceInkSlot(job,'logo',null,asset)]?.hex,rasterLogoMode(job,asset));
   return `<svg ${bounds} viewBox="0 0 50 10"><text x="25" y="7.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="8.3" font-weight="800" fill="${inks[0]?.hex||'#111111'}">MARDOZIA</text></svg>`;
 }
 export function artworkSvg(job,variantId,layer=-1,opts={}){
@@ -179,6 +187,17 @@ export function fileFromInput(file){
 }
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
 async function loadPdfJs(){const lib=await import(PDFJS+'pdf.mjs');lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.mjs';return lib;}
+export function suggestRasterMask(px,width,height){
+  if(!px?.length||width<1||height<1)return 'original';
+  let transparent=false,dark=false;
+  for(let i=0;i<px.length;i+=4){
+    if(px[i+3]<32)transparent=true;
+    if(px[i+3]>128&&Math.min(px[i],px[i+1],px[i+2])<160)dark=true;
+  }
+  if(transparent)return 'alpha';
+  const corners=[0,(width-1)*4,((height-1)*width)*4,(width*height-1)*4];
+  return dark&&corners.every(i=>px[i+3]>=240&&Math.min(px[i],px[i+1],px[i+2])>=245)?'white':'original';
+}
 export async function processAiPreview(file,loadPdf=loadPdfJs){
   const data=new Uint8Array(await file.arrayBuffer());
   if(!new TextDecoder().decode(data.slice(0,8)).startsWith('%PDF-'))throw Error('AI ต้อง Save As พร้อม Create PDF Compatible File หรือ Export SVG (Outline Fonts)');
@@ -203,7 +222,7 @@ export async function processAiPreview(file,loadPdf=loadPdfJs){
     if(r<l)throw Error('AI ไม่มี Artwork ที่มองเห็นได้');
     const crop=document.createElement('canvas');crop.width=r-l+1;crop.height=b-t+1;
     crop.getContext('2d').drawImage(canvas,l,t,crop.width,crop.height,0,0,crop.width,crop.height);
-    return {sourceType:'raster',originalFormat:'ai',name:file.name,data:crop.toDataURL('image/png'),markup:null,aspect:crop.width/crop.height,palette:[],hasLightArtwork:light,vector:false,notes:['AI (PDF-compatible) ใช้ดูแบบเท่านั้น · ส่งออก SVG Outline สำหรับแยกสีผลิต']};
+    return {sourceType:'raster',originalFormat:'ai',name:file.name,data:crop.toDataURL('image/png'),markup:null,aspect:crop.width/crop.height,palette:[],hasLightArtwork:light,previewMask:suggestRasterMask(pixels,canvas.width,canvas.height),vector:false,notes:['AI (PDF-compatible) ใช้ดูแบบเท่านั้น · ส่งออก SVG Outline สำหรับแยกสีผลิต']};
   }catch(error){throw Error('เปิด AI ไม่สำเร็จ: '+(error?.message||'กรุณา Export SVG'));}
   finally{if(task)await task.destroy();}
 }
@@ -215,8 +234,8 @@ export async function processLogo(file){
   }
   if(!/image\/(png|jpeg|webp)/.test(file.type))throw Error('รองรับโลโก้ SVG, AI (PDF-compatible), PNG, JPEG หรือ WEBP');
   const data=await fileFromInput(file);
-  let hasLightArtwork;
-  const dimensions=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>{try{const c=document.createElement('canvas'),ratio=Math.min(1,240/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio));const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);const px=ctx.getImageData(0,0,c.width,c.height).data;hasLightArtwork=false;for(let i=0;i<px.length;i+=4)if(px[i]>=220&&px[i+1]>=220&&px[i+2]>=220&&px[i+3]>=128){hasLightArtwork=true;break;}}catch{}res([img.naturalWidth,img.naturalHeight]);};img.onerror=()=>rej(Error('เปิดรูปไม่ได้'));img.src=data;});
-  return {sourceType:'raster',name:file.name,data,markup:null,hasLightArtwork,aspect:dimensions[0]/dimensions[1],palette:['#181b21'],vector:false,notes:[`Raster ${dimensions[0]} × ${dimensions[1]} px — ใช้ทำ Proof เท่านั้น ไม่สามารถส่งผลิตแบบเวกเตอร์ได้`]};
+  let hasLightArtwork,previewMask;
+  const dimensions=await new Promise((res,rej)=>{const img=new Image();img.onload=()=>{try{const c=document.createElement('canvas'),ratio=Math.min(1,240/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio));const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);const px=ctx.getImageData(0,0,c.width,c.height).data;previewMask=suggestRasterMask(px,c.width,c.height);hasLightArtwork=false;for(let i=0;i<px.length;i+=4)if(px[i]>=220&&px[i+1]>=220&&px[i+2]>=220&&px[i+3]>=128){hasLightArtwork=true;break;}}catch{}res([img.naturalWidth,img.naturalHeight]);};img.onerror=()=>rej(Error('เปิดรูปไม่ได้'));img.src=data;});
+  return {sourceType:'raster',name:file.name,data,markup:null,hasLightArtwork,previewMask,aspect:dimensions[0]/dimensions[1],palette:['#181b21'],vector:false,notes:[`Raster ${dimensions[0]} × ${dimensions[1]} px — ใช้ทำ Proof เท่านั้น ไม่สามารถส่งผลิตแบบเวกเตอร์ได้`]};
 }
 
