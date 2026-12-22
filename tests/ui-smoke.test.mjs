@@ -20,7 +20,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="false"/);
   assert.match(app.innerHTML,/<div class="rail-footer" aria-label="Workspace preferences">/);
   assert.match(app.innerHTML,/Quantum/);
-  assert.match(app.innerHTML,/จัดวางอาร์ตเวิร์ค[\s\S]*เลือกสีด้ามปากกา[\s\S]*ตรวจแบบ \/ ส่งออก/);
+  assert.match(app.innerHTML,/จัดวางและปรับสีอาร์ตเวิร์ค[\s\S]*สรุปสีและจำนวนสั่งผลิต[\s\S]*ตรวจแบบ \/ ส่งออก/);
   assert.match(app.innerHTML,/data-product-brand="1"/);
   assert.doesNotMatch(app.innerHTML,/ประเภทหัวปากกา|หัวปากกา :/);
   assert.doesNotMatch(app.innerHTML,/template-brand|CREATIVE WORKSPACE/);
@@ -264,5 +264,6 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/ไม่ซิงก์อัตโนมัติ/);
   assert.match(app.innerHTML,/Import Project JSON/);
 });
+
 
 
