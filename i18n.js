@@ -66,6 +66,19 @@ const extras={
   'ขนาด (%)':'Size (%)',
   'เลือกสินค้า และใส่ข้อมูล':'Select product and enter details',
   'เลือกสีด้ามปากกา':'Select pen colours',
+  'จัดวางและปรับสีอาร์ตเวิร์ค':'Place & colour artwork',
+  'สรุปสีและจำนวนสั่งผลิต':'Confirm colours & quantities',
+  'ถัดไป · จัดวางและปรับสีอาร์ตเวิร์ค':'Next · Place & colour artwork',
+  'ถัดไป · สรุปสีและจำนวนสั่งผลิต':'Next · Confirm colours & quantities',
+  'สีด้ามสำหรับ Preview':'Preview barrel colour',
+  'จัดการสีด้าม':'Manage barrel colours',
+  'สลับภาพตัวอย่างโดยไม่เปลี่ยนรายการสั่งผลิต':'Preview only · order selections unchanged',
+  'สีสกรีน (Printing Ink)':'Printing ink',
+  'ใช้สีสกรีนกับ':'Apply print ink to',
+  'ทุกสีด้าม (สีสกรีนเดียวกัน)':'All selected barrels (shared ink)',
+  'สีด้ามที่กำลังปรับ:':'Editing barrel:',
+  'เลือกสีด้ามก่อนกำหนดหมึกแยกแต่ละด้าม':'Select a barrel colour before setting its ink',
+  'โลโก้ PNG/JPG/WebP คงสีต้นฉบับ · ใช้ SVG เพื่อปรับสีโลโก้และตรวจชั้นสี':'PNG/JPG/WebP logos keep their original colours. Use SVG to recolour the logo and verify ink layers.',
   'ตรวจแบบก่อนส่ง':'Review before sending',
   'ไฟล์ผลิตและการตรวจสอบสำหรับทีม':'Production files and team checks',
   'จำนวนบรรทัด':'Lines of text',
@@ -353,5 +366,6 @@ export function applyUiLanguage(root){
     }
   }
 }
+
 
 

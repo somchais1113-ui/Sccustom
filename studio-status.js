@@ -16,7 +16,7 @@ export function studioStatus(job){
     artwork:['ใส่โลโก้หรือข้อความให้ครบ','studio-content','ไปที่องค์ประกอบ'],
     variants:['ยังไม่ได้เลือกสีด้ามที่จะสั่ง','variants','ไปตั้งค่าสีด้าม'],
     vector:['ไฟล์ยังไม่เป็นเวกเตอร์สำหรับส่งผลิต','studio-content','ไปที่องค์ประกอบ'],
-    inks:['จำนวนสีของแบบไม่ตรงกับหมึกที่ตั้งไว้','variants','ไปตั้งค่าหมึก'],
+    inks:['จำนวนสีของแบบไม่ตรงกับหมึกที่ตั้งไว้','studio-ink-settings','ไปตั้งค่าหมึก'],
     design:['รอทีม Design ตรวจรายละเอียด','studio-design-review','ดูสถานะตรวจ'],
     profile:['รอทีม Design ยืนยันสเปกผลิต','studio-profile','ดูสเปกพื้นที่'],
     approval:['รอตรวจแบบและบันทึกการอนุมัติ','review','ไปหน้าตรวจแบบ'],
@@ -24,3 +24,4 @@ export function studioStatus(job){
   const [label,target,action]=byCode[issue?.code]??[issue?.text||'ส่งออก Artwork ได้ทันที','review','ไปหน้าตรวจแบบ'];
   return {fit,production:{tone:issue?'hold':'ok',label,target,action,issueCount:blockers.length}};
 }
+

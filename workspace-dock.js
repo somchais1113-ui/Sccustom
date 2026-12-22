@@ -2,12 +2,12 @@
 const COPY={
   th:{heading:'สร้างสรรค์งานพิมพ์',pause:'หยุดแถบเลื่อน',play:'เล่นแถบเลื่อน',workflow:'ขั้นตอนสร้าง Artwork',
     items:['อัปโหลดโลโก้','จัดวางข้อความ','โลโก้ + ข้อความ','Silkscreen','Laser Engraving','ออกแบบ Sleeve','แปลงไฟล์'],
-    steps:['เลือกสินค้า และใส่ข้อมูล','จัดวางอาร์ตเวิร์ค','เลือกสีด้ามปากกา','ตรวจแบบ / ส่งออก'],
-    compact:['สินค้า','จัดแบบ','เลือกสี','ส่งออก']},
+    steps:['เลือกสินค้า และใส่ข้อมูล','จัดวางและปรับสีอาร์ตเวิร์ค','สรุปสีและจำนวนสั่งผลิต','ตรวจแบบ / ส่งออก'],
+    compact:['สินค้า','จัดแบบ','สรุปสี','ส่งออก']},
   en:{heading:'Customize your artwork',pause:'Pause scrolling',play:'Resume scrolling',workflow:'Artwork workflow',
     items:['Upload logo','Add text','Logo + text','Silkscreen','Laser engraving','Sleeve design','File conversion'],
-    steps:['Select product & details','Place artwork','Choose barrel colours','Review & export'],
-    compact:['Product','Artwork','Colours','Export']}
+    steps:['Select product & details','Place & colour artwork','Confirm colours & quantities','Review & export'],
+    compact:['Product','Artwork','Quantities','Export']}
 };
 const SYMBOLS=['upload','text','pen','sticker','pen','bag','convert'];
 const STAGES=[1,3,2,4];
@@ -64,3 +64,4 @@ export function syncWorkspaceDock(root,{language,view,step,modal,icon,onStep}){
   root.inert=Boolean(modal);
   root.hidden=false;
 }
+
