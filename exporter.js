@@ -2,7 +2,7 @@ import {artworkCentre,photoStyle} from './pen-area.js';
 import {stickerPhoto,printSideLabel,printSide} from './sticker-photo.js?v=20261215-product-layout';
 import {artworkParts,layoutFingerprint,printableRows,printableText,textLineCount} from './print-layout.js';
 import { brandLogoForJob, documentBrandName } from './brand-logos.js?v=20261214-brand-sheet01';
-import {PRODUCT,productDisplayName,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary} from './data.js';
+import {PRODUCT,productDisplayName,activeVariants,escapeHtml,ink,variantInks,safeFilename,relFile,position,isEngraving,stickerHandlingLabel,printInkSummary,inkAssignmentStatus} from './data.js';
 import {artworkSvg} from './vector.js';
 import {artworkSheetPlan,customerProofMarkup} from './artwork-sheet.js?v=20261215-product-layout';
 import {createExportAudit,recordExportAudit,exportAuditPayload,embedSvgExportAudit,auditFileEntries} from './export-audit.js';
@@ -28,7 +28,9 @@ export function preflight(job){
   }
   if(parts.some(p=>p.kind==='text')&&textLineCount(job.textArtwork)===3)
     issues.push({level:'warn',code:'text-lines',text:'ข้อความ 3 บรรทัดอาจเล็กมาก เสี่ยงสกรีนแล้วอ่านยาก กรุณาตรวจตัวอย่างที่ขนาดจริง'});
+  if(parts.some(p=>p.asset.originalFormat==='ai'&&!p.asset.vector))issues.push({level:'block',code:'ai-preview',text:'AI ใช้ดูแบบเท่านั้น กรุณา Export SVG แบบ Outline ก่อนส่งไฟล์ผลิต'});
   const inkCheck=printInkSummary(job);
+  if(!engraving&&(![1,2].includes(job.inkCount)||inkAssignmentStatus(job).unassigned.length))issues.push({level:'block',code:'ink-mapping',text:'กำหนดสีต้นฉบับให้ครบใน Ink 1 หรือ Ink 2 ก่อนส่งออกผลิต (สูงสุด 2 สี)'});
   if(inkCheck.kind==='review')issues.push({level:'warn',code:'inks',text:inkCheck.detail});
   if(job.designReview?.status==='pending')issues.push({level:'warn',code:'design',text:'Design Review ยังไม่เสร็จ'});
   if(job.customerApproved&&job.approvalLayoutKey!==layoutFingerprint(job,PRODUCT))
@@ -93,7 +95,7 @@ export function createProductionZipFile(job){
     if(separable)group.inks.forEach((inkId,i)=>entries.push([groupId+`/SEPARATION-${i+1}-${safeFilename(ink(inkId).short)}-1to1.svg`,artworkSvg(job,exemplar,i)]));
     summary.push({group:groupId,barrelColours:group.variants.map(v=>v.en),inks:group.inks.map(id=>ink(id).name),separationsIncluded:separable});
   }
-  const manifest={system:'SCCUSTOM Smart Artwork Studio',job:job.id,revision:job.revision,customer:job.customer,model:PRODUCT.model,process:PRODUCT.printProcess,printSide:printSideLabel(job),inkCount:printInkSummary(job).count,stickerHandling:stickerHandlingLabel(job),printAreaMm:[position(job).safe.outerWidth,position(job).safe.outerHeight],artworkSizeMm:[position(job).width,position(job).height],artworkCentreFromPenMidpointMm:artworkCentre(position(job),job),safeLayout:{location:position(job).safe.locationId,profileRevision:position(job).safe.version,clearances:position(job).safe.margins,gapMm:position(job).gap},quantity:activeVariants(job).reduce((sum,v)=>sum+Number(job.variants[v.id].qty||0),0),approvalRecordedAt:job.approvedAt||null,profileVerified:position(job).safe.verified,customerApproved:!!job.customerApproved&&job.approvalLayoutKey===layoutFingerprint(job,PRODUCT),separationsIncluded:separable,inkGroups:summary,notes:preflight(job).map(i=>i.text)};
+  const manifest={system:'SCCUSTOM Smart Artwork Studio',job:job.id,revision:job.revision,customer:job.customer,model:PRODUCT.model,process:PRODUCT.printProcess,printSide:printSideLabel(job),inkCount:printInkSummary(job).count,stickerHandling:stickerHandlingLabel(job),printAreaMm:[position(job).safe.outerWidth,position(job).safe.outerHeight],artworkSizeMm:[position(job).width,position(job).height],artworkCentreFromPenMidpointMm:artworkCentre(position(job),job),safeLayout:{location:position(job).safe.locationId,profileRevision:position(job).safe.version,clearances:position(job).safe.margins,gapMm:position(job).gap},quantity:activeVariants(job).reduce((sum,v)=>sum+Number(job.variants[v.id].qty||0),0),approvalRecordedAt:job.approvedAt||null,profileVerified:position(job).safe.verified,customerApproved:!!job.customerApproved&&job.approvalLayoutKey===layoutFingerprint(job,PRODUCT),separationsIncluded:separable,sourceInkMap:isEngraving(job)?[]:inkAssignmentStatus(job).groups.map(g=>({source:g.key,ink:g.slot===null?null:g.slot+1})),inkGroups:summary,notes:preflight(job).map(i=>i.text)};
   manifest.exportAuditId=audit.auditId;
   manifest.exportedAtUtc=audit.exportedAtUtc;
   manifest.exportedAtBangkok=audit.exportedAtBangkok;
@@ -181,6 +183,7 @@ export function openPdfPrint(job,mode){
   }
   button.addEventListener('click',()=>{recordExportAudit(audit);popup.print();});
 }
+
 
 
 

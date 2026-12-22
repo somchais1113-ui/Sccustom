@@ -84,11 +84,11 @@ export async function renderDraft(plan,format='pdf',audit=null,k=SHEET_SCALE){
     group.inks.forEach((c,j)=>{const x=66+j*cell;const h=Math.min(3.8,groupH*.75);block(x,y-h,10,h,c.hex);box(x,y-h,10,h);text(c.name,x+12,y,{size:Math.min(3.5,groupH*.7),max:cell-13});});
   });
   const p=sheet.actual;
+  if(focus.contrast)block(p.x,p.y+p.bar,p.w,p.h-p.bar,'#cbd0d6');
   box(p.x,p.y,p.w,p.h);block(p.x,p.y,p.w,p.bar,'#a41624');
   text(plan.previewOnly?'ขนาดอ้างอิงสำหรับจัดวาง':format==='pdf'?'Actual Size 1:1 (ขนาดโลโก้ 1:1)':'Actual Size / ขนาดโลโก้ (mm)',105,p.y+6.3,{size:4.5,color:'#fff',align:'center',max:190});
   if(focus.art&&plan.size.width>0&&plan.size.height>0){
     const f=actualFrame(plan),s=plan.size,x=f.x+s.x,y=f.y+s.y;
-    if(focus.inks.some(c=>c.hex.toLowerCase()==='#ffffff'))block(x-.5,y-.5,s.width+1,s.height+1,'#d1d5db');
     ctx.drawImage(focus.art,f.x*k,f.y*k,f.w*k,f.h*k);
     const top=y-2;
     rule(x,top-5,.18,5);rule(x+s.width,top-5,.18,5);
@@ -152,6 +152,7 @@ export async function downloadDraftProof(job,format){
   downloadBlob(blob,name);
   recordExportAudit(audit);
 }
+
 
 
 
