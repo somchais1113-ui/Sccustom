@@ -215,3 +215,14 @@ html[data-theme="dark"] .capability-story-link{color:#ffb4ce;border-color:#a55d7
 html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradient(110deg,#34202a,#2c2029);border-color:#59404e}
 @media(max-width:760px){.barcode-tools-grid{grid-template-columns:1fr;gap:16px}.barcode-tools-page .page-hero{padding:21px}.barcode-tool-copy{padding:18px}}
 @media(max-width:900px){.topbar .rail-brand a.sc-custom-logo{display:flex}}
+/* Keep the two-line editorial headline intact at typical laptop widths. */
+.capabilities-in-workspace .capability-hero-copy{padding:clamp(26px,3.3vw,48px)}
+.capabilities-in-workspace .capability-hero h1{font-size:clamp(30px,3.25vw,52px);line-height:1.2}
+@media(min-width:1161px) and (max-height:950px){
+  .topbar .rail-brand{padding-bottom:12px}
+  .topbar .rail-brand .sc-custom-logo img{width:76px}
+  .rail-studio-name{font-size:13px;margin-top:8px}
+  .topbar .rail-section-label{padding-bottom:8px}
+  .topbar .topnav button{min-height:39px;padding-block:7px}
+  .topbar .rail-spacer{min-height:12px}
+}
