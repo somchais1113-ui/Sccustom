@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+test('public capabilities page renders all eight demo service categories without workspace navigation or session',async()=>{
+ const app={innerHTML:'',addEventListener(){}};
+ globalThis.document={baseURI:'https://example.github.io/Sccustom/?view=capabilities',querySelector:(sel)=>sel==='#app'?app:null,querySelectorAll:()=>[]};
+ globalThis.localStorage={getItem:()=>null,setItem(){}};
+ globalThis.window={location:{search:'?view=capabilities'}};
+ await import('../app.js');
+ assert.match(app.innerHTML,/เราทำอะไรได้บ้าง/);
+ for(const id of ['silkscreen','engraving','sleeve','barcode','template','carton','sticker','converter']){
+   assert.ok(app.innerHTML.includes('data-capability="'+id+'"'),id);
+ }
+ assert.doesNotMatch(app.innerHTML,/class="topbar"|data-action="profile-sign-in"|data-action="save"/);
+ assert.match(app.innerHTML,/href="\.\/"[^>]*>เริ่มใช้งาน/);
+ assert.match(app.innerHTML,/ผลผลิตจริงขึ้นอยู่กับวัสดุ/);
+});

@@ -67,3 +67,61 @@ html[data-theme="dark"] .barcode-tool-title>span{color:#ffd0d8;background:#67344
 }
 @media(min-width:1161px) and (max-width:1420px){:root{--app-rail:278px}}
 @media(max-width:760px){.topbar .topnav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-inline:4px}.topbar .topnav button{min-width:0;padding-inline:0}.topbar .topnav button[data-view="barcode"] span{font-size:9px}}
+
+/* Public capabilities catalogue. The customer can browse without starting a workspace session. */
+.entry-capabilities-link{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:12px;min-height:44px;border:1px solid #9c254b55;border-radius:12px;color:#8e1935;font-weight:750;text-decoration:none;background:#fdf9f9b0}
+.entry-capabilities-link:hover{background:#fff;border-color:#9a2137}
+html[data-theme="dark"] .entry-capabilities-link{color:#ffd6e1;background:#56303c;border-color:#bb758b}
+.rail-capabilities{text-decoration:none}
+@media(max-width:900px){.topbar .rail-capabilities{display:none}}
+.capabilities-page{min-height:100svh;background:#f6f3f3;color:#24222a}
+.capabilities-header{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1520px;margin:0 auto;padding:18px clamp(18px,3vw,46px)}
+.capabilities-header .dhas-entry-brand{color:inherit;text-decoration:none}
+.capability-start{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:11px 20px;min-height:44px;color:#fff;background:#a01936;border:1px solid #a01936;border-radius:11px;text-decoration:none;font-weight:750;white-space:nowrap}
+.capability-start:hover{background:#7e1029}
+.capability-hero{background:linear-gradient(110deg,#390e1ded,#690e21d9 58%,#390b18a1),url("./assets/dhas-entry-workspace.webp") center 58%/cover;color:#fff}
+.capability-hero>div{max-width:1520px;margin:auto;padding:clamp(44px,6vw,88px) clamp(22px,5vw,80px)}
+.capability-hero h1{font-size:clamp(34px,4.2vw,64px);line-height:1.12;letter-spacing:-.04em;margin:0 0 16px;color:#fff}
+.capability-hero p{max-width:710px;line-height:1.7;font-size:clamp(15px,1.4vw,20px);margin:0 0 27px;color:#f9e8ec}
+.capability-hero .capability-start{background:white;color:#861b35;border-color:#fff}
+.capability-content{max-width:1520px;margin:0 auto;padding:clamp(24px,4vw,56px) clamp(18px,3vw,46px) 45px}
+.capability-group{margin:0 0 42px}
+.capability-group h2,.capability-review h2{font-size:clamp(23px,2.3vw,34px);color:#29232b;margin:0 0 19px;letter-spacing:-.025em}
+.capability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.capability-card{min-width:0;border:1px solid #e2dadd;border-radius:16px;background:white;overflow:hidden;box-shadow:0 7px 25px #36132109;display:flex;flex-direction:column}
+.capability-visual{aspect-ratio:16/9;background:#e9edf0;overflow:hidden;display:grid;place-items:center}
+.capability-visual img{display:block;width:100%;height:100%;object-fit:cover}
+.capability-visual.capability-pen{background:radial-gradient(ellipse at 35% 35%,#fff,#ede2e5)}
+.capability-visual.capability-pen img{width:90%;height:auto;object-fit:contain;filter:drop-shadow(0 14px 13px #3613212b)}
+.capability-card-body{padding:20px 22px 24px}
+.capability-subtitle{font-size:12px;color:#a5203b;font-weight:750}
+.capability-card h3{font-size:22px;line-height:1.3;margin:5px 0 9px;letter-spacing:-.025em}
+.capability-card p{color:#625b64;font-size:14px;line-height:1.65;margin:0 0 15px}
+.capability-card ul{list-style:none;padding:15px 0 0;margin:0;border-top:1px solid #eee7e9;display:grid;gap:10px}
+.capability-card li{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.55}
+.capability-card li svg{flex:none;margin-top:3px;color:#a5203b}
+.capability-review{padding:24px;background:white;border:1px solid #e2dadd;border-radius:16px}
+.capability-review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.capability-review-grid>div{padding:15px;border-left:2px solid #a5203b}
+.capability-review-grid svg{color:#a5203b}
+.capability-review-grid h3{font-size:19px;margin:9px 0 6px}
+.capability-review-grid p{font-size:14px;color:#625b64;margin:0}
+.capability-production-note{display:flex;gap:8px;font-size:13px;line-height:1.7;color:#625b64;margin:22px 0}
+.capability-production-note svg{flex:none;margin-top:3px}
+.capability-end{display:flex;justify-content:center}
+html[data-theme="dark"] .capabilities-page{background:#1b161b;color:#f3eaf0}
+html[data-theme="dark"] :is(.capability-card,.capability-review){background:#292129;border-color:#493843;color:#f3eaf0}
+html[data-theme="dark"] :is(.capability-group h2,.capability-review h2,.capability-card h3){color:#f3eaf0}
+html[data-theme="dark"] :is(.capability-card p,.capability-review-grid p,.capability-production-note,.capabilities-header .dhas-entry-brand small){color:#d2c4ce}
+html[data-theme="dark"] .capability-card ul{border-color:#493843}
+html[data-theme="dark"] :is(.capability-subtitle,.capability-card li svg,.capability-review-grid svg){color:#ff9fba}
+@media(max-width:980px){.capability-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+ .capabilities-header{flex-wrap:wrap;padding:12px 16px;gap:10px}
+ .capabilities-header .dhas-entry-preferences{margin-left:auto}
+ .capabilities-header .capability-start{padding:8px 12px;font-size:13px}
+ .capability-grid,.capability-review-grid{grid-template-columns:1fr}
+ .capability-card-body{padding:17px 18px 21px}
+ .capability-group{margin-bottom:32px}
+ .capability-end .capability-start{white-space:normal;text-align:center}
+}
