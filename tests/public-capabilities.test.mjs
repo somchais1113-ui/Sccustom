@@ -6,7 +6,10 @@ test('public capabilities page renders all eight demo service categories without
  globalThis.localStorage={getItem:()=>null,setItem(){}};
  globalThis.window={location:{search:'?view=capabilities'}};
  await import('../app.js');
- assert.match(app.innerHTML,/เราทำอะไรได้บ้าง/);
+ assert.match(app.innerHTML,/บริการของเรา · เราทำอะไรได้บ้าง/);
+ assert.match(app.innerHTML,/capability-hero-image/);
+ assert.match(app.innerHTML,/capability-jump/);
+ assert.doesNotMatch(app.innerHTML,/target="_blank"/);
  for(const id of ['silkscreen','engraving','sleeve','barcode','template','carton','sticker','converter']){
    assert.ok(app.innerHTML.includes('data-capability="'+id+'"'),id);
  }

@@ -50,7 +50,22 @@ const WORKFLOW_NAMES=['เลือกสินค้า และใส่ข�
 const ENTRY_KEY='sccustom-entry-mode-v1';
 function rememberedEntry(){try{const mode=globalThis.sessionStorage?.getItem(ENTRY_KEY);return (mode==='guest'&&!googleProfile())||(mode==='google'&&googleProfile())?mode:'';}catch{return '';}}
 function setEntry(mode){try{if(mode)globalThis.sessionStorage?.setItem(ENTRY_KEY,mode);else globalThis.sessionStorage?.removeItem(ENTRY_KEY);}catch{}}
-let jobs=[],jobIndex=0,view=new URLSearchParams(window.location?.search||'').get('view')==='capabilities'?'capabilities':rememberedEntry()?'editor':'landing',step=1,previewMode='all',zoom=100,toastTimer=0;
+const ROUTE_VIEWS=new Set(['editor','barcode','dashboard','library','converter','reports','profile','help','roster','capabilities','landing']);
+function routeFromLocation(){
+  const requested=new URLSearchParams(window.location?.search||'').get('view');
+  if(requested==='capabilities'||requested==='landing')return requested;
+  return rememberedEntry()?(ROUTE_VIEWS.has(requested)?requested:'editor'):'landing';
+}
+let renderedView=null,restoringHistory=false;
+function syncRoute(){
+  if(renderedView===view)return;
+  const initial=renderedView===null;renderedView=view;
+  if(restoringHistory||!window.history||!window.location?.href)return;
+  const url=new URL(window.location.href);
+  url.searchParams.set('view',view);url.hash='';
+  if(url.href!==window.location.href)window.history[initial?'replaceState':'pushState']({view},'',url.href);
+}
+let jobs=[],jobIndex=0,view=routeFromLocation(),step=1,previewMode='all',zoom=100,toastTimer=0;
 let logoUploadPending=false,logoDragDepth=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
@@ -103,7 +118,7 @@ function inkSlot(j,i,variant='',quick=false){
     ${quick?`<div class="studio-ink-presets" role="group" aria-label="Ink ${i+1} presets">${INKS.map(c=>`<button type="button" data-action="studio-ink-preset" data-index="${i}" data-variant="${e(variant)}" data-ink="${c.id}" aria-label="Ink ${i+1}: ${e(c.name)}" title="${e(c.name)}" aria-pressed="${id===c.id}"><span style="background:${c.hex}" aria-hidden="true"></span></button>`).join('')}</div>`:''}
     ${id===CUSTOM_INK||current.custom?`<div class="custom-ink"><label>รหัส Pantone <input data-pantone-code maxlength="32" placeholder="เช่น 186 C" value="${e(current.custom?current.key:'')}"></label>
     <label>สีตัวอย่างบนจอ (HEX, ไม่บังคับ) <input data-pantone-hex maxlength="7" placeholder="#..." value="${e(current.previewHex||'')}"></label>
-    <div class="custom-ink-actions"><button type="button" class="outline-btn" data-action="save-pantone" data-index="${i}" data-variant="${e(variant)}">ใช้รหัสนี้</button><a class="pantone-finder" href="${PANTONE_FINDER}" target="_blank" rel="noopener noreferrer">เทียบสีใน Pantone Color Finder ↗</a></div>
+    <div class="custom-ink-actions"><button type="button" class="outline-btn" data-action="save-pantone" data-index="${i}" data-variant="${e(variant)}">ใช้รหัสนี้</button><a class="pantone-finder" href="${PANTONE_FINDER}" rel="noopener noreferrer">เทียบสีใน Pantone Color Finder ↗</a></div>
     <small>${current.custom&&!current.previewHex?'สีเทา = ยังไม่ได้ระบุสีตัวอย่างบนจอ · ':''}สีบนจอใช้เทียบคร่าว ๆ เท่านั้น ให้โรงงานยืนยันจากไกด์ Pantone และชิ้นงานจริง</small></div>`:''}</div>`;
 }
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
@@ -195,7 +210,7 @@ function entryPage(){
       ${account?`<div class="entry-account">${icon('user',20)}<div><small>${t('บัญชี Google ที่จดจำ','Remembered Google profile')}</small><b>${e(account.email)}</b></div></div><button type="button" class="entry-google" data-action="entry-continue">${t('เข้าใช้งานต่อ','Continue to workspace')} ${icon('arrow',18)}</button>`:''}
       <button type="button" class="entry-google" data-action="profile-sign-in" ${configured?'':'disabled'}><span class="entry-google-mark" aria-hidden="true">G</span>${account?t('เลือกบัญชี Google ใหม่','Choose another Google account'):t('เข้าสู่ระบบด้วย Google','Sign in with Google')}</button>
       <button type="button" class="entry-guest" data-action="entry-guest">${icon('user',19)} ${t('เข้าใช้งานแบบ Guest','Continue as Guest')} ${icon('arrow',17)}</button>
-      <a class="entry-capabilities-link" href="./?view=capabilities">${icon('eye',18)} ${t('เราทำอะไรได้บ้าง','Explore capabilities')} ${icon('arrow',17)}</a>
+      <a class="entry-capabilities-link" href="./?view=capabilities" data-action="go-view" data-view="capabilities">${icon('eye',18)} ${t('บริการของเรา','Our services')} ${icon('arrow',17)}</a>
       <small class="entry-note">${t('Guest ใช้เครื่องมือและบันทึกงานบนเบราว์เซอร์นี้ได้ โดยไม่ใช้บัญชี Google','Guest tools and drafts are available in this browser without a Google account.')}</small>
       ${configured?'':`<small class="entry-note">${t('ยังไม่ได้ตั้งค่า Google OAuth','Google OAuth is not configured.')}</small>`}
     </div></section>
@@ -212,18 +227,18 @@ function barcodePage(){
     ['sticker','Sticker Studio','sticker',t('จัดแผ่นสติกเกอร์ แยก Artwork และ Die-cut สำหรับงานผลิต','Lay out sticker sheets with separate artwork and die-cut.'),[['sticker.html',t('เปิดเครื่องมือ','Open tool')]]]
   ];
   return `<main class="content-page barcode-tools-page"><div class="page-hero"><div><h1>${t('สร้าง Barcode / Carton','Barcode / Carton')}</h1><p>${t('เลือกเครื่องมือสำหรับงานบาร์โค้ด ฉลาก และบรรจุภัณฑ์','Choose a tool for barcodes, labels and packaging.')}</p></div></div>
-    <div class="barcode-tools-grid">${cards.map(([ico,title,img,desc,links])=>`<article class="panel barcode-tool-card"><div class="barcode-tool-title"><span>${icon(ico,24)}</span><h2>${title}</h2></div><p>${desc}</p><img src="./assets/dhas-tools-${img}.webp" alt="${title}" loading="lazy" width="273" height="125"><div class="barcode-tool-actions">${links.map(([path,label])=>`<a href="${BARCODEZY_URL+path}" target="_blank" rel="noopener noreferrer" aria-label="${title} · ${label} (new tab)">${label} ${icon('open',16)}</a>`).join('')}</div></article>`).join('')}</div>
-    <p class="barcode-tools-note">${icon('info',18)} ${t('เครื่องมือเปิดในแท็บใหม่บน Barcodezy โดยใช้ระบบและข้อมูลเดิมของ Barcodezy ไม่ได้คัดลอกฐานข้อมูลมายังเว็บไซต์นี้','Tools open in a new Barcodezy tab using its existing workflow and stored data. No database is copied to this site.')}</p></main>`;
+    <div class="barcode-tools-grid">${cards.map(([ico,title,img,desc,links])=>`<article class="panel barcode-tool-card"><div class="barcode-tool-visual"><img src="./assets/dhas-tools-${img}.webp" alt="${title}" loading="lazy" width="640" height="360"></div><div class="barcode-tool-copy"><div class="barcode-tool-title"><span>${icon(ico,24)}</span><h2>${title}</h2></div><p>${desc}</p><div class="barcode-tool-actions">${links.map(([path,label])=>`<a href="${BARCODEZY_URL+path}" rel="noopener noreferrer" aria-label="${title} · ${label}">${label} ${icon('arrow',16)}</a>`).join('')}</div></div></article>`).join('')}</div>
+    <p class="barcode-tools-note">${icon('info',18)} ${t('เครื่องมือเชื่อมต่อกับ Barcodezy โดยใช้ระบบและข้อมูลเดิม กด Back ของเบราว์เซอร์เพื่อกลับมาที่หน้านี้ได้','Tools open in Barcodezy using its existing workflow and data. Use your browser Back button to return.')}</p></main>`;
 }
 
 
 // Public product information: only approved demo assets, no customer jobs or stored data.
-function capabilitiesPage(){
+function capabilitiesPage(inWorkspace=false){
   const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
   const groups=[
     {title:t('สินค้าสั่งทำ','Custom products'),cards:[
-      {id:'silkscreen',title:t('สกรีนโลโก้และข้อความ','Logo & text silkscreen'),sub:'Silkscreen',image:'pen-pink.webp',visual:'pen',desc:t('จัดวางแบรนด์บนด้ามปากกาและดูภาพก่อนสั่งผลิต','Place a brand on the pen barrel and preview before ordering.'),features:[t('เลือกรุ่น สีด้าม ด้านพิมพ์ และกรอบพื้นที่พิมพ์เป็นมิลลิเมตร','Choose model, barrel colour, print side and print area in mm'),t('อัปโหลดโลโก้หรือพิมพ์ข้อความ ปรับขนาด ตำแหน่ง ฟอนต์ และสีหมึก 1–2 สี','Upload artwork or type text; adjust size, position, fonts and 1–2 inks'),t('ดูภาพจำลอง ตรวจพื้นที่พิมพ์ และสร้าง Customer Proof','Preview, check print area and create customer proof')]},
-      {id:'engraving',title:t('แกะสลักชื่อและข้อความ','Personalised engraving'),sub:'Laser Engraving',image:'pen-black.webp',visual:'pen',desc:t('ทำแบบของขวัญองค์กรและงานที่ต้องเปลี่ยนชื่อหลายรายการ','Personalise corporate gifts and jobs with multiple names.'),features:[t('จัดข้อความและฟอนต์ในพื้นที่ที่กำหนด','Fit text and fonts into the defined area'),t('สร้างรายการชื่อหลายรายการและตรวจความยาว','Prepare a roster of names and check fit'),t('ดูขนาดอ้างอิงและจัดทำใบปรู๊ฟก่อนผลิต','Review reference size and prepare proof')]},
+      {id:'silkscreen',title:t('สกรีนโลโก้และข้อความ','Logo & text silkscreen'),sub:'Silkscreen',image:'products/quantum/QTM-314231/qtm_314231_pink_side_web_v002.webp',visual:'pen',desc:t('จัดวางแบรนด์บนด้ามปากกาและดูภาพก่อนสั่งผลิต','Place a brand on the pen barrel and preview before ordering.'),features:[t('เลือกรุ่น สีด้าม ด้านพิมพ์ และกรอบพื้นที่พิมพ์เป็นมิลลิเมตร','Choose model, barrel colour, print side and print area in mm'),t('อัปโหลดโลโก้หรือพิมพ์ข้อความ ปรับขนาด ตำแหน่ง ฟอนต์ และสีหมึก 1–2 สี','Upload artwork or type text; adjust size, position, fonts and 1–2 inks'),t('ดูภาพจำลอง ตรวจพื้นที่พิมพ์ และสร้าง Customer Proof','Preview, check print area and create customer proof')]},
+      {id:'engraving',title:t('แกะสลักชื่อและข้อความ','Personalised engraving'),sub:'Laser Engraving',image:'products/quantum/QTM-314231/qtm_314231_purple_side_web_v002.webp',visual:'pen',desc:t('ทำแบบของขวัญองค์กรและงานที่ต้องเปลี่ยนชื่อหลายรายการ','Personalise corporate gifts and jobs with multiple names.'),features:[t('จัดข้อความและฟอนต์ในพื้นที่ที่กำหนด','Fit text and fonts into the defined area'),t('สร้างรายการชื่อหลายรายการและตรวจความยาว','Prepare a roster of names and check fit'),t('ดูขนาดอ้างอิงและจัดทำใบปรู๊ฟก่อนผลิต','Review reference size and prepare proof')]},
       {id:'sleeve',title:t('ออกแบบปลอกสวมกล่อง','Sleeve design'),sub:'Sleeve Studio',image:'dhas-entry-workspace.webp',desc:t('เตรียมปลอกบรรจุภัณฑ์สำหรับสินค้าและชุดของขวัญ','Prepare sleeves for products and gift sets.'),features:[t('ระบุขนาดจริงและวาง Artwork บนแบบคลี่','Enter dimensions and place artwork on the dieline'),t('ดูภาพจำลอง 3D และตรวจแนวพับกับแนวตัด','Review the 3D mockup, folds and cuts'),t('ส่งออกใบปรู๊ฟ PDF และแบบคลี่ SVG ตามเงื่อนไขของระบบ','Export PDF proof and SVG dieline when ready')]}
     ]},
     {title:t('บาร์โค้ด ฉลาก และบรรจุภัณฑ์','Barcodes, labels & packaging'),cards:[
@@ -236,22 +251,35 @@ function capabilitiesPage(){
       {id:'converter',title:t('แปลงไฟล์งานผลิต','File Converter'),sub:'File Conversion',image:'converter-banner-bg.webp',desc:t('เตรียมไฟล์ให้อยู่ในรูปแบบที่เหมาะกับขั้นตอนถัดไป','Convert files into suitable formats for the next workflow.'),features:[t('PLT / HPGL → SVG, PDF หรือ PNG','PLT / HPGL → SVG, PDF or PNG'),t('SVG → PNG, JPEG, WebP; สลับรูปแบบภาพ PNG / JPEG / WebP','SVG → PNG, JPEG, WebP; convert between PNG / JPEG / WebP'),t('RAR → ZIP; รองรับหลายไฟล์ตามชนิดและขนาดที่ระบบกำหนด','RAR → ZIP; batch conversion within supported types and limits')]}
     ]}
   ];
-  const card=c=>`<article class="capability-card" data-capability="${c.id}"><div class="capability-visual${c.visual==='pen'?' capability-pen':''}"><img src="./assets/${c.image}" alt="${e(c.sub)}" loading="lazy" decoding="async"></div><div class="capability-card-body"><span class="capability-subtitle">${c.sub}</span><h3>${c.title}</h3><p>${c.desc}</p><ul>${c.features.map(f=>`<li>${icon('check',16)}<span>${f}</span></li>`).join('')}</ul></div></article>`;
-  return `<main class="capabilities-page" aria-label="${t('เราทำอะไรได้บ้าง','Capabilities')}">
-    <header class="capabilities-header"><a class="dhas-entry-brand" href="./" aria-label="DHAS Production"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></a><div class="dhas-entry-preferences"><button type="button" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}">${icon('globe',18)} ${e(currentLanguage().toUpperCase())}</button><button type="button" data-action="toggle-theme" aria-label="Switch theme">${icon(visualTheme==='dark'?'sun':'moon',20)}</button><a class="capability-start" href="./">${t('เริ่มใช้งาน','Get started')} ${icon('arrow',18)}</a></div></header>
-    <section class="capability-hero"><div><h1>${t('เราทำอะไรได้บ้าง','What can you create?')}</h1><p>${t('จากไอเดียสู่ไฟล์พร้อมตรวจแบบ — รวมเครื่องมือสำหรับสินค้าสั่งทำ ฉลาก บาร์โค้ด และบรรจุภัณฑ์ในที่เดียว','From idea to proof-ready files — discover tools for custom products, labels, barcodes and packaging.')}</p><a class="capability-start" href="./">${t('เปิด Workspace','Open workspace')} ${icon('arrow',18)}</a></div></section>
-    <div class="capability-content">${groups.map(g=>`<section class="capability-group"><h2>${g.title}</h2><div class="capability-grid">${g.cards.map(card).join('')}</div></section>`).join('')}
+  const stories={
+    silkscreen:t('สร้างของพรีเมียมที่จดจำแบรนด์ได้ง่าย ตั้งแต่งานแจก งานประชาสัมพันธ์ ไปจนถึงชุดของขวัญองค์กร','Create memorable branded products for promotions, events and corporate gifts.'),
+    engraving:t('เพิ่มความเฉพาะตัวให้สินค้าแต่ละชิ้น ด้วยชื่อหรือข้อความที่ไม่ซ้ำกัน เหมาะกับของขวัญและงานองค์กร','Personalise each item with names or messages for corporate gifting.'),
+    sleeve:t('เปลี่ยนกล่องมาตรฐานให้กลายเป็นบรรจุภัณฑ์เฉพาะแคมเปญ โดยตรวจรูปทรงและความพอดีก่อนผลิต','Turn standard boxes into campaign-ready packaging with a fit check before production.'),
+    barcode:t('ลดงานคีย์ข้อมูลซ้ำและลดความคลาดเคลื่อนในการเตรียมฉลากหลาย SKU','Reduce repetitive data entry and errors when preparing multiple SKU labels.'),
+    template:t('รักษามาตรฐานฉลากให้เหมือนกันทุก SKU และปรับเฉพาะข้อมูลที่เปลี่ยน','Keep label designs consistent while updating only changing data.'),
+    carton:t('เชื่อมงานโครงสร้างกล่องกับ Artwork ให้เห็นภาพก่อนส่งต่อฝ่ายผลิต','Connect packaging structure with artwork before handing off to production.'),
+    sticker:t('จัดพื้นที่พิมพ์เป็นระบบและเตรียมแนวตัดแยกจาก Artwork','Organise print space and keep cutting paths separate from artwork.'),
+    converter:t('เตรียมไฟล์สำหรับการตรวจแบบหรือส่งต่อฝ่ายผลิต โดยเลือกสกุลไฟล์ให้เหมาะกับงาน','Prepare files for proofing and production handoff in suitable formats.')
+  };
+  const card=c=>{
+    const target=['silkscreen','engraving','sleeve'].includes(c.id)?'editor':c.id==='converter'?'converter':'barcode';
+    return `<article class="capability-card" data-capability="${c.id}" id="service-${c.id}"><div class="capability-visual${c.visual==='pen'?' capability-pen':''}"><img src="./assets/${c.image}" alt="${e(c.sub)}" loading="lazy" decoding="async"><div class="capability-image-caption">${c.visual==='pen'?t('ภาพตัวอย่างสินค้า','Product reference'):c.id==='sleeve'?t('ภาพประกอบงานบรรจุภัณฑ์','Packaging reference'):c.sub}</div></div><div class="capability-card-body"><span class="capability-subtitle">${c.sub}</span><h3>${c.title}</h3><p class="capability-description">${c.desc}</p><p class="capability-benefit">${stories[c.id]}</p><ul>${c.features.map(f=>`<li>${icon('check',19)}<span>${f}</span></li>`).join('')}</ul><button class="capability-story-link" data-action="go-view" data-view="${inWorkspace?target:'landing'}">${t('เริ่มใช้งาน','Get started')} ${icon('arrow',18)}</button></div></article>`;
+  };
+  return `<main class="capabilities-page${inWorkspace?' capabilities-in-workspace content-page':''}" aria-label="${t('บริการของเรา','Our services')}">
+    ${inWorkspace?'':`<header class="capabilities-header"><a class="dhas-entry-brand" href="./" aria-label="DHAS Production"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></a><div class="dhas-entry-preferences"><button type="button" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}">${icon('globe',18)} ${e(currentLanguage().toUpperCase())}</button><button type="button" data-action="toggle-theme" aria-label="Switch theme">${icon(visualTheme==='dark'?'sun':'moon',20)}</button><a class="capability-start" href="./">${t('เริ่มใช้งาน','Get started')} ${icon('arrow',18)}</a></div></header>`}
+    <section class="capability-hero"><div class="capability-hero-copy"><span class="capability-hero-label">${t('บริการของเรา · เราทำอะไรได้บ้าง','Our services · What we do')}</span><h1>${t('จากไอเดียของคุณ\nสู่ชิ้นงานจริง','From your idea\nto a real product')}</h1><p>${t('ออกแบบสินค้าสั่งทำ สร้างบาร์โค้ด และเตรียมบรรจุภัณฑ์ในเวิร์กโฟลว์เดียว ตั้งแต่การจัดวางอาร์ตเวิร์คจนถึงการตรวจแบบก่อนผลิต','Design custom products, create barcodes and prepare packaging in one workflow, from artwork layout to production proof.')}</p><a class="capability-start" href="#service-silkscreen">${t('สำรวจบริการทั้งหมด','Explore our services')} ${icon('arrow',18)}</a></div><div class="capability-hero-image"><img src="./assets/dhas-entry-workspace.webp" alt="${t('พื้นที่ทำงานออกแบบบรรจุภัณฑ์','Packaging design workspace')}"></div></section>
+    <div class="capability-content"><nav class="capability-jump" aria-label="${t('หมวดบริการ','Service categories')}">${groups.map((g,i)=>`<a href="#service-group-${i}">${g.title} ${icon('arrow',16)}</a>`).join('')}</nav>${groups.map((g,i)=>`<section class="capability-group" id="service-group-${i}"><div class="capability-group-head"><h2>${g.title}</h2><span>${i===0?t('เปลี่ยนสินค้าให้เป็นเอกลักษณ์ของแบรนด์','Make every product your own'):i===1?t('จัดการข้อมูลและบรรจุภัณฑ์อย่างเป็นระบบ','Organise labels and packaging'):t('เตรียมไฟล์ก่อนเข้าสู่กระบวนการถัดไป','Prepare files for the next step')}</span></div><div class="capability-grid">${g.cards.map(card).join('')}</div></section>`).join('')}
       <section class="capability-review"><h2>${t('จากแบบจำลองสู่ไฟล์ส่งต่อ','From preview to production review')}</h2><div class="capability-review-grid"><div>${icon('bag',24)}<h3>${t('เลือกสินค้า','Product Master')}</h3><p>${t('เลือกรุ่นและสีที่มีในระบบ พร้อมสเปกพื้นที่พิมพ์อ้างอิง','Select available models and colours with reference print area.')}</p></div><div>${icon('eye',24)}<h3>${t('ตรวจแบบก่อนผลิต','Customer Proof')}</h3><p>${t('ตรวจตำแหน่ง ขนาด และสีจากภาพจำลองก่อนอนุมัติ','Review position, dimensions and colour in the preview.')}</p></div><div>${icon('download',24)}<h3>${t('เตรียมไฟล์ส่งต่อ','Production export')}</h3><p>${t('ส่งออกใบปรู๊ฟ PDF และไฟล์ผลิต SVG / ZIP เมื่อผ่านเงื่อนไข','Export PDF proof and SVG / ZIP production files when checks pass.')}</p></div></div></section>
       <p class="capability-production-note">${icon('info',18)} <span>${t('ภาพเป็นตัวอย่างเพื่อสื่อสารรูปแบบงาน ผลผลิตจริงขึ้นอยู่กับวัสดุ พื้นที่พิมพ์ สี และการตรวจสอบของโรงงาน งาน Barcode / Carton เปิดผ่าน Barcodezy และงาน Guest บันทึกในเบราว์เซอร์ที่ใช้งาน','Images illustrate possible layouts. Actual production depends on material, print area, ink and factory review. Barcode / Carton tools open in Barcodezy; guest drafts are stored in the current browser.')}</span></p>
-      <div class="capability-end"><a href="./" class="capability-start">${t('เริ่มใช้งาน Smart Artwork Studio','Start using Smart Artwork Studio')} ${icon('arrow',18)}</a></div>
+      <div class="capability-end"><a href="./" data-action="go-view" data-view="${inWorkspace?'editor':'landing'}" class="capability-start">${t('เริ่มใช้งาน Smart Artwork Studio','Start using Smart Artwork Studio')} ${icon('arrow',18)}</a></div>
     </div>
   </main>`;
 }
 
 function header(){
-  const links=[['editor','pen','สินค้าสั่งทำ'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
+  const links=[['editor','pen','สินค้าสั่งทำ'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="DHAS Production · Smart Artwork Studio"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700" decoding="async"></a></div>
+    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="DHAS Production · Smart Artwork Studio"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
@@ -262,7 +290,6 @@ function header(){
         <span class="theme-track" aria-hidden="true"><span class="theme-knob"></span></span>
       </button>
       <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
-      <a class="rail-utility rail-capabilities" href="./?view=capabilities" title="เราทำอะไรได้บ้าง" target="_blank" rel="noopener noreferrer">${icon('eye',19)} <span>เราทำอะไรได้บ้าง</span></a>
       <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
       <button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">${icon('shield',19)}<span>Admin</span>${icon('open',14)}</button>
       ${profileNav()}
@@ -1136,6 +1163,7 @@ function logoDropOverlay(){
   return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
 }
 function render(){
+  syncRoute();
   disposeSleeve();
   logoDragDepth=0;
   applyVisualTheme();
@@ -1144,15 +1172,16 @@ function render(){
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  document.documentElement?.classList?.toggle?.('entry-active',view==='landing'||view==='capabilities');
-  if(view==='landing'||view==='capabilities'){
+  const publicView=view==='landing'||(view==='capabilities'&&!rememberedEntry());
+  document.documentElement?.classList?.toggle?.('entry-active',publicView);
+  if(publicView){
     const dock=document.getElementById?.('workspace-dock');
     if(dock) dock.hidden=true;
     document.documentElement?.classList?.remove?.('workspace-dock-ready');
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
     applyUiLanguage(app);return;
   }
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   const dock=document.getElementById?.('workspace-dock');
   if(dock){
@@ -1325,7 +1354,7 @@ app.addEventListener('click',async ev=>{
     }
     if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(sleeveEditorActive())window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
+    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
     if(action==='open-roster'){
       if(!isEngraving(j))return;
       const previousProduct=PRODUCT.id;
@@ -1801,6 +1830,7 @@ app.addEventListener('pointercancel',ev=>{
 });
 function onScaleViewport(){syncPenPhotoFrames();if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
 window.addEventListener?.('resize',onScaleViewport);
+window.addEventListener?.('popstate',()=>{const next=routeFromLocation();if(next===view)return;restoringHistory=true;try{artworkPreviewOpen=false;languageDialogOpen=false;view=next;render();}finally{restoringHistory=false;}});
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
