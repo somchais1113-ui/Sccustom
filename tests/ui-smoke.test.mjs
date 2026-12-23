@@ -14,6 +14,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   globalThis.window={};
   await import('../app.js');
   assert.match(app.innerHTML,/class="dhas-entry"/);
+  assert.match(app.innerHTML,/href="\.\/\?view=capabilities"/);
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'entry-guest'}})}});
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
