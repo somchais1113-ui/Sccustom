@@ -72,8 +72,6 @@ html[data-theme="dark"] .barcode-tool-title>span{color:#ffd0d8;background:#67344
 .entry-capabilities-link{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:12px;min-height:44px;border:1px solid #9c254b55;border-radius:12px;color:#8e1935;font-weight:750;text-decoration:none;background:#fdf9f9b0}
 .entry-capabilities-link:hover{background:#fff;border-color:#9a2137}
 html[data-theme="dark"] .entry-capabilities-link{color:#ffd6e1;background:#56303c;border-color:#bb758b}
-.rail-capabilities{text-decoration:none}
-@media(max-width:900px){.topbar .rail-capabilities{display:none}}
 .capabilities-page{min-height:100svh;background:#f6f3f3;color:#24222a}
 .capabilities-header{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1520px;margin:0 auto;padding:18px clamp(18px,3vw,46px)}
 .capabilities-header .dhas-entry-brand{color:inherit;text-decoration:none}
@@ -125,3 +123,95 @@ html[data-theme="dark"] :is(.capability-subtitle,.capability-card li svg,.capabi
  .capability-group{margin-bottom:32px}
  .capability-end .capability-start{white-space:normal;text-align:center}
 }
+
+/* Services: editorial scroll narrative, in the existing workspace and public entry. */
+.rail-studio-name{display:block;text-align:center;color:#fff;font-size:14px;line-height:1.32;letter-spacing:.055em;font-weight:750;margin-top:11px}
+@media(min-width:1161px){.topbar .rail-brand{padding-bottom:18px}.topbar .topnav{gap:3px}.topbar .topnav button{min-height:42px;padding-block:9px}}
+@media(min-width:901px) and (max-width:1160px){.rail-studio-name{display:none}}
+@media(max-width:900px){
+  .topbar .rail-brand .sc-custom-logo{display:flex;align-items:center;gap:7px}
+  .rail-studio-name{margin:0;font-size:10px;text-align:left;letter-spacing:0}
+  .topbar .topnav{grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;padding-inline:3px}
+  .topbar .topnav button span{font-size:9px!important;line-height:1.15}
+  .topbar .topnav button[data-view="barcode"] span{font-size:8px!important}
+}
+@media(max-width:370px){.rail-studio-name{display:none}}
+.capabilities-in-workspace{width:100%;max-width:1760px;min-height:100vh;padding:clamp(16px,2vw,32px) clamp(15px,2.5vw,46px) 120px;overflow:hidden}
+.capability-hero{display:grid;grid-template-columns:1fr 1.06fr;background:#3e1423;border-radius:25px;overflow:hidden;min-height:340px;margin:0 auto;max-width:1520px}
+.capability-hero>div{padding:0;margin:0;max-width:none}
+.capability-hero .capability-hero-copy{padding:clamp(30px,4.5vw,66px);align-self:center}
+.capability-hero-label{display:block;color:#ffbac8;font-size:15px;font-weight:750;letter-spacing:.03em;margin:0 0 20px}
+.capability-hero h1{font-size:clamp(34px,4.1vw,64px);white-space:pre-line;letter-spacing:-.03em;line-height:1.16}
+.capability-hero p{font-size:clamp(15px,1.2vw,19px);max-width:480px;margin-bottom:25px}
+.capability-hero .capability-hero-image{position:relative;height:100%;min-height:340px}
+.capability-hero-image img{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0;object-position:57% center}
+.capability-hero-image:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#3e14234d,transparent 35%);pointer-events:none}
+.capabilities-page:not(.capabilities-in-workspace) .capability-hero{margin-inline:clamp(15px,3vw,42px)}
+.capability-content{padding:0 0 20px;margin:auto}
+.capabilities-page:not(.capabilities-in-workspace) .capability-content{padding:0 clamp(15px,4vw,60px) 40px}
+.capability-jump{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 52px;justify-content:center}
+.capability-jump a{display:flex;align-items:center;gap:10px;border:1px solid #dcd2d5;background:white;color:#702037;border-radius:100px;padding:12px 18px;font-size:14px;font-weight:700;text-decoration:none}
+.capability-jump a:hover{background:#f7e4e9;border-color:#9b2441}
+.capability-group{margin-bottom:64px;scroll-margin-top:90px}
+.capability-group-head{padding:0 0 20px;margin:0 0 24px;border-bottom:1px solid #d9cdd1}
+.capability-group-head h2{font-size:clamp(27px,2.8vw,42px);margin:0 0 5px}
+.capability-group-head span{font-size:15px;color:#74666e}
+.capability-grid{display:flex;flex-direction:column;gap:26px}
+.capability-card{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:stretch;min-height:380px;border-radius:22px;box-shadow:0 12px 36px #32101c0d;scroll-margin-top:90px}
+.capability-card:nth-child(even){grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.capability-card:nth-child(even) .capability-visual{order:2}
+.capability-card:nth-child(even) .capability-card-body{order:1}
+.capability-visual{position:relative;aspect-ratio:auto;min-height:350px;background:#e9e5e4}
+.capability-visual img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.capability-image-caption{position:absolute;bottom:15px;left:15px;padding:7px 12px;background:#fffef3e8;color:#45222e;border-radius:7px;font-size:12px;font-weight:700;box-shadow:0 3px 16px #0001}
+.capability-visual.capability-pen{background:linear-gradient(145deg,#fbf8f7,#e5d8df)}
+.capability-visual.capability-pen img{position:relative;inset:auto;width:92%;height:auto;object-fit:contain;transform:rotate(-10deg);filter:drop-shadow(4px 17px 13px #401b3133);mix-blend-mode:multiply}
+.capability-card-body{padding:clamp(25px,3.6vw,52px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.capability-subtitle{font-size:14px;letter-spacing:.02em}
+.capability-card h3{font-size:clamp(23px,2.6vw,36px);margin:8px 0 12px;line-height:1.25}
+.capability-card p{font-size:15px;line-height:1.7;margin:0 0 12px}
+.capability-card p.capability-description{font-size:clamp(16px,1.45vw,19px);color:#2d242b;font-weight:650}
+.capability-card ul{width:100%;padding-top:18px;margin:6px 0 22px;gap:12px}
+.capability-card li{font-size:15px;line-height:1.6}
+.capability-story-link{display:flex;gap:10px;align-items:center;border:0;border-bottom:1px solid #b05970;background:none;color:#9b1839;font-size:15px;font-weight:750;padding:5px 0;cursor:pointer}
+.capability-story-link:hover{color:#540c25;border-color:#540c25}
+.capability-review{padding:clamp(24px,3vw,46px);border-radius:22px}
+.capability-review-grid>div{padding:16px 20px}
+html[data-theme="dark"] .capability-jump a{background:#2a2029;border-color:#65505d;color:#ffc2d4}
+html[data-theme="dark"] .capability-group-head{border-color:#5f4654}
+html[data-theme="dark"] .capability-group-head span{color:#d2c4ce}
+html[data-theme="dark"] .capability-card p.capability-description{color:#f8eef3}
+html[data-theme="dark"] .capability-story-link{color:#ffb4ce;border-color:#a55d77}
+@media(max-width:1050px){.capability-hero h1{font-size:clamp(30px,4vw,46px)}.capability-card-body{padding:25px}.capability-visual{min-height:300px}}
+@media(max-width:760px){
+  .capabilities-in-workspace{padding:13px 12px 104px}
+  .capability-hero{grid-template-columns:1fr;border-radius:17px}
+  .capability-hero .capability-hero-copy{padding:30px 24px}
+  .capability-hero .capability-hero-image{min-height:210px}
+  .capability-jump{justify-content:flex-start;gap:7px;margin:18px 0 31px}
+  .capability-jump a{padding:9px 12px;font-size:12px}
+  .capability-group{margin-bottom:36px}
+  .capability-card,.capability-card:nth-child(even){display:flex;flex-direction:column;min-height:0;border-radius:17px}
+  .capability-card:nth-child(even) .capability-visual,.capability-card:nth-child(even) .capability-card-body{order:initial}
+  .capability-visual{aspect-ratio:16/10;min-height:0}
+  .capability-card-body{padding:24px}
+  .capability-card h3{font-size:26px}
+  .capability-review-grid{grid-template-columns:1fr}
+}
+
+/* Barcode tools: generous two-column visual catalogue instead of tiny four-up cards. */
+.barcode-tools-page .page-hero{padding:29px 32px;border:1px solid #e2d6da;border-radius:20px;background:linear-gradient(115deg,#fff,#f5e9ed);margin-bottom:24px}
+.barcode-tools-page .page-hero h1{font-size:clamp(28px,3vw,44px);margin-bottom:7px}
+.barcode-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.barcode-tool-card{display:flex;flex-direction:column;padding:0;overflow:hidden;gap:0;border-radius:20px;box-shadow:0 8px 25px #39232f0c}
+.barcode-tool-visual{width:100%;aspect-ratio:2.15;background:#e9e6e7;overflow:hidden}
+.barcode-tool-visual img{display:block;width:100%;height:100%;object-fit:cover}
+.barcode-tool-copy{display:flex;flex-direction:column;gap:13px;padding:23px 25px 25px;flex:1}
+.barcode-tool-title h2{font-size:clamp(20px,1.7vw,27px)}
+.barcode-tool-copy>p{font-size:15px;line-height:1.65;color:var(--ui-muted,#596777);margin:0;flex:1}
+.barcode-tool-actions{margin-top:4px}
+.barcode-tool-actions a{font-size:14px;min-height:48px;text-decoration:none}
+.barcode-tools-note{margin-top:26px}
+html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradient(110deg,#34202a,#2c2029);border-color:#59404e}
+@media(max-width:760px){.barcode-tools-grid{grid-template-columns:1fr;gap:16px}.barcode-tools-page .page-hero{padding:21px}.barcode-tool-copy{padding:18px}}
+@media(max-width:900px){.topbar .rail-brand a.sc-custom-logo{display:flex}}
