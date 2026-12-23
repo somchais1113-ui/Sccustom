@@ -184,11 +184,11 @@ function entryPage(){
   const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
   const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
   return `<main class="dhas-entry" aria-label="Smart Artwork Studio">
-    <header class="dhas-entry-header"><div class="dhas-entry-brand"><img src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></div>
+    <header class="dhas-entry-header"><div class="dhas-entry-brand"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></div>
       <div class="dhas-entry-preferences"><button type="button" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}">${icon('globe',18)} ${e(currentLanguage().toUpperCase())}</button><button type="button" data-action="toggle-theme" aria-label="Switch theme">${icon(visualTheme==='dark'?'sun':'moon',20)}</button></div>
     </header>
     <section class="dhas-entry-body"><div class="dhas-entry-card">
-      <img class="dhas-entry-logo" src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678">
+      <img class="dhas-entry-logo" src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700">
       <h2>Smart Artwork Studio</h2><div class="entry-accent" aria-hidden="true"></div>
       <h1>${t('ยินดีต้อนรับ','Welcome back.')}</h1>
       <p>${t('เข้าสู่ระบบด้วย Google หรือเริ่มใช้งานแบบ Guest','Sign in with Google or continue as a guest.')}</p>
@@ -218,7 +218,7 @@ function barcodePage(){
 function header(){
   const links=[['editor','pen','สินค้าสั่งทำ'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678" decoding="async"></a></div>
+    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="DHAS Production · Smart Artwork Studio"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700" decoding="async"></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>

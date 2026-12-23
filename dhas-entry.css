@@ -4,7 +4,7 @@ html.entry-active #workspace-dock{display:none!important}
 .dhas-entry{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative;color:#222327;padding:clamp(12px,2vw,36px);background:linear-gradient(100deg,#17121c32,#19151a12 65%,#17121c24),url("./assets/dhas-entry-workspace.webp") center center/cover no-repeat}
 .dhas-entry-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(16px,2.5vw,38px);border-radius:100px;background:#fdfaf5ce;backdrop-filter:blur(22px);border:1px solid #ffffffa8;box-shadow:0 7px 30px #17121c1c}
 .dhas-entry-brand{display:flex;gap:14px;align-items:center;min-width:0}
-.dhas-entry-brand img{width:42px;height:50px;object-fit:contain;flex:none}
+.dhas-entry-brand img{width:38px;height:50px;object-fit:contain;flex:none}
 .dhas-entry-brand div{display:grid;line-height:1.3}
 .dhas-entry-brand strong{font-size:clamp(15px,1.4vw,22px);letter-spacing:-.45px}
 .dhas-entry-brand small{font-size:12px;color:#59545a}
@@ -12,7 +12,7 @@ html.entry-active #workspace-dock{display:none!important}
 .dhas-entry-preferences button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffffa0;background:#fff;color:#262329;border-radius:99px;min-height:40px;min-width:40px;padding:8px 12px;font-weight:700}
 .dhas-entry-body{flex:1;display:flex;align-items:center;padding:clamp(28px,5vw,84px) 0 clamp(28px,5vw,84px) clamp(14px,10.5vw,210px)}
 .dhas-entry-card{display:flex;flex-direction:column;align-items:center;text-align:center;width:min(100%,450px);padding:clamp(26px,3vw,49px);border-radius:35px;background:linear-gradient(130deg,#fffcf3e8,#f6f0ebe0);border:1px solid #fffcf7e8;backdrop-filter:blur(28px);box-shadow:0 22px 60px #16101630}
-.dhas-entry-logo{width:60px;height:72px;object-fit:contain;margin-bottom:13px}
+.dhas-entry-logo{width:54px;height:70px;object-fit:contain;margin-bottom:13px}
 .dhas-entry-card h2{font-size:clamp(19px,1.6vw,25px);margin:0;letter-spacing:-.6px}
 .entry-accent{width:56px;height:3px;background:#941b34;border-radius:4px;margin:18px 0 22px}
 .dhas-entry-card h1{font-size:clamp(30px,3.1vw,47px);letter-spacing:-1px;line-height:1.15;margin:0 0 10px}
@@ -49,7 +49,7 @@ html[data-theme="dark"] .barcode-tool-title>span{color:#ffd0d8;background:#67344
 @media(max-width:760px){
   .dhas-entry{background-position:58% center;padding:12px}
   .dhas-entry-header{border-radius:22px;padding:10px 12px}
-  .dhas-entry-brand{gap:8px}.dhas-entry-brand img{width:32px;height:38px}
+  .dhas-entry-brand{gap:8px}.dhas-entry-brand img{width:29px;height:38px}
   .dhas-entry-brand small{font-size:10px}
   .dhas-entry-preferences button{padding:8px;min-width:37px;min-height:37px}
   .dhas-entry-body{padding:25px 0;justify-content:center}
@@ -58,5 +58,12 @@ html[data-theme="dark"] .barcode-tool-title>span{color:#ffd0d8;background:#67344
   .barcode-tools-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 }
 /* Six workspace destinations, including the new Barcode / Carton launcher. */
-@media(min-width:1021px){.topbar .topnav button span{white-space:normal;line-height:1.3}}
+/* Wide rail fits the full Barcode / Carton label on one line.
+   Retain the compact icon rail and bottom navigation at the existing breakpoints. */
+@media(min-width:1161px){
+  :root{--app-rail:286px}
+  .topbar .rail-brand{padding-bottom:23px}
+  .topbar .topnav button span{white-space:nowrap;line-height:1.3;text-align:left}
+}
+@media(min-width:1161px) and (max-width:1420px){:root{--app-rail:278px}}
 @media(max-width:760px){.topbar .topnav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-inline:4px}.topbar .topnav button{min-width:0;padding-inline:0}.topbar .topnav button[data-view="barcode"] span{font-size:9px}}
