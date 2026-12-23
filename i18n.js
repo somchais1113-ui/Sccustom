@@ -311,6 +311,8 @@ export function changeLanguage(code){
   return true;
 }
 export function translateLabel(source,code=current){
+  if(code!=='th'&&source==='สินค้าสั่งทำ')return 'Custom products';
+  if(code!=='th'&&source==='สร้าง Barcode / Carton')return 'Barcode / Carton';
   if(code==='th')return source;
   const idx=phraseIndex.get(source);
   if(idx!==undefined)return (PACKS[code]||PACKS.en)[idx]||PACKS.en[idx];
