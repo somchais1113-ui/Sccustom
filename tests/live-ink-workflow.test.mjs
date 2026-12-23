@@ -20,6 +20,7 @@ test('placement-stage colour controls update real artwork, preserve position and
   const stored=()=>JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0];
   const click=(action,dataset={},extra={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset},...extra})}});
   const change=(selector,value,dataset={})=>listeners.change({target:{matches:s=>s===selector,value,dataset}});
+  await click('entry-guest');
   await click('goto-step',{step:'3'});
   const picker=app.innerHTML.match(/class="studio-barrel-options"[\s\S]*?<\/div>/)?.[0];
   assert.ok(picker);

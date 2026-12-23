@@ -13,9 +13,11 @@ test('initial UI renders and text-editor step is interactive with event bindings
   globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window={};
   await import('../app.js');
+  assert.match(app.innerHTML,/class="dhas-entry"/);
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'entry-guest'}})}});
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
-  assert.match(app.innerHTML,/class="app-logo sc-custom-logo"[^>]+><img src="\.\/assets\/sc-custom-lockup-512.webp" alt="SC CUSTOM/);
+  assert.match(app.innerHTML,/class="app-logo sc-custom-logo"[^>]+><img src="\.\/assets\/dhas-brand-logo.png" alt="DHAS/);
   assert.match(app.innerHTML,/Create and Develop by Somchai Sompiew - SC Work/);
   assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="false"/);
   assert.match(app.innerHTML,/<div class="rail-footer" aria-label="Workspace preferences">/);

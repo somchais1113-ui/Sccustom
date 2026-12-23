@@ -1,0 +1,62 @@
+/* DHAS Creative Hub entry — reuse approved workspace photography, retain existing studio UI. */
+html.entry-active #app{padding:0!important;min-height:100svh}
+html.entry-active #workspace-dock{display:none!important}
+.dhas-entry{min-height:100svh;display:flex;flex-direction:column;isolation:isolate;position:relative;color:#222327;padding:clamp(12px,2vw,36px);background:linear-gradient(100deg,#17121c32,#19151a12 65%,#17121c24),url("./assets/dhas-entry-workspace.webp") center center/cover no-repeat}
+.dhas-entry-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(16px,2.5vw,38px);border-radius:100px;background:#fdfaf5ce;backdrop-filter:blur(22px);border:1px solid #ffffffa8;box-shadow:0 7px 30px #17121c1c}
+.dhas-entry-brand{display:flex;gap:14px;align-items:center;min-width:0}
+.dhas-entry-brand img{width:42px;height:50px;object-fit:contain;flex:none}
+.dhas-entry-brand div{display:grid;line-height:1.3}
+.dhas-entry-brand strong{font-size:clamp(15px,1.4vw,22px);letter-spacing:-.45px}
+.dhas-entry-brand small{font-size:12px;color:#59545a}
+.dhas-entry-preferences{display:flex;gap:7px;flex:none}
+.dhas-entry-preferences button{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #ffffffa0;background:#fff;color:#262329;border-radius:99px;min-height:40px;min-width:40px;padding:8px 12px;font-weight:700}
+.dhas-entry-body{flex:1;display:flex;align-items:center;padding:clamp(28px,5vw,84px) 0 clamp(28px,5vw,84px) clamp(14px,10.5vw,210px)}
+.dhas-entry-card{display:flex;flex-direction:column;align-items:center;text-align:center;width:min(100%,450px);padding:clamp(26px,3vw,49px);border-radius:35px;background:linear-gradient(130deg,#fffcf3e8,#f6f0ebe0);border:1px solid #fffcf7e8;backdrop-filter:blur(28px);box-shadow:0 22px 60px #16101630}
+.dhas-entry-logo{width:60px;height:72px;object-fit:contain;margin-bottom:13px}
+.dhas-entry-card h2{font-size:clamp(19px,1.6vw,25px);margin:0;letter-spacing:-.6px}
+.entry-accent{width:56px;height:3px;background:#941b34;border-radius:4px;margin:18px 0 22px}
+.dhas-entry-card h1{font-size:clamp(30px,3.1vw,47px);letter-spacing:-1px;line-height:1.15;margin:0 0 10px}
+.dhas-entry-card>p{font-size:14px;color:#5e565b;margin-bottom:22px}
+.entry-google,.entry-guest{display:flex;align-items:center;justify-content:center;gap:10px;min-height:53px;width:100%;border-radius:12px;padding:10px 14px;font-weight:750;margin-top:10px}
+.entry-google{background:#fff;border:1px solid #e0d8d8;color:#29252a;box-shadow:0 4px 13px #21151a0c}
+.entry-google:hover{background:#faf4f4;border-color:#a44b5b}
+.entry-google-mark{font-family:Arial,sans-serif;font-weight:bold;color:#4285f4;font-size:21px}
+.entry-guest{border:1px solid #9a2137;background:#971c34;color:#fff;box-shadow:0 4px 12px #87112625}
+.entry-guest:hover{background:#b51231}
+.entry-account{display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:12px;background:#fff;border-radius:12px;color:#302b30;border:1px solid #e0d8d8}
+.entry-account div{display:grid;min-width:0;overflow-wrap:anywhere}
+.entry-account small{color:#666;font-size:12px}
+.entry-account b{font-size:14px}
+.entry-note{font-size:12px;color:#625861;display:block;line-height:1.6;margin-top:17px}
+.dhas-entry-footer{color:white;text-shadow:0 1px 6px #000;font-size:12px;padding:0 12px 6px}
+html[data-theme="dark"] :is(.dhas-entry-header,.dhas-entry-card){color:#fff;background:#221b21e8;border-color:#ffffff38}
+html[data-theme="dark"] :is(.dhas-entry-card>p,.entry-note,.dhas-entry-brand small){color:#d2c9cf}
+.barcode-tools-page{width:100%}
+.barcode-tools-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:16px}
+.barcode-tool-card{display:flex;flex-direction:column;gap:14px;padding:19px;min-width:0}
+.barcode-tool-title{display:flex;align-items:center;gap:10px}
+.barcode-tool-title>span{color:#a01830;background:#fce9ed;border-radius:10px;padding:8px;display:grid;place-items:center;flex:none}
+.barcode-tool-title h2{margin:0;font-size:clamp(17px,1.35vw,22px);line-height:1.25}
+.barcode-tool-card>p{font-size:.9rem;line-height:1.55;color:var(--ui-muted,#596777);margin:0;flex:1}
+.barcode-tool-card>img{display:block;width:100%;height:auto;aspect-ratio:273/125;object-fit:contain;border-radius:12px;background:#e9edf2}
+.barcode-tool-actions{display:flex;gap:7px;flex-wrap:wrap}
+.barcode-tool-actions a{display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;flex:1;min-width:90px;background:linear-gradient(110deg,#d21933,#9b162f);color:#fff;border-radius:10px;padding:11px 8px;font-weight:750;font-size:.88rem;min-height:45px}
+.barcode-tool-actions a:hover{filter:brightness(1.1)}
+.barcode-tool-actions a:focus-visible{outline:3px solid #8cbcfb;outline-offset:3px}
+.barcode-tools-note{display:flex;align-items:flex-start;gap:9px;color:var(--ui-muted,#596777);font-size:.875rem;margin:20px 0 0}
+.barcode-tools-note svg{flex:none;margin-top:2px}
+html[data-theme="dark"] .barcode-tool-title>span{color:#ffd0d8;background:#673449}
+@media(max-width:760px){
+  .dhas-entry{background-position:58% center;padding:12px}
+  .dhas-entry-header{border-radius:22px;padding:10px 12px}
+  .dhas-entry-brand{gap:8px}.dhas-entry-brand img{width:32px;height:38px}
+  .dhas-entry-brand small{font-size:10px}
+  .dhas-entry-preferences button{padding:8px;min-width:37px;min-height:37px}
+  .dhas-entry-body{padding:25px 0;justify-content:center}
+  .dhas-entry-card{border-radius:26px;max-width:410px;padding:25px}
+  .topbar .topnav button span{font-size:10px;line-height:1.18}
+  .barcode-tools-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+}
+/* Six workspace destinations, including the new Barcode / Carton launcher. */
+@media(min-width:1021px){.topbar .topnav button span{white-space:normal;line-height:1.3}}
+@media(max-width:760px){.topbar .topnav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-inline:4px}.topbar .topnav button{min-width:0;padding-inline:0}.topbar .topnav button[data-view="barcode"] span{font-size:9px}}

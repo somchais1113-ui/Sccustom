@@ -5,7 +5,7 @@ import {stickerPhoto,stickerPhotoSummary,stickerPhotoMessage,prepareStickerPhoto
 import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker.js';
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
-import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261222-live-ink';
+import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261224-dhas-entry';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
 import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
@@ -47,7 +47,10 @@ const app=document.querySelector('#app');
 // Internal stage IDs stay stable for editor shortcuts.
 const WORKFLOW_STAGES=[1,3,2,4];
 const WORKFLOW_NAMES=['เลือกสินค้า และใส่ข้อมูล','จัดวางและปรับสีอาร์ตเวิร์ค','สรุปสีและจำนวนสั่งผลิต','ตรวจแบบ / ส่งออก'];
-let jobs=[],jobIndex=0,view='editor',step=1,previewMode='all',zoom=100,toastTimer=0;
+const ENTRY_KEY='sccustom-entry-mode-v1';
+function rememberedEntry(){try{const mode=globalThis.sessionStorage?.getItem(ENTRY_KEY);return (mode==='guest'&&!googleProfile())||(mode==='google'&&googleProfile())?mode:'';}catch{return '';}}
+function setEntry(mode){try{if(mode)globalThis.sessionStorage?.setItem(ENTRY_KEY,mode);else globalThis.sessionStorage?.removeItem(ENTRY_KEY);}catch{}}
+let jobs=[],jobIndex=0,view=rememberedEntry()?'editor':'landing',step=1,previewMode='all',zoom=100,toastTimer=0;
 let logoUploadPending=false,logoDragDepth=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
@@ -105,6 +108,7 @@ function inkSlot(j,i,variant='',quick=false){
 }
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
 function icon(name,size=18){const paths={
+  barcode:'<path d="M3 5v14m3-14v14m4-14v14m3-14v14m4-14v14m4-14v14"/>',
   convert:'<path d="M3 7h16m-4-4 4 4-4 4M21 17H5m4-4-4 4 4 4"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
@@ -169,17 +173,52 @@ function profileNav(){
 }
 function accountPage(){
   const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
-  return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / ACCOUNT</div><h1>โปรไฟล์</h1><p>เลือกเข้าสู่ระบบด้วย Google หรือกลับไปจัดแบบโดยไม่ต้องล็อกอิน</p></div><button type="button" class="outline-btn" data-action="go-view" data-view="editor">กลับไปจัดแบบ</button></div>
+  return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / ACCOUNT</div><h1>โปรไฟล์</h1><p>เลือกเข้าสู่ระบบด้วย Google หรือกลับไปจัดแบบโดยไม่ต้องล็อกอิน</p></div><button type="button" class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div>
   <section class="panel profile-card" aria-labelledby="profile-account-title"><h2 id="profile-account-title">บัญชี Google</h2>
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
   :`<p>ตอนนี้ใช้งานแบบ Guest</p><button type="button" class="primary-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบด้วย Google</button>
   ${configured?'':`<details open><summary>ตั้งค่า Google OAuth Client ID</summary><p>ต้องใช้ Web Client ID ที่อนุญาตให้ใช้กับโดเมน SCCUSTOM</p><label>Google OAuth Client ID <input id="profile-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button type="button" class="outline-btn" data-action="profile-save-client">บันทึก Client ID</button></details>`}`}
   <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
+function entryPage(){
+  const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
+  const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
+  return `<main class="dhas-entry" aria-label="Smart Artwork Studio">
+    <header class="dhas-entry-header"><div class="dhas-entry-brand"><img src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></div>
+      <div class="dhas-entry-preferences"><button type="button" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}">${icon('globe',18)} ${e(currentLanguage().toUpperCase())}</button><button type="button" data-action="toggle-theme" aria-label="Switch theme">${icon(visualTheme==='dark'?'sun':'moon',20)}</button></div>
+    </header>
+    <section class="dhas-entry-body"><div class="dhas-entry-card">
+      <img class="dhas-entry-logo" src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678">
+      <h2>Smart Artwork Studio</h2><div class="entry-accent" aria-hidden="true"></div>
+      <h1>${t('ยินดีต้อนรับ','Welcome back.')}</h1>
+      <p>${t('เข้าสู่ระบบด้วย Google หรือเริ่มใช้งานแบบ Guest','Sign in with Google or continue as a guest.')}</p>
+      ${account?`<div class="entry-account">${icon('user',20)}<div><small>${t('บัญชี Google ที่จดจำ','Remembered Google profile')}</small><b>${e(account.email)}</b></div></div><button type="button" class="entry-google" data-action="entry-continue">${t('เข้าใช้งานต่อ','Continue to workspace')} ${icon('arrow',18)}</button>`:''}
+      <button type="button" class="entry-google" data-action="profile-sign-in" ${configured?'':'disabled'}><span class="entry-google-mark" aria-hidden="true">G</span>${account?t('เลือกบัญชี Google ใหม่','Choose another Google account'):t('เข้าสู่ระบบด้วย Google','Sign in with Google')}</button>
+      <button type="button" class="entry-guest" data-action="entry-guest">${icon('user',19)} ${t('เข้าใช้งานแบบ Guest','Continue as Guest')} ${icon('arrow',17)}</button>
+      <small class="entry-note">${t('Guest ใช้เครื่องมือและบันทึกงานบนเบราว์เซอร์นี้ได้ โดยไม่ใช้บัญชี Google','Guest tools and drafts are available in this browser without a Google account.')}</small>
+      ${configured?'':`<small class="entry-note">${t('ยังไม่ได้ตั้งค่า Google OAuth','Google OAuth is not configured.')}</small>`}
+    </div></section>
+    <footer class="dhas-entry-footer">DHAS · Smart Artwork Studio</footer>
+  </main>`;
+}
+const BARCODEZY_URL='https://barcodezyofficial.vercel.app/';
+function barcodePage(){
+  const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
+  const cards=[
+    ['barcode','Barcode Generator','barcode',t('สร้างบาร์โค้ดเดี่ยวหรือหลายรายการจาก Excel พร้อมตรวจ Check Digit','Generate single or batch barcodes from Excel with check digit validation.'),[['barcode.html',t('สร้างใบเดียว','Single')],['barcode.html?mode=batch',t('สร้างเป็นชุด','Batch')]]],
+    ['layers','Template Studio','template',t('แก้ไขข้อความ ราคา และบาร์โค้ดบนฉลากเดิม จัดลง A4 ขนาดจริง','Edit text, price and barcodes on existing labels; lay out at actual A4 size.'),[['studio.html',t('เปิดเครื่องมือ','Open tool')]]],
+    ['bag','Carton Studio','carton',t('ออกแบบแบบคลี่กล่องตามขนาดจริง วาง Brand DNA และตรวจภาพจำลอง','Build carton dielines at actual size with brand artwork and preview.'),[['carton.html',t('เปิดเครื่องมือ','Open tool')]]],
+    ['sticker','Sticker Studio','sticker',t('จัดแผ่นสติกเกอร์ แยก Artwork และ Die-cut สำหรับงานผลิต','Lay out sticker sheets with separate artwork and die-cut.'),[['sticker.html',t('เปิดเครื่องมือ','Open tool')]]]
+  ];
+  return `<main class="content-page barcode-tools-page"><div class="page-hero"><div><h1>${t('สร้าง Barcode / Carton','Barcode / Carton')}</h1><p>${t('เลือกเครื่องมือสำหรับงานบาร์โค้ด ฉลาก และบรรจุภัณฑ์','Choose a tool for barcodes, labels and packaging.')}</p></div></div>
+    <div class="barcode-tools-grid">${cards.map(([ico,title,img,desc,links])=>`<article class="panel barcode-tool-card"><div class="barcode-tool-title"><span>${icon(ico,24)}</span><h2>${title}</h2></div><p>${desc}</p><img src="./assets/dhas-tools-${img}.webp" alt="${title}" loading="lazy" width="273" height="125"><div class="barcode-tool-actions">${links.map(([path,label])=>`<a href="${BARCODEZY_URL+path}" target="_blank" rel="noopener noreferrer" aria-label="${title} · ${label} (new tab)">${label} ${icon('open',16)}</a>`).join('')}</div></article>`).join('')}</div>
+    <p class="barcode-tools-note">${icon('info',18)} ${t('เครื่องมือเปิดในแท็บใหม่บน Barcodezy โดยใช้ระบบและข้อมูลเดิมของ Barcodezy ไม่ได้คัดลอกฐานข้อมูลมายังเว็บไซต์นี้','Tools open in a new Barcodezy tab using its existing workflow and stored data. No database is copied to this site.')}</p></main>`;
+}
+
 function header(){
-  const links=[['editor','pen','สร้าง Artwork'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
+  const links=[['editor','pen','สินค้าสั่งทำ'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/sc-custom-lockup-512.webp" alt="SC CUSTOM · Smart Artwork Studio · Version 2026" width="502" height="512" decoding="async"></a></div>
+    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="SC CUSTOM · Smart Artwork Studio"><img src="./assets/dhas-brand-logo.png" alt="DHAS" width="570" height="678" decoding="async"></a></div>
     <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
@@ -1071,7 +1110,15 @@ function render(){
     else studioPanels.delete(panel.dataset.studioDisclosure);
   });
   document.documentElement?.classList?.toggle?.('artwork-preview-open',artworkPreviewOpen&&view==='editor');
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  document.documentElement?.classList?.toggle?.('entry-active',view==='landing');
+  if(view==='landing'){
+    const dock=document.getElementById?.('workspace-dock');
+    if(dock) dock.hidden=true;
+    document.documentElement?.classList?.remove?.('workspace-dock-ready');
+    app.innerHTML=`${entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
+    applyUiLanguage(app);return;
+  }
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   const dock=document.getElementById?.('workspace-dock');
   if(dock){
@@ -1234,12 +1281,15 @@ app.addEventListener('click',async ev=>{
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
+    if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
+    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');view='editor';render();window.scrollTo?.(0,0);return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');view='editor';render();window.scrollTo?.(0,0);return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());verifiedHubRole='';roleCheckEpoch++;}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing')view='editor';}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
-    if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();render();notify('ออกจากโปรไฟล์แล้ว');return;}
+    if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){window.location.assign('./admin.html');return;}
     if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();if(sleeveEditorActive())window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
     if(action==='open-roster'){
