@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="./ai-assist.css?v=20261216-bird-30-inline-transparent">
   <link rel="stylesheet" href="./workspace-dock.css?v=20261216-dock01">
   <link rel="stylesheet" href="./converter-banner.css?v=20261216-converter-banner-live-hd">
-  <link rel="stylesheet" href="./dhas-entry.css?v=20261224-entry-motion">
+  <link rel="stylesheet" href="./dhas-entry.css?v=20261224-entry-splash-match">
   <link rel="stylesheet" href="./folder-studio.css?v=folder-v08">
   <link rel="stylesheet" href="./design-tools.css?v=20261224-add-tool">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,10 +32,10 @@
   <link rel="preload" href="./assets/dhas-designpro-logo.webp" as="image">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
-    #startup-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#ff5055 0%,#e61931 54%,#bf0d26 100%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;}
-    #startup-splash::before,#startup-splash::after{content:"";position:absolute;pointer-events:none;z-index:-1}
-    #startup-splash::before{width:clamp(340px,70vw,970px);aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 55px #ffffff07,0 0 0 115px #ffffff05;transform:rotate(-22deg) scaleY(.54);animation:startup-orbit 1.4s ease-out both}
-    #startup-splash::after{width:100%;height:180%;background:linear-gradient(115deg,transparent 38%,#ffd8d12e 49%,transparent 60%);animation:startup-glint 1.4s ease-in-out both}
+    :is(#startup-splash,.entry-motion-curtain){position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#ff5055 0%,#e61931 54%,#bf0d26 100%);color:#fff;font-family:"IBM Plex Sans Thai",Arial,sans-serif;isolation:isolate;}
+    :is(#startup-splash,.entry-motion-curtain)::before,:is(#startup-splash,.entry-motion-curtain)::after{content:"";position:absolute;pointer-events:none;z-index:-1}
+    :is(#startup-splash,.entry-motion-curtain)::before{width:clamp(340px,70vw,970px);aspect-ratio:1;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 55px #ffffff07,0 0 0 115px #ffffff05;transform:rotate(-22deg) scaleY(.54);animation:startup-orbit 1.4s ease-out both}
+    :is(#startup-splash,.entry-motion-curtain)::after{width:100%;height:180%;background:linear-gradient(115deg,transparent 38%,#ffd8d12e 49%,transparent 60%);animation:startup-glint 1.4s ease-in-out both}
     .startup-lockup{text-align:center;padding:24px;animation:startup-enter .65s cubic-bezier(.2,.7,.25,1) both}
     .startup-logo{display:block;width:min(150px,42vw,38svh);height:auto;margin:auto;filter:drop-shadow(0 10px 22px #81081755)}
     .topbar .rail-brand .sc-custom-logo{display:block;min-width:0;width:fit-content;margin-inline:auto;transform:none}
@@ -46,14 +46,14 @@
     @media(max-width:900px){.sc-custom-logo img{width:34px}}
     .startup-progress{position:relative;width:112px;height:2px;overflow:hidden;background:#ffffff25;margin:35px auto 0;border-radius:2px}
     .startup-progress::before{content:"";display:block;width:55%;height:100%;background:#f3c8b6;box-shadow:0 0 10px #f3c8b6;animation:startup-progress 1.25s ease-in-out infinite}
-    #startup-splash.startup-ready{animation:startup-exit .2s var(--startup-exit-delay,0ms) both;pointer-events:none}
+    :is(#startup-splash,.entry-motion-curtain).startup-ready{animation:startup-exit .2s var(--startup-exit-delay,0ms) both;pointer-events:none}
     @keyframes startup-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
     @keyframes startup-orbit{to{transform:rotate(-14deg) scaleY(.65)}}
     @keyframes startup-glint{from{transform:translateX(-62%)}to{transform:translateX(62%)}}
     @keyframes startup-progress{from{transform:translateX(-100%)}to{transform:translateX(220%)}}
     @keyframes startup-exit{to{opacity:0;visibility:hidden}}
     @keyframes startup-safety{to{visibility:hidden;pointer-events:none}}
-    @media(prefers-reduced-motion:reduce){#startup-splash::before,#startup-splash::after,.startup-lockup,.startup-progress::before{animation:none}#startup-splash.startup-ready{animation:startup-exit .12s both}}
+    @media(prefers-reduced-motion:reduce){:is(#startup-splash,.entry-motion-curtain)::before,:is(#startup-splash,.entry-motion-curtain)::after,.startup-lockup,.startup-progress::before{animation:none}:is(#startup-splash,.entry-motion-curtain).startup-ready{animation:startup-exit .12s both}}
     .ink-count-status{color:#425772;font-size:.875rem;line-height:1.55}
     .studio-inspector .studio-disclosure{background:#eef6ff;border-color:#a7c5e8}
     .studio-inspector .studio-disclosure summary{color:#15467f;font-size:1rem}
@@ -105,7 +105,7 @@
     setTimeout(showStartupFailure,8000);
   </script>
   <script type="importmap">{"imports":{"./data.js":"./data.js?v=20261222-raster-ink","./vector.js":"./vector.js?v=20261222-raster-ink","./generated-product-catalog.js":"./generated-product-catalog.js?v=local","./exporter.js":"./exporter.js?v=20261222-raster-ink","./exporter.js?v=20261214-brand-sheet01":"./exporter.js?v=20261222-raster-ink","./exporter.js?v=20261215-product-layout":"./exporter.js?v=20261222-raster-ink","./pen-area.js":"./pen-area.js?v=20261216-bird-30-inline","./studio-status.js":"./studio-status.js?v=20261222-live-ink","./print-layout.js":"./print-layout.js?v=20261222-raster-ink","./quality-check.js":"./quality-check.js?v=20261216-bird-30-inline","./sleeve-studio.js?v=20261215-sleeve-integrated":"./sleeve-studio.js?v=20261216-bird-30-inline","./artwork-sheet.js?v=20261215-product-layout":"./artwork-sheet.js?v=20261222-raster-ink","./draft-proof.js?v=20261215-product-layout":"./draft-proof.js?v=20261222-raster-ink","./file-drop.js?v=20261215-packaging01":"./file-drop.js?v=20261216-bird-30-inline"}}</script>
-  <script type="module" src="./app.js?v=20261224-entry-motion" onerror="showStartupFailure()"></script>
+  <script type="module" src="./app.js?v=20261224-entry-splash-match" onerror="showStartupFailure()"></script>
 </body>
 </html>
 
