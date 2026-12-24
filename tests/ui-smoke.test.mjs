@@ -16,6 +16,8 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/class="dhas-entry"/);
   assert.match(app.innerHTML,/href="\.\/\?view=capabilities"/);
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'entry-guest'}})}});
+  assert.match(app.innerHTML,/data-design-tools/);
+  await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'go-view',view:'editor'}})}});
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
   assert.match(app.innerHTML,/class="app-logo sc-custom-logo"[^>]+><img src="\.\/assets\/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO/);
