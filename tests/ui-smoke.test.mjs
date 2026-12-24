@@ -18,7 +18,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   await listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action:'entry-guest'}})}});
   assert.match(app.innerHTML,/SCCUSTOM/);
   assert.doesNotMatch(app.innerHTML,/<a class="app-logo"[^>]*>[\s\S]*?<i><\/i><\/a>/);
-  assert.match(app.innerHTML,/class="app-logo sc-custom-logo"[^>]+><img src="\.\/assets\/dhas-production-logo.webp" alt="DHAS Production/);
+  assert.match(app.innerHTML,/class="app-logo sc-custom-logo"[^>]+><img src="\.\/assets\/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO/);
   assert.match(app.innerHTML,/Create and Develop by Somchai Sompiew - SC Work/);
   assert.match(app.innerHTML,/data-action="toggle-theme"[^>]*aria-pressed="false"/);
   assert.match(app.innerHTML,/<div class="rail-footer" aria-label="Workspace preferences">/);
