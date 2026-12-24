@@ -5,7 +5,7 @@ export const tools=[
  ['barcode','Barcode Generator','Barcode & Label','barcode',ROOT+'barcode.html','สร้างบาร์โค้ดเดี่ยวหรือหลายรายการจากข้อมูล Excel','Generate single or batch barcodes from Excel.','#d8eafb','#235f9d'],
  ['template','Template Studio','Barcode & Label','layers',ROOT+'studio.html','แก้ไขข้อความ ราคา และบาร์โค้ดบนฉลาก จัดวาง A4 ขนาดจริง','Update label text, prices and barcodes; lay out at actual A4 size.','#fce3cf','#a45130'],
  ['sticker','Sticker Studio','Packaging','sticker',ROOT+'sticker.html','จัดแผ่นสติกเกอร์ แยก Artwork และ Die-cut สำหรับงานผลิต','Arrange sticker sheets, artwork and die-cut.','#d2f2e8','#197561'],
- ['converter','File Converter','Utilities','convert','converter','แปลงและจัดการไฟล์งานออกแบบตามรูปแบบที่รองรับ','Convert and manage supported design file formats.','#fff1c0','#8c6214'],
+ ['converter','File Converter','Utilities','convert','https://pornra.github.io/Resize-picture-','แปลงและจัดการไฟล์งานออกแบบตามรูปแบบที่รองรับ','Convert and manage supported design file formats.','#fff1c0','#8c6214'],
  ['qr','QR Code Studio','Barcode & Label','barcode','qr','สร้าง QR Code จากลิงก์หรือข้อความ ส่งออก PNG และ SVG','Create QR codes from links or text, export PNG and SVG.','#e4e1f7','#6050a1'],
  ['image','Background Remover / Image Enhancer','Utilities','image','image','ลบพื้นหลังสีเรียบ ปรับความคมชัด สี และขยายภาพ','Remove solid backgrounds, adjust and upscale images.','#d3edf2','#246c81'],
  ['mockup','3D Mockup Studio','Packaging','bag','https://mockup-3d-box-studio.pages.dev/','สร้างภาพจำลองสินค้าและบรรจุภัณฑ์ในรูปแบบ 3D','Create 3D product and packaging mockups.','#d8eee3','#367c65']
