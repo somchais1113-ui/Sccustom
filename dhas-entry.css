@@ -298,3 +298,9 @@ html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradien
 .capabilities-page :is(.capability-jump a,.capability-start){transition:translate .25s,box-shadow .25s,filter .25s}
 @media(hover:hover) and (pointer:fine){.capabilities-page .capability-card:hover .capability-visual img{scale:1.03}.capabilities-page :is(.capability-jump a,.capability-start,.capability-story-link):hover svg{translate:4px 0}.capabilities-page .capability-jump a:hover{translate:0 -2px;box-shadow:0 5px 14px #66152c18}.capabilities-page .capability-start:hover{filter:brightness(.95);box-shadow:0 6px 16px #66152c28}}
 }
+
+.entry-motion-curtain{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;background:linear-gradient(135deg,#ff253d 0%,#b30b30 52%,#570c25 100%);color:#fff;transform:translateY(101%);pointer-events:auto}
+.entry-motion-brand{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.entry-motion-brand img{width:clamp(64px,12vw,110px);height:auto;object-fit:contain;filter:drop-shadow(0 8px 20px #43091d55)}
+.entry-motion-brand strong{font-size:clamp(22px,4vw,36px);letter-spacing:.04em}.entry-motion-brand span{font-size:11px;letter-spacing:.22em}
+@media(prefers-reduced-motion:no-preference){.entry-motion-brand{animation:entry-brand-reveal .55s .2s cubic-bezier(.22,1,.36,1) both}@keyframes entry-brand-reveal{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}}

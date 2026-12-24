@@ -1189,6 +1189,24 @@ app.addEventListener('submit',async ev=>{
 function logoDropOverlay(){
   return `<div class="logo-drop-overlay" data-logo-drop-overlay aria-hidden="true"><div class="logo-drop-orbit"><span></span><span></span><span class="logo-drop-mark">${icon('upload',48)}</span></div><strong>วางไฟล์โลโก้ได้เลย</strong><p>SVG · PNG · JPG · WebP</p></div>`;
 }
+let entryMotionBusy=false;
+async function enterWorkspace(){
+ if(entryMotionBusy)return;
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(reduced||!document.body||!Element.prototype.animate){view='home';render();window.scrollTo?.(0,0);return;}
+ entryMotionBusy=true;
+ const overlay=document.createElement('div');overlay.className='entry-motion-curtain';overlay.setAttribute('aria-hidden','true');
+ overlay.innerHTML='<div class="entry-motion-brand"><img src="./assets/dhas-designpro-logo.webp" alt=""><strong>DHAS DESIGNPRO</strong><span>SMART ARTWORK STUDIO</span></div>';
+ document.body.append(overlay);
+ const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
+ const play=(frames,options)=>overlay.animate(frames,options).finished.catch(()=>{});
+ try{
+ await play([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:450,easing:'cubic-bezier(.76,0,.24,1)',fill:'forwards'});
+ view='home';render();window.scrollTo?.(0,0);
+ await new Promise(resolve=>setTimeout(resolve,180));
+ await play([{transform:'translateY(0)'},{transform:'translateY(-101%)'}],{duration:450,easing:'cubic-bezier(.76,0,.24,1)',fill:'forwards'});
+ }finally{overlay.remove();document.body.style.overflow=previousOverflow;entryMotionBusy=false;}
+}
 function render(){
   capabilityObserver?.disconnect();
   syncRoute();
@@ -1380,11 +1398,12 @@ app.addEventListener('click',async ev=>{
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
-    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');view='home';render();window.scrollTo?.(0,0);return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');view='home';render();window.scrollTo?.(0,0);return;}
+    if(entryMotionBusy)return;
+    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');await enterWorkspace();return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing')view='home';}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
     if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
