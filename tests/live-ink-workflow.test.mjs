@@ -21,6 +21,8 @@ test('placement-stage colour controls update real artwork, preserve position and
   const click=(action,dataset={},extra={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset},...extra})}});
   const change=(selector,value,dataset={})=>listeners.change({target:{matches:s=>s===selector,value,dataset}});
   await click('entry-guest');
+  assert.match(app.innerHTML,/data-design-tools/);
+  await click('go-view',{view:'editor'});
   await click('goto-step',{step:'3'});
   const picker=app.innerHTML.match(/class="studio-barrel-options"[\s\S]*?<\/div>/)?.[0];
   assert.ok(picker);

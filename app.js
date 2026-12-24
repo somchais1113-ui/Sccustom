@@ -1,3 +1,5 @@
+import {designToolsPage,bindDesignTools} from './design-tools.js';
+import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
 import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
 import {penQuality,qualityPanel,updateQualityPanel,sampleBarrel} from './quality-check.js';
@@ -51,11 +53,11 @@ const WORKFLOW_NAMES=['เลือกสินค้า และใส่ข�
 const ENTRY_KEY='sccustom-entry-mode-v1';
 function rememberedEntry(){try{const mode=globalThis.sessionStorage?.getItem(ENTRY_KEY);return (mode==='guest'&&!googleProfile())||(mode==='google'&&googleProfile())?mode:'';}catch{return '';}}
 function setEntry(mode){try{if(mode)globalThis.sessionStorage?.setItem(ENTRY_KEY,mode);else globalThis.sessionStorage?.removeItem(ENTRY_KEY);}catch{}}
-const ROUTE_VIEWS=new Set(['editor','barcode','dashboard','library','converter','reports','profile','help','roster','capabilities','landing']);
+const ROUTE_VIEWS=new Set(['home','qr','image','editor','barcode','dashboard','library','converter','reports','profile','help','roster','capabilities','landing']);
 function routeFromLocation(){
   const requested=new URLSearchParams(window.location?.search||'').get('view');
   if(requested==='capabilities'||requested==='landing')return requested;
-  return rememberedEntry()?(ROUTE_VIEWS.has(requested)?requested:'editor'):'landing';
+  return rememberedEntry()?(ROUTE_VIEWS.has(requested)?requested:'home'):'landing';
 }
 let renderedView=null,restoringHistory=false;
 function syncRoute(){
@@ -124,6 +126,8 @@ function inkSlot(j,i,variant='',quick=false){
 }
 function pill(text,kind='neutral'){return `<span class="pill pill-${kind}">${e(text)}</span>`;}
 function icon(name,size=18){const paths={
+  home:'<path d="m3 10 9-8 9 8v11h-6v-7H9v7H3z"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
   barcode:'<path d="M3 5v14m3-14v14m4-14v14m3-14v14m4-14v14m4-14v14"/>',
   convert:'<path d="M3 7h16m-4-4 4 4-4 4M21 17H5m4-4-4 4 4 4"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
@@ -278,9 +282,9 @@ function capabilitiesPage(inWorkspace=false){
 }
 
 function header(){
-  const links=[['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
+  const links=[['home','home',currentLanguage()==='th'?'หน้าแรก':'Home'],['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
-    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="DHAS DESIGNPRO · Smart Artwork Studio"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
+    <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="home" title="DHAS DESIGNPRO · Smart Artwork Studio"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-footer" aria-label="Workspace preferences">
@@ -1185,10 +1189,10 @@ function render(){
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
     applyUiLanguage(app);return;
   }
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='home'?designToolsPage(currentLanguage(),icon,googleProfile()?'Google':'Guest'):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   const dock=document.getElementById?.('workspace-dock');
-  if(dock&&folderEditorActive()){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
+  if(dock&&(folderEditorActive()||['home','qr','image'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
   else if(dock){
     syncWorkspaceDock(dock,{language:currentLanguage(),view,step,modal:languageDialogOpen||artworkPreviewOpen,icon,onStep:next=>{
       const returning=view!=='editor';
@@ -1201,6 +1205,8 @@ function render(){
   const allColourToggle=app.querySelector?.('#select-all-variants');
   if(allColourToggle){const count=activeVariants(job()).length;allColourToggle.indeterminate=count>0&&count<PRODUCT.variants.length;}
   if(view==='editor'&&step===3&&!otherEditorActive())updateLineMeasurements();
+  if(view==='home')bindDesignTools(app.querySelector?.('[data-design-tools]'),currentLanguage(),icon);
+  if(['qr','image'].includes(view))void bindUtility(app.querySelector?.('[data-utility]'),currentLanguage());
   if(view==='converter')bindConverter(app.querySelector?.('[data-file-converter]'));
   if(folderEditorActive())initFolder(app.querySelector?.('[data-folder-workspace]'),job(),persist,icon);
   if(sleeveEditorActive())initSleeve(app.querySelector?.('[data-sleeve-workspace]'),job(),persist);
@@ -1327,6 +1333,7 @@ app.addEventListener('toggle',ev=>{
   bubble.textContent=CHANG_BIRD_GREETINGS[lastChangBirdGreeting];
 },true);
 // Play the landing pose on pointer exit without creating timers that outlive a render.
+window.addEventListener?.('keydown',ev=>{if(view==='home'&&ev.key==='/'&&!ev.ctrlKey&&!ev.metaKey&&!ev.target?.matches?.('input,textarea,[contenteditable]')&&!languageDialogOpen){ev.preventDefault();app.querySelector?.('.dt-search input')?.focus();}});
 app.addEventListener('pointerover',ev=>{
   if(ev.pointerType==='touch')return;
   const trigger=ev.target.closest?.('.ai-assist-trigger');
@@ -1351,11 +1358,11 @@ app.addEventListener('click',async ev=>{
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
-    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');view='editor';render();window.scrollTo?.(0,0);return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');view='editor';render();window.scrollTo?.(0,0);return;}
+    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');view='home';render();window.scrollTo?.(0,0);return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');view='home';render();window.scrollTo?.(0,0);return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing')view='editor';}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing')view='home';}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
     if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}

@@ -12,6 +12,8 @@ test('services use the primary rail and same-tab routes with browser history',as
  await import('../app.js');
  const click=async(action,view)=>callbacks.click({preventDefault(){},target:{closest:()=>({dataset:{action,view}})}});
  await click('entry-guest');
+ assert.match(location.search,/view=home/);
+ assert.equal((app.innerHTML.match(/class="dt-card"/g)||[]).length,8);
  assert.match(app.innerHTML,/class="rail-studio-name">Smart Artwork<br>Studio/);
  assert.match(app.innerHTML,/สินค้าสั่งทำ Customize/);
  assert.doesNotMatch(app.innerHTML,/class="rail-section-label">WORKSPACE/);
