@@ -1,7 +1,7 @@
 const ROOT='https://barcodezyofficial.vercel.app/';
 export const tools=[
  ['customize','Customize Studio','Customize','pen','editor','ออกแบบสินค้าสั่งทำ วางโลโก้และข้อความบนด้ามปากกา','Customize products, logos and text on pen barrels.','#f9d7e0','#b63057'],
- ['carton','Carton Studio','Packaging','bag',ROOT+'carton.html','สร้างแบบคลี่กล่องและออกแบบบรรจุภัณฑ์','Create carton dielines and packaging artwork.','#e6daf9','#7746b5'],
+ ['carton','Carton Studio','Packaging','bag','https://carton-studio.pages.dev/','สร้างแบบคลี่กล่องและออกแบบบรรจุภัณฑ์','Create carton dielines and packaging artwork.','#e6daf9','#7746b5'],
  ['barcode','Barcode Generator','Barcode & Label','barcode',ROOT+'barcode.html','สร้างบาร์โค้ดเดี่ยวหรือหลายรายการจากข้อมูล Excel','Generate single or batch barcodes from Excel.','#d8eafb','#235f9d'],
  ['template','Template Studio','Barcode & Label','layers',ROOT+'studio.html','แก้ไขข้อความ ราคา และบาร์โค้ดบนฉลาก จัดวาง A4 ขนาดจริง','Update label text, prices and barcodes; lay out at actual A4 size.','#fce3cf','#a45130'],
  ['sticker','Sticker Studio','Packaging','sticker',ROOT+'sticker.html','จัดแผ่นสติกเกอร์ แยก Artwork และ Die-cut สำหรับงานผลิต','Arrange sticker sheets, artwork and die-cut.','#d2f2e8','#197561'],
