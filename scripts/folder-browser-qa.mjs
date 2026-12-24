@@ -1,4 +1,4 @@
-/* Run against local static server: npm install --no-save --package-lock=false playwright@1.51.1
+/* Run against local static server: npm install --no-save --package-lock=false playwright@1.58.2
    npx playwright install chromium; node scripts/folder-browser-qa.mjs */
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';

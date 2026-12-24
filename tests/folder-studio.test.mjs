@@ -27,7 +27,7 @@ test('ZIP contains exact original bytes and rejects missing or modified source',
  const d=newFolder(),original=new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'],{type:'image/svg+xml'}),bytes=new Uint8Array(await original.arrayBuffer()),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
  d.art.outside=[{assetId:hash,id:'1',name:'customer.svg',format:'svg',x:0,y:0,w:100,h:100,rotation:0,full:false}];
  const p=await folderPackage(d,{},async()=>({original,preview:original}));
- assert.equal(p.blob.type,'application/zip');const source=p.files.find(f=>f[0].startsWith('originals/'));assert.deepEqual(source[1],bytes);assert.ok(p.files.some(f=>f[0]==='inside-technical-dieline.svg'));assert.ok(p.files.some(f=>f[0]==='README.txt'&&f[1].includes('NOT PRESS READY')));
+ assert.equal(p.blob.type,'application/zip');const source=p.files.find(f=>f[0].startsWith('originals/'));assert.deepEqual(source[1],bytes);assert.ok(p.files.some(f=>f[0]==='inside-technical-dieline.svg'));const layout=p.files.find(f=>f[0]==='outside-source-layout-REVIEW.svg');assert.ok(layout);assert.match(layout[1],/width="491mm"/);assert.ok(layout[1].includes(btoa(String.fromCharCode(...bytes))));assert.doesNotMatch(layout[1],/#26345f/);assert.ok(p.files.some(f=>f[0]==='README.txt'&&f[1].includes('NOT PRESS READY')));
  await assert.rejects(folderPackage(d,{},async()=>null),/ต้นฉบับ/);await assert.rejects(folderPackage(d,{},async()=>({original:new Blob(['x']),preview:original})),/SHA-256/);
 });
 test('import sanitizes malicious and invalid state; app uses isolated folder module',async()=>{
