@@ -1196,15 +1196,15 @@ async function enterWorkspace(){
  if(reduced||!document.body||!Element.prototype.animate){view='home';render();window.scrollTo?.(0,0);return;}
  entryMotionBusy=true;
  const overlay=document.createElement('div');overlay.className='entry-motion-curtain';overlay.setAttribute('aria-hidden','true');
- overlay.innerHTML='<div class="entry-motion-brand"><img src="./assets/dhas-designpro-logo.webp" alt=""><strong>DHAS DESIGNPRO</strong><span>SMART ARTWORK STUDIO</span></div>';
+ overlay.innerHTML='<div class="startup-lockup"><img class="startup-logo" src="./assets/dhas-designpro-logo.webp" alt="" width="528" height="720"><div class="startup-progress"></div></div>';
  document.body.append(overlay);
  const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
  const play=(frames,options)=>overlay.animate(frames,options).finished.catch(()=>{});
  try{
- await play([{transform:'translateY(101%)'},{transform:'translateY(0)'}],{duration:450,easing:'cubic-bezier(.76,0,.24,1)',fill:'forwards'});
+ await play([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out',fill:'forwards'});
  view='home';render();window.scrollTo?.(0,0);
- await new Promise(resolve=>setTimeout(resolve,180));
- await play([{transform:'translateY(0)'},{transform:'translateY(-101%)'}],{duration:450,easing:'cubic-bezier(.76,0,.24,1)',fill:'forwards'});
+ await new Promise(resolve=>setTimeout(resolve,650));
+ await play([{opacity:1},{opacity:0}],{duration:300,easing:'ease-in-out',fill:'forwards'});
  }finally{overlay.remove();document.body.style.overflow=previousOverflow;entryMotionBusy=false;}
 }
 function render(){
