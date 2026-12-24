@@ -277,10 +277,9 @@ function capabilitiesPage(inWorkspace=false){
 }
 
 function header(){
-  const links=[['editor','pen','สินค้าสั่งทำ'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
+  const links=[['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="editor" title="DHAS Production · Smart Artwork Studio"><img src="./assets/dhas-production-logo.webp" alt="DHAS Production" width="534" height="700" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
-    <div class="rail-section-label">WORKSPACE</div>
     <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${icon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-footer" aria-label="Workspace preferences">

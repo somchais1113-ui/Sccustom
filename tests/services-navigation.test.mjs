@@ -13,6 +13,8 @@ test('services use the primary rail and same-tab routes with browser history',as
  const click=async(action,view)=>callbacks.click({preventDefault(){},target:{closest:()=>({dataset:{action,view}})}});
  await click('entry-guest');
  assert.match(app.innerHTML,/class="rail-studio-name">Smart Artwork<br>Studio/);
+ assert.match(app.innerHTML,/สินค้าสั่งทำ Customize/);
+ assert.doesNotMatch(app.innerHTML,/class="rail-section-label">WORKSPACE/);
  assert.match(app.innerHTML,/<nav class="topnav"[\s\S]*data-view="capabilities"[\s\S]*บริการของเรา[\s\S]*<\/nav>/);
  assert.doesNotMatch(app.innerHTML,/rail-capabilities/);
  await click('go-view','barcode');
