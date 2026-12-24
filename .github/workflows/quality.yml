@@ -29,3 +29,25 @@ jobs:
         run: npm run check
       - name: Run unit and UI smoke tests
         run: npm test
+  folder-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Install browser QA tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Test folder UI and actual downloads
+        run: |
+          python3 -m http.server 8765 > /tmp/folder-server.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node scripts/folder-browser-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: folder-browser-qa
+          path: folder-qa/
+          if-no-files-found: ignore
