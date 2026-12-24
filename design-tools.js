@@ -36,7 +36,13 @@ export function bindDesignTools(root,language,icon){
  if(!root)return;
  const input=root.querySelector('input'),grid=root.querySelector('.dt-grid'),th=language==='th';
  input.value=state.query;
- const refresh=()=>{grid.dataset.mode=state.mode;grid.innerHTML=cards(th,icon);root.querySelectorAll('[data-dt-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dtCategory===state.category)));root.querySelectorAll('[data-dt-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dtMode===state.mode)));};
+ let observer;
+ if(typeof IntersectionObserver==='function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  observer=new IntersectionObserver(entries=>{for(const entry of entries){if(!root.isConnected){observer.disconnect();return;}if(entry.isIntersecting){entry.target.classList.add('dt-revealed');observer.unobserve(entry.target);}}},{threshold:0.12});
+  grid.querySelectorAll('.dt-card').forEach((card,i)=>{card.style.setProperty('--dt-delay',`${(i%3)*65}ms`);observer.observe(card);});
+ }
+
+ const refresh=()=>{observer?.disconnect();grid.dataset.mode=state.mode;grid.innerHTML=cards(th,icon);root.querySelectorAll('[data-dt-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dtCategory===state.category)));root.querySelectorAll('[data-dt-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dtMode===state.mode)));};
  input.addEventListener('input',()=>{state.query=input.value;refresh();});
  root.addEventListener('click',ev=>{
  const f=ev.target.closest('[data-dt-favorite]'),c=ev.target.closest('[data-dt-category]'),m=ev.target.closest('[data-dt-mode]');
