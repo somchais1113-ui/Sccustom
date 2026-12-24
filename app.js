@@ -1,3 +1,4 @@
+import {mountPrivacy} from './privacy-consent.js?v=1';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
@@ -1226,10 +1227,11 @@ function render(){
     if(dock) dock.hidden=true;
     document.documentElement?.classList?.remove?.('workspace-dock-ready');
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
-    applyUiLanguage(app);if(view==='capabilities')bindCapabilityMotion();return;
+    applyUiLanguage(app);mountPrivacy(currentLanguage(),true);if(view==='capabilities')bindCapabilityMotion();return;
   }
   app.innerHTML=`${header()}${view==='home'?designToolsPage(currentLanguage(),icon,googleProfile()?'Google':'Guest'):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
+  mountPrivacy(currentLanguage(),false);
   const dock=document.getElementById?.('workspace-dock');
   if(dock&&(folderEditorActive()||['home','qr','image'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
   else if(dock){
