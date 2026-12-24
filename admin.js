@@ -9,8 +9,10 @@ function reset(){epoch++;token='';actor=null;el('admin-access-dot').classList.re
 function rpc(action,payload={}){if(!token||!client)throw Error('กรุณาเข้าสู่ระบบ Google');return client.request(action,token,payload);}
 function cell(row,text){const td=document.createElement('td');if(text!==undefined)td.textContent=text;row.append(td);return td;}
 function draw(){const body=el('members');body.replaceChildren();el('count').textContent=members.length+' สมาชิก';
-  for(const member of members){const row=document.createElement('tr'),identity=cell(row),name=document.createElement('b'),email=document.createElement('small');
+  const q=el('member-search').value.trim().toLowerCase();
+  for(const member of members.filter(m=>[m.displayName,m.email,m.employeeId,m.department].some(v=>String(v||'').toLowerCase().includes(q)))){const row=document.createElement('tr'),identity=cell(row),name=document.createElement('b'),email=document.createElement('small');
     name.textContent=member.displayName||member.email;email.textContent=member.email;identity.append(name,email);
+    const employee=cell(row),id=document.createElement('b'),dept=document.createElement('small');id.textContent=member.employeeId||'—';dept.textContent=member.department||'—';employee.append(id,dept);
     for(const [value,kind] of [[member.role,''],[member.status,member.status==='active'?'active':'disabled']]){const span=document.createElement('span');span.className='tag '+kind;span.textContent=value;cell(row).append(span);}
     const action=cell(row);
     if(member.protected){action.textContent=member.owner?'Owner':'Protected';}
@@ -26,6 +28,7 @@ async function onCredential(response){reset();const current=epoch;token=typeof r
   catch(error){if(current!==epoch)return;clearHubCredential();reset();status(error.message,true);}
 }
 el('sign-out').addEventListener('click',()=>{reset();signOutProfile();window.google?.accounts?.id?.disableAutoSelect();status('ออกจากระบบแล้ว');});
+el('member-search').addEventListener('input',draw);
 el('add').addEventListener('click',()=>openEditor(null));
 el('cancel').addEventListener('click',()=>{if(!busy)el('editor').hidden=true;});
 el('member-form').addEventListener('submit',async event=>{event.preventDefault();if(!writeEnabled||busy||actor?.role!=='Admin')return;const current=epoch;setBusy(true);
