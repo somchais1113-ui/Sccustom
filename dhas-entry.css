@@ -283,3 +283,18 @@ html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradien
   .topbar .rail-studio-name{font-size:18px;margin-top:10px}
   .topbar .topnav button{min-height:35px;padding-block:5px}
 }
+
+/* Services V2: scoped motion, visible without JS, reduced-motion safe. */
+@media(prefers-reduced-motion:no-preference){
+@keyframes cap-enter-v2{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cap-hero-v2{from{transform:scale(1.05)}to{transform:scale(1)}}
+.capabilities-page .capability-hero-copy>*{animation:cap-enter-v2 .7s cubic-bezier(.22,1,.36,1) both}
+.capabilities-page .capability-hero-copy>h1{animation-delay:.1s}.capabilities-page .capability-hero-copy>p{animation-delay:.2s}.capabilities-page .capability-hero-copy>a{animation-delay:.3s}
+.capabilities-page .capability-hero-image{overflow:hidden}.capabilities-page .capability-hero-image img{animation:cap-hero-v2 .9s cubic-bezier(.22,1,.36,1) both}
+.capabilities-page .cap-motion-pending{opacity:0;translate:0 24px;transition:opacity .7s cubic-bezier(.22,1,.36,1) var(--cap-delay,0ms),translate .7s cubic-bezier(.22,1,.36,1) var(--cap-delay,0ms)}
+.capabilities-page .cap-motion-pending.cap-motion-visible,.capabilities-page .cap-motion-pending:focus-within{opacity:1;translate:0 0}
+.capabilities-page .capability-visual{overflow:hidden}.capabilities-page .capability-visual img{transition:scale .5s cubic-bezier(.22,1,.36,1)}
+.capabilities-page :is(.capability-jump a,.capability-start,.capability-story-link) svg{transition:translate .25s ease}
+.capabilities-page :is(.capability-jump a,.capability-start){transition:translate .25s,box-shadow .25s,filter .25s}
+@media(hover:hover) and (pointer:fine){.capabilities-page .capability-card:hover .capability-visual img{scale:1.03}.capabilities-page :is(.capability-jump a,.capability-start,.capability-story-link):hover svg{translate:4px 0}.capabilities-page .capability-jump a:hover{translate:0 -2px;box-shadow:0 5px 14px #66152c18}.capabilities-page .capability-start:hover{filter:brightness(.95);box-shadow:0 6px 16px #66152c28}}
+}
