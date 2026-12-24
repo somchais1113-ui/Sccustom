@@ -39,3 +39,16 @@ html[data-theme=dark] .utility-panel{background:#28242e;border-color:#4d4351;col
 @media(max-width:1080px){.dt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.utility-layout{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}}
 @media(max-width:760px){.topbar .topnav{grid-template-columns:repeat(4,minmax(0,1fr))!important}.dt-main{padding:20px 13px}.dt-brand span{display:none}.dt-top{padding:10px 13px}.dt-grid{gap:10px}.dt-card{border-radius:14px;padding:5px}.dt-link>img{border-radius:10px}.dt-copy{padding:10px 5px;gap:6px}.dt-icon{display:none}.dt-arrow{display:none}.dt-favorite{width:33px;height:33px;right:10px;top:10px}.dt-heading,.dt-search{width:100%}.dt-toolbar{margin-block:15px}.dt-filters{gap:5px}.dt-filters button{padding:7px 10px;font-size:12px}.utility-layout{grid-template-columns:1fr}.utility-preview{min-height:240px}}
 @media(max-width:390px){.dt-grid:not([data-mode=list]){grid-template-columns:1fr}.dt-copy h2{font-size:19px}}
+
+/* Services scroll reveal: progressive enhancement, no layout changes. */
+@keyframes dt-reveal { from { opacity:0; translate:0 18px; } to { opacity:1; translate:0 0; } }
+@keyframes dt-image-reveal { from { scale:.97; } to { scale:1; } }
+@media (prefers-reduced-motion:no-preference) {
+ .dt-page .dt-heading h1 { animation:dt-reveal .6s ease-out both; }
+ .dt-page .dt-heading p { animation:dt-reveal .45s ease-out both; }
+ .dt-page .dt-card.dt-revealed { animation:dt-reveal .55s cubic-bezier(.2,.7,.2,1) var(--dt-delay,0ms) both; }
+ .dt-page .dt-card.dt-revealed .dt-link>img { animation:dt-image-reveal .7s ease-out var(--dt-delay,0ms) both; }
+ .dt-page .dt-card { transition:box-shadow .2s,transform .2s; }
+ @media (hover:hover) and (pointer:fine) { .dt-page .dt-card:hover { transform:translateY(-3px); } }
+ .dt-page .dt-card:focus-within,.dt-page .dt-card:focus-within .dt-link>img { animation:none; }
+}
