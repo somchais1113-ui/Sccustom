@@ -256,24 +256,30 @@ html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradien
 }
 @media(prefers-reduced-motion:reduce){.dhas-entry::before{animation:none;transform:none}}
 
-/* Match the larger two-line brand lockup and clean navigation in the reference. */
+/* Reference lockup: one centered axis for the original logo and both wordmark lines. */
 @media(min-width:1161px){
-  .topbar .rail-brand{padding:0 8px clamp(36px,6vh,74px)}
-  .topbar .rail-brand .sc-custom-logo img{width:94px}
-  .topbar .rail-studio-name{font-size:clamp(20px,1.5vw,23px);line-height:1.35;letter-spacing:.045em;margin-top:14px;font-weight:750}
+  .topbar .rail-brand{padding:0 8px clamp(20px,3.5vh,42px)}
+  .topbar .rail-brand a.sc-custom-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:100%;gap:0;text-align:center}
+  .topbar .rail-brand .sc-custom-logo img{width:106px;height:auto;max-width:100%;margin-inline:auto;flex:none}
+  .topbar .rail-studio-name{font-size:25px;line-height:1.36;letter-spacing:.055em;margin-top:16px;font-weight:750;white-space:nowrap;text-align:center}
   .topbar .topnav{gap:3px}
   .topbar .topnav button{min-height:44px;padding:9px 14px}
   .topbar .topnav button[data-view="editor"] span{font-size:clamp(13px,1.05vw,15px)}
 }
 @media(min-width:1161px) and (max-height:950px){
-  .topbar .rail-brand{padding-bottom:24px}
-  .topbar .rail-brand .sc-custom-logo img{width:82px}
-  .topbar .rail-studio-name{font-size:19px;margin-top:10px}
+  .topbar .rail-brand{padding-bottom:12px}
+  .topbar .rail-brand .sc-custom-logo img{width:104px}
+  .topbar .rail-studio-name{font-size:24px;margin-top:14px}
   .topbar .topnav button{min-height:38px;padding-block:7px}
 }
+@media(min-width:1161px) and (max-height:850px){
+  .topbar .rail-brand{padding-bottom:12px}
+  .topbar .rail-brand .sc-custom-logo img{width:88px}
+  .topbar .rail-studio-name{font-size:21px;margin-top:11px}
+}
 @media(min-width:1161px) and (max-height:790px){
-  .topbar .rail-brand{padding-bottom:18px}
-  .topbar .rail-brand .sc-custom-logo img{width:71px}
-  .topbar .rail-studio-name{font-size:17px;margin-top:7px}
+  .topbar .rail-brand{padding-bottom:12px}
+  .topbar .rail-brand .sc-custom-logo img{width:76px}
+  .topbar .rail-studio-name{font-size:18px;margin-top:10px}
   .topbar .topnav button{min-height:35px;padding-block:5px}
 }
