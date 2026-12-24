@@ -52,3 +52,23 @@ html[data-theme=dark] .utility-panel{background:#28242e;border-color:#4d4351;col
  @media (hover:hover) and (pointer:fine) { .dt-page .dt-card:hover { transform:translateY(-3px); } }
  .dt-page .dt-card:focus-within,.dt-page .dt-card:focus-within .dt-link>img { animation:none; }
 }
+
+.dt-top-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dt-page .dt-add{background:linear-gradient(110deg,#ff233c,#b50b30);color:white;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 4px 12px #b50b3025}
+.dt-page .dt-add:hover{filter:brightness(1.06)}
+.dt-add-dialog{width:min(620px,calc(100vw - 24px));max-height:90dvh;overflow:auto;border:1px solid #ddd;border-radius:24px;padding:0;background:Canvas;color:CanvasText;box-shadow:0 24px 80px #0004}
+.dt-add-dialog::backdrop{background:#24101b66;backdrop-filter:blur(5px)}
+.dt-add-form{padding:clamp(16px,4vw,32px);display:grid;gap:15px}
+.dt-add-form header,.dt-add-form footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dt-add-form h2,.dt-add-form p{margin:0}.dt-add-form header button{font-size:26px;border:0;background:none;color:inherit;cursor:pointer}
+.dt-add-form label{display:grid;gap:7px;font-weight:600;min-width:0}
+.dt-add-form input:not([type=radio]),.dt-add-form select,.dt-add-form textarea{width:100%;box-sizing:border-box;border:1px solid #aaa6;border-radius:12px;padding:12px;font:inherit;background:Canvas;color:CanvasText}
+.dt-add-form :focus-visible{outline:2px solid #c82043;outline-offset:2px}
+.dt-form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dt-add-form fieldset{border:0;padding:0;margin:0;min-width:0}.dt-add-form legend{font-weight:700;margin-bottom:8px}
+.dt-cover-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.dt-cover-options label{position:relative;cursor:pointer}.dt-cover-options input{position:absolute;opacity:0}.dt-cover-options img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:2px solid transparent;box-sizing:border-box}
+.dt-cover-options input:checked+img,.dt-cover-options input:focus-visible+img{border-color:#d71940}
+.dt-add-form footer{justify-content:flex-end}.dt-add-form footer button:not(.dt-add){border:1px solid #aaa6;background:Canvas;color:CanvasText;border-radius:12px;padding:12px 18px;font:inherit;cursor:pointer}
+.dt-add-error{color:#d71940}.dt-developer{display:block;margin-top:4px}
+@media(max-width:480px){.dt-top-actions{gap:6px}.dt-page .dt-add{padding:9px 12px}.dt-form-row{grid-template-columns:1fr}}
