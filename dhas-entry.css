@@ -304,3 +304,5 @@ html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradien
 .entry-motion-brand img{width:clamp(64px,12vw,110px);height:auto;object-fit:contain;filter:drop-shadow(0 8px 20px #43091d55)}
 .entry-motion-brand strong{font-size:clamp(22px,4vw,36px);letter-spacing:.04em}.entry-motion-brand span{font-size:11px;letter-spacing:.22em}
 @media(prefers-reduced-motion:no-preference){.entry-motion-brand{animation:entry-brand-reveal .55s .2s cubic-bezier(.22,1,.36,1) both}@keyframes entry-brand-reveal{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}}
+
+.entry-motion-curtain{transform:none;opacity:0;z-index:2147483646!important;background:radial-gradient(ellipse at 48% 45%,#ff5055 0%,#e61931 54%,#bf0d26 100%)!important}
