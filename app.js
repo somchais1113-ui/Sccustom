@@ -16,6 +16,7 @@ import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './co
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast,rasterLogoAsset,rasterLogoMode,RASTER_LOGO_MODES} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
+import {folderWorkspace,initFolder,disposeFolder,cleanFolderDraft} from './folder-studio.js?v=folder-v08';
 import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
 import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';
@@ -333,7 +334,7 @@ function birdGuideMarkup(j){
   </div>`;
 }
 function refreshBirdGuide(){
-  if(view!=='editor'||sleeveEditorActive())return;
+  if(view!=='editor'||otherEditorActive())return;
   const bubble=app.querySelector?.('[data-chang-bird-guide]');
   if(!bubble)return;
   const text=bubble.querySelector('[data-chang-bird-tip]'),guide=currentBirdGuide();
@@ -433,7 +434,7 @@ function areaPosition(j){
   return 'Artwork '+p.width.toFixed(2)+' × '+p.height.toFixed(2)+' mm · X '+(length/2+c.x).toFixed(2)+' mm จากปลายหัวปากกา · Y '+c.y.toFixed(2)+' mm จากแนวกลาง'+(PRODUCT.previewOnly&&!PRODUCT.lengthSource?' · ความยาวอ้างอิง':'');
 }
 function refreshAutoArea(save=true){
-  if(view!=='editor'||sleeveEditorActive())return;
+  if(view!=='editor'||otherEditorActive())return;
   const j=job(),p=position(j),v=activeVariants(j).find(v=>v.id===j.selectedVariant)||activeVariants(j)[0];
   if(!v)return;
   const photo=document.querySelector('.pen-side-figure[data-pen-side="'+printSide(j)+'"] .pen-photo')||
@@ -985,15 +986,17 @@ function proofStep(){
 function bottomActions(){return `<div class="bottom-controls"><button class="outline-btn" data-action="prev-step">${icon('back',17)} ย้อนกลับ</button><div class="autosave">${icon('save',15)} บันทึกเฉพาะเบราว์เซอร์นี้ · ไม่ได้แชร์ข้ามเครื่อง</div><button type="button" class="outline-btn backup-job-btn" data-action="backup-current-job">${icon('download',15)} สำรอง Project JSON</button><button class="primary-btn" data-action="next-step">${step<4?'ถัดไป · '+WORKFLOW_NAMES[WORKFLOW_STAGES.indexOf(step)+1]:'กลับไปแก้ไข Artwork'} ${icon('arrow',18)}</button></div>`;}
 function editorFooter(){return `<footer class="legal-inline">ระบบ Pilot: ตำแหน่งโลโก้ในภาพเป็นภาพจำลอง ต้องตรวจความถูกต้องของ Product Master, ตัวสินค้า และไฟล์เวกเตอร์ก่อนใช้ผลิตจริง<small class="sc-custom-credit">Create and Develop by Somchai Sompiew - SC Work</small></footer>`;}
 function sleeveEditorActive(){return view==='editor'&&job().artworkType==='sleeve';}
+function folderEditorActive(){return view==='editor'&&job().artworkType==='folder';}
+function otherEditorActive(){return sleeveEditorActive()||folderEditorActive();}
 function artworkMethodPicker(j){
-  const method=j.artworkType==='sleeve'?'Sleeve':productionMethod(j);
-  const options=[...PRODUCTION_METHODS.map(value=>({value,label:value})),{value:'Sleeve',label:'ปลอกสวมกล่อง'}];
+  const method=j.artworkType==='folder'?'Folder':j.artworkType==='sleeve'?'Sleeve':productionMethod(j);
+  const options=[...PRODUCTION_METHODS.map(value=>({value,label:value})),{value:'Sleeve',label:'ปลอกสวมกล่อง'},{value:'Folder',label:'แฟ้มสั่งทำ (Custom Folder)'}];
   return `<label class="artwork-method-picker"><span>ประเภทงาน</span>${select(options,method,'id="production-method" data-production-method="1"')}</label>`;
 }
-function editor(){if(sleeveEditorActive())return sleeveWorkspace(job(),icon,artworkMethodPicker(job()));if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
+function editor(){if(folderEditorActive())return folderWorkspace(job(),icon,artworkMethodPicker(job()));if(sleeveEditorActive())return sleeveWorkspace(job(),icon,artworkMethodPicker(job()));if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
 function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
 <div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card"><small>Draft</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>Sales-side record</span></div><div class="stat-card"><small>Product Masters</small><strong>${productCatalog().length}</strong><span>${CATALOG_BRANDS.length} แบรนด์ที่รองรับ</span></div></div>
-<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${j.artworkType==='sleeve'?'ปลอกสวมกล่อง':e(productDisplayName(j.productSpec||PRODUCT))}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
+<div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${j.artworkType==='folder'?'แฟ้มสั่งทำ':j.artworkType==='sleeve'?'ปลอกสวมกล่อง':e(productDisplayName(j.productSpec||PRODUCT))}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
 <section class="panel workspace-save-notice" aria-label="Job storage and backup">
   <div class="save-notice-icon">${icon('save',21)}</div>
   <div><h3>งานที่เห็นอยู่ถูกบันทึกในเบราว์เซอร์เครื่องนี้</h3>
@@ -1120,6 +1123,7 @@ function validateImportedJob(obj,retainId=false){
   copy.savedLogo=cleanArtworkAsset(copy.savedLogo);
   copy.savedTextOutline=cleanArtworkAsset(copy.savedTextOutline);
   if(copy.sleeveArtwork)copy.sleeveArtwork=cleanSleeveDraft(copy.sleeveArtwork);
+  if(copy.folderArtwork)copy.folderArtwork=cleanFolderDraft(copy.folderArtwork);
   if(copy.productSpec){const p=copy.productSpec;if(!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm)||+p.printWidthMm<=0||+p.printHeightMm<=0)throw Error('Product Spec ไม่ถูกต้อง');}
   return {...newJob(),...copy,productSpec:copy.productSpec??null,id:retainId?copy.id:newJob().id,status:retainId?copy.status:'Draft',customerApproved:retainId?copy.customerApproved:false,approvedAt:retainId?copy.approvedAt:null,ackNotes:retainId?copy.ackNotes:false};
 }
@@ -1164,6 +1168,7 @@ function logoDropOverlay(){
 function render(){
   syncRoute();
   disposeSleeve();
+  disposeFolder();
   logoDragDepth=0;
   applyVisualTheme();
   document.querySelectorAll('[data-studio-disclosure]').forEach(panel=>{
@@ -1180,10 +1185,11 @@ function render(){
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
     applyUiLanguage(app);return;
   }
-  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   const dock=document.getElementById?.('workspace-dock');
-  if(dock){
+  if(dock&&folderEditorActive()){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
+  else if(dock){
     syncWorkspaceDock(dock,{language:currentLanguage(),view,step,modal:languageDialogOpen||artworkPreviewOpen,icon,onStep:next=>{
       const returning=view!=='editor';
       if(returning){view='editor';artworkPreviewOpen=false;render();window.scrollTo?.({top:0,behavior:'instant'});}
@@ -1194,8 +1200,9 @@ function render(){
   syncPenPhotoFrames();refreshAutoArea();
   const allColourToggle=app.querySelector?.('#select-all-variants');
   if(allColourToggle){const count=activeVariants(job()).length;allColourToggle.indeterminate=count>0&&count<PRODUCT.variants.length;}
-  if(view==='editor'&&step===3&&!sleeveEditorActive())updateLineMeasurements();
+  if(view==='editor'&&step===3&&!otherEditorActive())updateLineMeasurements();
   if(view==='converter')bindConverter(app.querySelector?.('[data-file-converter]'));
+  if(folderEditorActive())initFolder(app.querySelector?.('[data-folder-workspace]'),job(),persist,icon);
   if(sleeveEditorActive())initSleeve(app.querySelector?.('[data-sleeve-workspace]'),job(),persist);
   const currentJob=job();
   const previews=[...app.querySelectorAll?.('[data-sheet-preview]')||[]];
@@ -1549,7 +1556,7 @@ app.addEventListener('input',ev=>{
     updateLive();return;
   }
 });
-function logoDropAllowed(){return view==='editor'&&step===3&&!sleeveEditorActive()&&artworkMode(job())!=='text'&&!artworkPreviewOpen&&!languageDialogOpen;}
+function logoDropAllowed(){return view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'&&!artworkPreviewOpen&&!languageDialogOpen;}
 function hasFileDrag(ev){return Array.from(ev.dataTransfer?.types||[]).includes('Files');}
 function showLogoDrop(active){
   document.querySelector('[data-logo-drop-overlay]')?.classList.toggle('is-active',active);
@@ -1646,6 +1653,7 @@ app.addEventListener('change',async ev=>{
       if([400,500,700].includes(+t.value)){editRoster(j,'weight',+t.value);render();}return;
     }
     if(t.matches('[data-production-method]')){
+      if(t.value==='Folder'){j.artworkType='folder';step=1;artworkPreviewOpen=false;pendingBrand='';persist();render();window.scrollTo?.(0,0);return;}
       if(t.value==='Sleeve'){
         j.artworkType='sleeve';step=1;artworkPreviewOpen=false;
         const brand=BRANDS.find(entry=>entry.name===pendingBrand);
@@ -1653,7 +1661,7 @@ app.addEventListener('change',async ev=>{
         render();window.scrollTo?.(0,0);return;
       }
       if(!PRODUCTION_METHODS.includes(t.value))return;
-      const wasSleeve=j.artworkType==='sleeve';
+      const wasSleeve=j.artworkType==='sleeve'||j.artworkType==='folder';
       if(wasSleeve){j.artworkType='pen';step=1;}
       if(setProductionMethod(j,t.value)){normalizePlacement(j);afterCritical();}
       else if(wasSleeve){persist();render();}
