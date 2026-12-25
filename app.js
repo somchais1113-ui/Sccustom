@@ -1,6 +1,6 @@
-import {executiveDashboard,reportDates,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-pilot-01';
-import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU} from './analytics-client.js?v=analytics-pilot-01';
-import {mountPrivacy} from './privacy-consent.js?v=20261225-entry-inline';
+import {executiveDashboard,reportDates,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-rollout-02';
+import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-rollout-02';
+import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
@@ -1476,6 +1476,14 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='executive-check-identity'){
+      if(!adminAccess()||view!=='reports')return;
+      btn.disabled=true;
+      try{const result=await checkAnalyticsIdentity();if(view==='reports'&&adminAccess())notify(result.verified?'ยืนยันบัญชี Google สำเร็จ · '+(result.enabled?'พร้อมเก็บสถิติตามขอบเขต':'ยังปิดเก็บสถิติสำหรับบัญชีนี้'):'ไม่สามารถยืนยันบัญชีได้',!result.verified);}
+      catch(error){if(view==='reports'&&adminAccess())notify('ตรวจสอบบัญชีไม่สำเร็จ: '+error.message,true);}
+      finally{btn.disabled=false;}
+      return;
+    }
     if(action==='executive-refresh'){void refreshExecutiveReport();return;}
     if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
     if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
