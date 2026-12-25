@@ -3,6 +3,23 @@ export function reportDates(now=new Date()){
   const day=new Date(now.getTime()+7*3600000).toISOString().slice(0,10);
   return {from:day.slice(0,7)+'-01',to:day,bu:'',brand:'',user:''};
 }
+// Calendar presets translate to the same authoritative date-range API (ICT).
+const MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+export function reportPeriod(year,month){
+ const y=Number(year),m=month==='all'?0:Number(month);
+ if(!Number.isInteger(y)||y<2000||y>2100||!Number.isInteger(m)||m<0||m>12||(!m&&month!=='all'))return null;
+ if(m===0)return {from:`${y}-01-01`,to:`${y}-12-31`};
+ const prefix=`${y}-${String(m).padStart(2,'0')}`;
+ return {from:prefix+'-01',to:prefix+'-'+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,'0')};
+}
+export function reportPeriodSelection(from,to,now=new Date()){
+ const today=new Date(now.getTime()+7*3600000).toISOString().slice(0,10),year=String(from||today).slice(0,4);
+ const full=reportPeriod(year,'all');
+ if(full&&full.from===from&&full.to===to)return {year,month:'all'};
+ const month=String(Number(String(from||today).slice(5,7))),range=reportPeriod(year,month);
+ if(range&&range.from===from&&(range.to===to||(to===today&&today.slice(0,7)===from.slice(0,7))))return {year,month};
+ return {year:/^\d{4}$/.test(year)?year:today.slice(0,4),month:'custom'};
+}
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const number=n=>Number(n||0).toLocaleString('en-US');
 const minutes=n=>n==null?'—':number(Math.round(n/60))+' นาที';
@@ -16,8 +33,14 @@ export function executiveDashboard(data,filters,status='idle',error=''){
   const t=data?.totals||{},ready=status==='ready'&&data,card=(name,value,hint,cls)=>'<article class="exec-stat '+cls+'"><small>'+name+'</small><strong>'+esc(ready?value:'—')+'</strong><span>'+hint+'</span></article>';
   const options=(values,key,name)=>'<label>'+name+'<select name="'+key+'">'+option('',filters[key],'ทั้งหมด')+(values||[]).map(v=>typeof v==='string'?option(v,filters[key]):option(v.key,filters[key],v.name)).join('')+'</select></label>';
   const report=ready?data:null;
+  const preset=reportPeriodSelection(filters.from,filters.to);
+  const currentYear=Number(reportDates().to.slice(0,4));
+  const years=[...new Set([currentYear+1,currentYear,currentYear-1,currentYear-2,currentYear-3,Number(preset.year),...(data?.availableYears||[]).map(Number)])].filter(y=>Number.isInteger(y)&&y>=2000&&y<=2100).sort((a,b)=>b-a);
+  const yearOptions=years.map(y=>option(String(y),preset.year,String(y))).join('');
+  const monthOptions=option('all',preset.month,'ทั้งปี')+MONTHS.map((name,i)=>option(String(i+1),preset.month,name)).join('')+option('custom',preset.month,'กำหนดช่วงเอง');
   let html='<main class="content-page executive-page" data-executive-dashboard><header class="exec-heading"><div><div class="eyebrow">WORKFLOW ANALYTICS / CENTRAL HUB</div><h1>Executive Dashboard</h1><p>ภาพรวมการใช้งานจริงและผลงานของทีม · เฉพาะบัญชีบริษัทที่ยืนยันแล้ว</p></div><div class="exec-actions"><button type="button" class="outline-btn" data-action="executive-check-identity">ตรวจสอบบัญชีสำหรับสถิติ</button><button type="button" class="outline-btn" data-action="executive-refresh">อัปเดตข้อมูล</button><button type="button" class="outline-btn" data-action="executive-csv" '+(ready?'':'disabled')+'>Export CSV</button><button type="button" class="outline-btn" data-action="executive-xlsx" '+(ready?'':'disabled')+'>Excel (.xlsx)</button><button type="button" class="outline-btn" data-action="executive-print" '+(ready?'':'disabled')+'>Print / PDF</button></div></header>';
-  html+='<form class="exec-filter panel" id="executive-filter"><label>เริ่มต้น<input name="from" type="date" value="'+esc(filters.from)+'" required></label><label>สิ้นสุด<input name="to" type="date" value="'+esc(filters.to)+'" required></label>'+options(data?.availableBUs,'bu','BU')+options(data?.availableBrands,'brand','แบรนด์')+options(data?.availableUsers,'user','ผู้ใช้งาน')+'<button class="primary-btn" type="submit">แสดงผล</button></form>';
+  html+='<form class="exec-filter panel exec-period-filter" id="executive-filter"><div class="exec-filter-caption"><strong>ช่วงรายงาน</strong><span>เลือกปี/เดือน หรือระบุวันที่เอง แล้วกดแสดงผล</span></div><div class="exec-period-row"><label>ปี (ค.ศ.)<select name="year" aria-label="ปี">'+yearOptions+'</select></label><label>เดือน<select name="month" aria-label="เดือน">'+monthOptions+'</select></label><label>เริ่มต้น<input name="from" type="date" value="'+esc(filters.from)+'" required></label><label>สิ้นสุด<input name="to" type="date" value="'+esc(filters.to)+'" required></label></div><div class="exec-dimension-row">'+options(data?.availableBUs,'bu','BU')+options(data?.availableBrands,'brand','แบรนด์')+options(data?.availableUsers,'user','ผู้ใช้งาน')+'<button class="primary-btn" type="submit">แสดงผล</button></div></form>';
+  html+='<p class="exec-period-summary" aria-label="ช่วงข้อมูลที่แสดง">ช่วงข้อมูล: '+esc((report?.from||filters.from)||'—')+' ถึง '+esc((report?.to||filters.to)||'—')+' · เวลาไทย (ICT)</p>';
   if(status==='loading')html+='<div class="exec-message" role="status">กำลังเรียกข้อมูลจาก Central Hub…</div>';
   else if(status==='error')html+='<div class="exec-message exec-warning" role="alert">ยังไม่สามารถโหลดข้อมูลกลางได้: '+esc(error)+' · ไม่ใช้ข้อมูลในเบราว์เซอร์แทนตัวเลของค์กร</div>';
   else if(!ready)html+='<div class="exec-message" role="status">เลือกช่วงเวลาเพื่อเรียกข้อมูลกลาง</div>';
