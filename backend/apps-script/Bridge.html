@@ -13,28 +13,32 @@
       'use strict';
       // Injected by the server's Apps Script Properties. Do not change targetOrigin to '*'.
       var trustedParent = <?!= parentOriginJson ?>;
+      var trustedParents = [trustedParent, 'https://sccustom.vercel.app'].filter(function (origin, index, origins) {
+        return origins.indexOf(origin) === index;
+      });
       var protocol = 'sccustom.hub.v1';
       if (window.top === window) return;
-      function reply(message) {
-        window.top.postMessage(Object.assign({channel:protocol}, message), trustedParent);
+      function reply(message, origin) {
+        window.top.postMessage(Object.assign({channel:protocol}, message), origin);
       }
       window.addEventListener('message', function (event) {
-        if (event.source !== window.top || event.origin !== trustedParent) return;
+        if (event.source !== window.top || trustedParents.indexOf(event.origin) === -1) return;
+        var origin = event.origin;
         var msg = event.data;
         if (!msg || msg.channel !== protocol || msg.type !== 'request' ||
             typeof msg.id !== 'string' || !/^[0-9a-f-]{16,64}$/.test(msg.id) ||
             typeof msg.action !== 'string' || msg.action.length > 40 ||
             typeof msg.idToken !== 'string' || msg.idToken.length > 4096) return;
         google.script.run
-          .withSuccessHandler(function (result) { reply({type:'response',id:msg.id,result:result}); })
+          .withSuccessHandler(function (result) { reply({type:'response',id:msg.id,result:result}, origin); })
           .withFailureHandler(function () {
             reply({type:'response',id:msg.id,result:{
               ok:false,error:{code:'BRIDGE_ERROR',message:'Backend request failed'}
-            }});
+            }}, origin);
           })
           .hubRpc({action:msg.action,idToken:msg.idToken,payload:msg.payload || {}});
       }, false);
-      reply({type:'ready'});
+      trustedParents.forEach(function (origin) { reply({type:'ready'}, origin); });
     }());
   </script>
 </body>
