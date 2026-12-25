@@ -1,6 +1,6 @@
 // Nonblocking operational events for the existing Apps Script API.
 // No customer identity, artwork bytes, text content, keystrokes or tracking cookie.
-import {createHubClient} from './hub-client.js?v=analytics-rollout-02';
+import {createHubClient} from './hub-client.js?v=analytics-demo-100';
 import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
 import {googleProfile,restoreHubCredential,restoreProfileCredential} from './profile-auth.js?v=analytics-pilot-01';
 import {analyticsAllowed} from './privacy-consent.js?v=analytics-rollout-02';
@@ -58,10 +58,10 @@ export async function flushAnalytics(){
     // Network failures retain only bounded, current-session data for the next action.
   }finally{client?.close();running=false;}
 }
-export async function loadAnalyticsReport({from,to,bu='',brand='',user=''}){
+export async function loadAnalyticsReport({from,to,bu='',brand='',user=''},demo=false){
   const token=restoreHubCredential();if(!token)throw Error('ต้องยืนยันสิทธิ์ Admin / Owner ก่อนเปิดรายงาน');
   const client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl,timeoutMs:18000});
-  try{return await client.request('analytics.summary',token,{from,to,bu,brand,user});}finally{client.close();}
+  try{return await client.request(demo?'analytics.demo':'analytics.summary',token,{from,to,bu,brand,user});}finally{client.close();}
 }
 
 export async function saveReportBU(email,bu){
