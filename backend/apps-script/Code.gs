@@ -657,16 +657,22 @@ function analyticsDemoSource_(now){
   var bus=['DEMO BU • Writing','DEMO BU • Art','DEMO BU • Office','DEMO BU • Export'];
   var brands=['DEMO Quantum','DEMO Master Art','DEMO Elephant','DEMO Kioku','DEMO Elfen'];
   var users=Array.from({length:10},function(_,i){var n=String(i+1).padStart(2,'0');return {email:'demo-'+n+'@example.invalid',name:'DEMO User '+n,department:'DEMO Team '+(i%3+1),bu:bus[i%4]};});
-  var rows=[],seq=0;
+  var rows=[],seq=0,exportIndex=0;
+  // Weighted deterministic distribution makes comparisons meaningful, while keeping
+  // all 100 jobs synthetic and reproducible. No real employee, customer or SKU data.
+  function weightedIndex(weights,index){
+    var sum=0;for(var k=0;k<weights.length;k++){sum+=weights[k];if(index<sum)return k;}return weights.length-1;
+  }
+  var userWeights=[17,14,12,11,10,9,9,7,6,5],methodWeights=[45,25,20,10],skuWeights=[18,14,12,10,9,8,7,6,5,4,4,3];
   function record(user,action,t,jobId,revision,detail){
     var at=new Date(t-7*3600000).toISOString();
     rows.push({id:'DEMO-E-'+String(++seq).padStart(4,'0'),at:at,email:user.email,jobId:jobId||'',action:action,revision:revision||0,
       detail:Object.assign({schema:'sccustom.analytics.v1',observedAt:at,department:user.department,bu:user.bu,displayName:user.name},detail||{})});
   }
   for(var i=0;i<100;i++){
-    var u=users[(i*7+Math.floor(i/10))%10],day=start+Math.floor(i*span/99)*86400000,baseTime=day+(9*60+(i%5)*30)*60000;
-    var id='DEMO-'+String(i+1).padStart(4,'0'),ready=i%5!==0,rev=1,method=['Silkscreen','Engraving','Folder','Sleeve'][i%4],qty=(i%4<2?100+(i*37%1700):null),details={jobKey:id,brand:brands[(i*3+Math.floor(i/10))%5],product:'DEMO SKU '+String(101+i%21),method:method,quantity:qty,artworkReady:ready};
-    if(i<10)record(u,'workspace.open',baseTime-60000,'',0,{});
+    var u=users[weightedIndex(userWeights,(i*37)%100)],day=start+Math.floor(i*span/99)*86400000,baseTime=day+(9*60+(i%5)*30)*60000;
+    var id='DEMO-'+String(i+1).padStart(4,'0'),ready=i%5!==0,rev=1,methodIndex=weightedIndex(methodWeights,(i*31+13)%100),method=['Silkscreen','Engraving','Folder','Sleeve'][methodIndex],skuIndex=weightedIndex(skuWeights,(i*43+7)%100),qty=(methodIndex<2?100+(i*37%1700):null),details={jobKey:id,brand:brands[skuIndex%brands.length],product:'DEMO SKU '+String(101+skuIndex),method:method,quantity:qty,artworkReady:ready};
+    if(!rows.some(function(row){return row.email===u.email&&row.action==='workspace.open';}))record(u,'workspace.open',baseTime-60000,'',0,{});
     record(u,'job.saved',baseTime,id,rev,details);
     var seconds=30+(i*17%420);
     record(u,'work.interval',baseTime+15*60000,id,rev,Object.assign({},details,{activeSeconds:seconds,bucket:Math.floor((baseTime+15*60000-7*3600000)/900000)}));
@@ -676,8 +682,9 @@ function analyticsDemoSource_(now){
       record(u,'job.reopened',baseTime+40*60000,id,rev,details);
       record(u,'job.saved',baseTime+55*60000,id,rev,details);
     }
-    if(ready&&i%3!==0)record(u,'job.approved',baseTime+90*60000,id,rev,details);
-    if(ready&&i%4!==1)record(u,'artwork.export',baseTime+120*60000,id,rev,Object.assign({},details,{format:['draft-pdf','draft-png','production-svg'][i%3],exportId:'DEMO-EXPORT-'+id}));
+    var approvalDelay=(rev>1?75:35)+(i*13)%66;
+    if(ready&&i%3!==0)record(u,'job.approved',baseTime+approvalDelay*60000,id,rev,details);
+    if(ready&&i%4!==1){var outputIndex=(exportIndex++*17)%60,format=outputIndex<30?'draft-pdf':outputIndex<50?'draft-png':'production-svg';record(u,'artwork.export',baseTime+Math.max(120,approvalDelay+10)*60000,id,rev,Object.assign({},details,{format:format,exportId:'DEMO-EXPORT-'+id}));}
   }
   return {rows:rows.sort(function(a,b){return a.at.localeCompare(b.at);}),registered:users};
 }

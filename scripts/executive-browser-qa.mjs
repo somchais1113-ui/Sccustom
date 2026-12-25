@@ -107,7 +107,22 @@ try{
  const demoDownload=await demoDownloadWait;
  assert.match(demoDownload.suggestedFilename(),/SCCUSTOM-DEMO/);
  assert.match(await readFile(await demoDownload.path(),'utf8'),/DEMO ONLY/);
+ // Check chart types and the metric selector on the actual 100-job demo.
+ assert.equal(await page.locator('.exec-month-svg').count(),1);
+ assert.ok(await page.locator('.exec-svg-point').count()>=9);
+ assert.ok(await page.locator('.exec-ring-point').count()>=3);
+ assert.equal(await page.locator('.exec-mixbar').count(),1);
+ assert.equal(await page.locator('.exec-person-panel .exec-rank-row').count(),5);
+ await page.locator('[name="executive-user-metric"]').selectOption('exports');
+ assert.equal(await page.locator('[name="executive-user-metric"]').inputValue(),'exports');
+ const ranks=await page.locator('.exec-person-panel .exec-rank-values strong').allTextContents();
+ assert.ok(ranks.every((v,i)=>i===0||Number(v)<=Number(ranks[i-1])));
  await page.screenshot({path:'executive-qa/demo-100.png',fullPage:true,animations:'disabled'});
+ // Mobile must keep the graph in its own scroll area, never widen the page.
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('.exec-analytics-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
+ await page.screenshot({path:'executive-qa/demo-mobile.png',fullPage:true,animations:'disabled'});
+ await page.setViewportSize({width:1440,height:950});
  await page.getByRole('button',{name:'Reset Demo / กลับข้อมูลจริง'}).click();
  await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
  await page.locator('.exec-stat').filter({hasText:'Total jobs'}).filter({hasText:'84'}).waitFor();

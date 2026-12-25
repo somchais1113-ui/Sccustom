@@ -551,7 +551,7 @@ test('100-job demo uses identical aggregator but never reads or writes the real 
  assert.equal(res.ok,true,JSON.stringify(res));
  const d=res.data;
  assert.equal(d.demo,true);assert.equal(d.demoJobCount,100);assert.equal(d.totals.jobs,100);assert.equal(d.totals.users,10);
- assert.equal(d.totals.artworks,80);assert.ok(d.totals.revisions>0&&d.totals.approved>0&&d.totals.exports>0&&d.totals.activeSeconds>0);
+ assert.equal(d.totals.artworks,80);assert.ok(new Set(d.users.map(u=>u.jobs)).size>5);assert.equal(d.methods.Silkscreen,45);assert.equal(d.methods.Engraving,25);assert.equal(d.methods.Folder,20);assert.equal(d.methods.Sleeve,10);assert.equal(d.formats['draft-pdf'],30);assert.equal(d.formats['draft-png'],20);assert.equal(d.formats['production-svg'],10);assert.ok(d.totals.revisions>0&&d.totals.approved>0&&d.totals.exports>0&&d.totals.activeSeconds>0);
  assert.equal(d.details.length,100);assert.ok(d.details.every(x=>x.jobId.startsWith('DEMO-')&&x.user.startsWith('DEMO User')));
  assert.ok(d.registered.every(x=>x.email.endsWith('@example.invalid')));
  assert.equal(d.totals.quantity,d.details.reduce((n,x)=>n+(x.quantity||0),0));assert.equal(ctx.testData.writes.length,0);
