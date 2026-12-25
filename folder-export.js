@@ -18,7 +18,7 @@ export function folderSvg(d,face,assets={},mode='editor',showDimensions=false){
  const art=d.art[face].filter(a=>!a.hidden);
  const artNodes=art.map(a=>assets[a.assetId]?`<image href="${e(assets[a.assetId])}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" preserveAspectRatio="none" transform="rotate(${a.rotation} ${a.x+a.w/2} ${a.y+a.h/2})" data-folder-object="${e(a.id)}"/>`:'').join('');
  const holes=label?[]:d.components.filter(c=>c.type==='hole').map(c=>({...c,...holePosition(g,c,face)}));
- const pockets=label?[]:d.components.filter(c=>c.type==='pocket'&&c.face===face);
+ const pockets=label?[]:d.components.filter(c=>c.type==='pocket'&&c.face===face&&(face!=='inside'||d.innerPocketEnabled!==false));
  const mask=`<mask id="folder-holes"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${holes.map(h=>`<circle cx="${h.x}" cy="${h.y}" r="${h.d/2}" fill="black"/>`).join('')}</mask>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${frame.w}mm" height="${frame.h}mm" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.h}" role="img" aria-label="${face} folder artwork">
  <defs>${mask}<pattern id="folder-grain" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 1L1 0L2 2L3 1" stroke="#fff" stroke-opacity=".13" stroke-width=".25" fill="none"/></pattern></defs>
