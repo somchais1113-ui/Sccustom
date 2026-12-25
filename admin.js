@@ -1,6 +1,6 @@
 import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
 import {createHubClient,validBridgeUrl} from './hub-client.js?v=20261211-isolated01';
-import {googleProfile,rememberProfile,signOutProfile,restoreHubCredential,rememberHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
+import {googleProfile,rememberProfile,signOutProfile,restoreHubCredential,rememberHubCredential,clearHubCredential} from './profile-auth.js?v=analytics-pilot-01';
 const el=id=>document.getElementById(id);
 let token='',client=null,actor=null,writeEnabled=false,members=[],mode='add',epoch=0,busy=false;
 function status(message,error=false){el('status').textContent=message;el('status').classList.toggle('error',error);}
@@ -9,8 +9,10 @@ function reset(){epoch++;token='';actor=null;el('admin-access-dot').classList.re
 function rpc(action,payload={}){if(!token||!client)throw Error('กรุณาเข้าสู่ระบบ Google');return client.request(action,token,payload);}
 function cell(row,text){const td=document.createElement('td');if(text!==undefined)td.textContent=text;row.append(td);return td;}
 function draw(){const body=el('members');body.replaceChildren();el('count').textContent=members.length+' สมาชิก';
-  for(const member of members){const row=document.createElement('tr'),identity=cell(row),name=document.createElement('b'),email=document.createElement('small');
+  const q=el('member-search').value.trim().toLowerCase();
+  for(const member of members.filter(m=>[m.displayName,m.email,m.employeeId,m.department].some(v=>String(v||'').toLowerCase().includes(q)))){const row=document.createElement('tr'),identity=cell(row),name=document.createElement('b'),email=document.createElement('small');
     name.textContent=member.displayName||member.email;email.textContent=member.email;identity.append(name,email);
+    const employee=cell(row),id=document.createElement('b'),dept=document.createElement('small');id.textContent=member.employeeId||'—';dept.textContent=member.department||'—';employee.append(id,dept);
     for(const [value,kind] of [[member.role,''],[member.status,member.status==='active'?'active':'disabled']]){const span=document.createElement('span');span.className='tag '+kind;span.textContent=value;cell(row).append(span);}
     const action=cell(row);
     if(member.protected){action.textContent=member.owner?'Owner':'Protected';}
@@ -22,10 +24,11 @@ function draw(){const body=el('members');body.replaceChildren();el('count').text
 async function list(){const current=epoch,data=await rpc('members.list');if(current!==epoch||actor?.role!=='Admin')return;members=data.members||[];writeEnabled=data.writeEnabled===true;el('management').hidden=false;draw();status(writeEnabled?'พร้อมจัดการสมาชิก':'อ่านรายชื่อได้ · ยังไม่ได้เปิดสิทธิ์เขียนสมาชิกใน Apps Script');}
 function openEditor(member){if(!writeEnabled||busy||member?.protected)return;mode=member?'update':'add';el('editor-title').textContent=member?'แก้ไขสมาชิก':'เพิ่มสมาชิก';el('email').value=member?.email||'';el('email').readOnly=!!member;el('display-name').value=member?.displayName||'';el('role').querySelector('option[value="Admin"]').disabled=!actor.owner;el('role').value=member?.role||'Sales';el('member-status').value=member?.status==='disabled'?'disabled':'active';el('editor').hidden=false;el('display-name').focus();el('editor').scrollIntoView({block:'nearest'});}
 async function onCredential(response){reset();const current=epoch;token=typeof response?.credential==='string'?response.credential:'';status('กำลังตรวจสอบสิทธิ์ Admin…');
-  try{const identity=await rpc('auth.me');if(current!==epoch)return;if(identity.role!=='Admin')throw Error('หน้านี้สำหรับ Admin เท่านั้น');actor=identity;el('admin-access-dot').classList.add('is-verified');rememberProfile({email:actor.email,name:actor.displayName||actor.email});rememberHubCredential(token);el('actor').textContent=(actor.displayName||actor.email)+(actor.owner?' · Owner / Admin':' · Admin');el('sign-in').hidden=true;el('sign-out').hidden=false;await list();}
+  try{const identity=await rpc('auth.me');if(current!==epoch)return;if(identity.role!=='Admin')throw Error('หน้านี้สำหรับ Admin เท่านั้น');actor=identity;el('admin-access-dot').classList.add('is-verified');rememberProfile({email:actor.email,name:actor.displayName||actor.email});rememberHubCredential(token);try{sessionStorage.setItem('sccustom-entry-mode-v1','google');}catch{}el('actor').textContent=(actor.displayName||actor.email)+(actor.owner?' · Owner / Admin':' · Admin');el('sign-in').hidden=true;el('sign-out').hidden=false;await list();}
   catch(error){if(current!==epoch)return;clearHubCredential();reset();status(error.message,true);}
 }
 el('sign-out').addEventListener('click',()=>{reset();signOutProfile();window.google?.accounts?.id?.disableAutoSelect();status('ออกจากระบบแล้ว');});
+el('member-search').addEventListener('input',draw);
 el('add').addEventListener('click',()=>openEditor(null));
 el('cancel').addEventListener('click',()=>{if(!busy)el('editor').hidden=true;});
 el('member-form').addEventListener('submit',async event=>{event.preventDefault();if(!writeEnabled||busy||actor?.role!=='Admin')return;const current=epoch;setBusy(true);

@@ -1,3 +1,5 @@
+import {executiveDashboard,reportDates,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-pilot-01';
+import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU} from './analytics-client.js?v=analytics-pilot-01';
 import {mountPrivacy} from './privacy-consent.js?v=20261225-entry-inline';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
@@ -10,7 +12,7 @@ import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261224-dhas-entry';
 import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
-import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=20261211-session01';
+import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=analytics-pilot-01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows,validPrintArea,penOverlayFrame} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
@@ -27,7 +29,7 @@ import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-product-layout';
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
 import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
-import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview} from './exporter.js?v=20261215-product-layout';
+import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview,downloadBlob} from './exporter.js?v=20261215-product-layout';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261216-converter-banner-live';
 import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
 
@@ -171,19 +173,38 @@ function notify(message,bad=false){
   t.className='toast show '+(bad?'danger':'good');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),4300);
 }
-function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
+function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';recordOperational(j,'job.reopened');notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){if(isEngraving(job()))return 'Engraving';return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
-let verifiedHubRole='',roleCheckEpoch=0;
+let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',roleCheckEpoch=0;
+// The public Google profile is display-only; an Admin must have a valid
+// Central Hub credential and a matching server-confirmed account.
+function adminAccess(){
+  return verifiedHubRole==='Admin' && !!verifiedHubEmail &&
+    verifiedHubEmail===googleProfile()?.email && !!verifiedHubToken && verifiedHubToken===restoreHubCredential();
+}
+function viewAllowed(target){
+  if(target==='library'||target==='reports')return adminAccess();
+  if(target==='dashboard')return !!googleProfile() && rememberedEntry()==='google';
+  return ROUTE_VIEWS.has(target);
+}
+function resetVerifiedRole(){clearExecutiveReport();roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';}
+
 async function verifyHubRole(){
   const token=restoreHubCredential(), current=++roleCheckEpoch;
-  verifiedHubRole='';if(!token)return;
+  const previous=verifiedHubRole;
+  if(!token){resetVerifiedRole();if(previous)render();return;}
   let client;try{
     const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
     const actor=await client.request('auth.me',token);
-    if(current===roleCheckEpoch&&actor?.email===googleProfile()?.email){verifiedHubRole=actor.role;if(view==='profile')render();}
-  }catch{if(current===roleCheckEpoch&&view==='profile')render();}finally{client?.close();}
+    if(current===roleCheckEpoch){
+      if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
+        verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;
+      }else resetVerifiedRole();
+      if(previous!==verifiedHubRole||view==='profile')render();
+    }
+  }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(previous||view==='profile')render();}}finally{client?.close();}
 }
 function profileNav(){
   const account=googleProfile(), label=account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
@@ -199,7 +220,7 @@ function accountPage(){
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
   :`<p>ตอนนี้ใช้งานแบบ Guest</p><button type="button" class="primary-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบด้วย Google</button>
   ${configured?'':`<details open><summary>ตั้งค่า Google OAuth Client ID</summary><p>ต้องใช้ Web Client ID ที่อนุญาตให้ใช้กับโดเมน SCCUSTOM</p><label>Google OAuth Client ID <input id="profile-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button type="button" class="outline-btn" data-action="profile-save-client">บันทึก Client ID</button></details>`}`}
-  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
+  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p>${account?`<button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} ${adminAccess()?'เปิด Admin / จัดการสิทธิ์':'ยืนยันสิทธิ์ผู้ดูแลระบบ (Admin / Owner)'}</button>`:''}</div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
 function entryPage(){
   const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
@@ -306,7 +327,7 @@ function header(){
   const links=[['home','home',currentLanguage()==='th'?'หน้าแรก':'Home'],['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="home" title="DHAS DESIGNPRO · Smart Artwork Studio"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
-    <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
+    <nav class="topnav" aria-label="Primary">${links.filter(([id])=>viewAllowed(id)).map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-footer" aria-label="Workspace preferences">
       <div class="rail-footer-heading">PREFERENCES</div>
@@ -316,7 +337,7 @@ function header(){
       </button>
       <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
       <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
-      <button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">${icon('shield',19)}<span>Admin</span>${icon('open',14)}</button>
+      ${adminAccess()?'<button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">'+icon('shield',19)+'<span>Admin</span>'+icon('open',14)+'</button>':''}
       ${profileNav()}
     </div>
   </header>`;
@@ -1054,7 +1075,18 @@ function auditTrailPanel(){
     <p class="small-footnote">ไฟล์ผลิต ZIP มี AUDIT-LOG.json พร้อมรายการไฟล์และ CRC32 · PDF/PNG/SVG ฝัง Export ID และ Timestamp</p>
   </section>`;
 }
-function reports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid stat-grid-colored"><div class="stat-card kpi-jobs"><small>งานทั้งหมด</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card kpi-draft"><small>งานที่ยังไม่อนุมัติ</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong><span>Draft / ต้องดำเนินการต่อ</span></div><div class="stat-card kpi-approved"><small>บันทึกว่าอนุมัติแล้ว</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>สถานะจาก Sales เท่านั้น</span></div><div class="stat-card kpi-quantity"><small>จำนวนชิ้นโดยประมาณ</small><strong>${total.toLocaleString('en-US')}</strong><span>ไม่ใช่ยอดผลิตที่ยืนยัน</span></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
+function localReports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid stat-grid-colored"><div class="stat-card kpi-jobs"><small>งานทั้งหมด</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card kpi-draft"><small>งานที่ยังไม่อนุมัติ</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong><span>Draft / ต้องดำเนินการต่อ</span></div><div class="stat-card kpi-approved"><small>บันทึกว่าอนุมัติแล้ว</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>สถานะจาก Sales เท่านั้น</span></div><div class="stat-card kpi-quantity"><small>จำนวนชิ้นโดยประมาณ</small><strong>${total.toLocaleString('en-US')}</strong><span>ไม่ใช่ยอดผลิตที่ยืนยัน</span></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
+let reportFilters=reportDates(),reportData=null,reportStatus='idle',reportError='',reportEpoch=0;
+function reports(){return executiveDashboard(reportData,reportFilters,reportStatus,reportError).replace('</main>','<details class="panel exec-report-table"><summary>ประวัติ Export ในเครื่องนี้ (ไม่ใช่รายงานองค์กร)</summary>'+auditTrailPanel()+'</details></main>');}
+async function refreshExecutiveReport(){
+  if(!adminAccess()||view!=='reports')return;
+  const current=++reportEpoch;reportStatus='loading';reportError='';render();
+  try{const data=await loadAnalyticsReport(reportFilters);
+    if(current!==reportEpoch||view!=='reports'||!adminAccess())return;
+    reportData=data;reportStatus='ready';render();
+  }catch(error){if(current===reportEpoch&&view==='reports'&&adminAccess()){reportData=null;reportStatus='error';reportError=error.message;render();}}
+}
+function clearExecutiveReport(){reportEpoch++;reportData=null;reportStatus='idle';reportError='';}
 function help(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">USER GUIDE / SAFE PRODUCTION</div><h1>คู่มือและข้อกำหนดการใช้งาน</h1><p>สิ่งที่ Sales ต้องตรวจสอบทุกครั้งก่อนส่ง Artwork ให้ลูกค้าหรือโรงงาน</p></div></div><div class="panel help-panel"><h3>Artwork & Printing Notes</h3>${NOTICES.map((t,i)=>`<div class="help-row"><span>${i+1}</span><p>${e(t)}</p></div>`).join('')}<h3>Workflow ที่แนะนำ</h3><p>เลือกสินค้าและสีด้าม → อัปโหลดโลโก้ SVG / ข้อความ → จัดวางและปรับสีสกรีน → สรุปสีและจำนวน → Customer Proof → อนุมัติ Revision → Export SVG/Separation ZIP → ให้ Prepress ตรวจงาน</p><h3>ข้อจำกัดของ Pilot นี้</h3><p>ไม่มี Login, Cloud Database, การแชร์งานข้ามเครื่อง, การเชื่อมต่อ ERP, ลายเซ็นดิจิทัล หรือ Preflight ระดับโรงงาน การบันทึก Draft อยู่ใน LocalStorage ของเครื่องและเบราว์เซอร์ที่เปิดใช้งานเท่านั้น</p><p>ไฟล์ SVG จากระบบเป็นเวกเตอร์จริงหน่วยมิลลิเมตรสำหรับงานที่อัปโหลดเป็น SVG Path และผ่านเงื่อนไขในระบบ แต่การอ้างอิงชื่อ Spot Colour ยังคงอยู่ใน Manifest/สเปก ไม่ใช่ Spot Separation ใน PDF แบบ Native; โรงงานต้องตรวจและกำหนด Spot Colours ใหม่ก่อนผลิต</p><p>การสร้าง PDF ใช้คำสั่ง Print / Save as PDF ของเบราว์เซอร์ ตั้ง Scale = 100%, ปิด Fit to Page และตรวจวัดขนาดบนไฟล์ที่ได้</p><button class="outline-btn" data-action="go-view" data-view="editor">${icon('back',16)} กลับไป Artwork Studio</button></div></main>`;}
 function draftText(t){
   const txt=printableText(t),rows=printableRows(t);
@@ -1150,7 +1182,7 @@ function validateImportedJob(obj,retainId=false){
   if(copy.sleeveArtwork)copy.sleeveArtwork=cleanSleeveDraft(copy.sleeveArtwork);
   if(copy.folderArtwork)copy.folderArtwork=cleanFolderDraft(copy.folderArtwork);
   if(copy.productSpec){const p=copy.productSpec;if(!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm)||+p.printWidthMm<=0||+p.printHeightMm<=0)throw Error('Product Spec ไม่ถูกต้อง');}
-  return {...newJob(),...copy,productSpec:copy.productSpec??null,id:retainId?copy.id:newJob().id,status:retainId?copy.status:'Draft',customerApproved:retainId?copy.customerApproved:false,approvedAt:retainId?copy.approvedAt:null,ackNotes:retainId?copy.ackNotes:false};
+  return {...newJob(),...copy,productSpec:copy.productSpec??null,id:retainId?copy.id:newJob().id,analyticsJobKey:retainId?copy.analyticsJobKey:undefined,status:retainId?copy.status:'Draft',customerApproved:retainId?copy.customerApproved:false,approvedAt:retainId?copy.approvedAt:null,ackNotes:retainId?copy.ackNotes:false};
 }
 async function resizeProductImage(file){
   if(file.size>5_000_000||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('ภาพต้องเป็น PNG/JPEG/WebP และไม่เกิน 5MB');
@@ -1166,7 +1198,12 @@ async function resizeProductImage(file){
   return {data:cvs.toDataURL('image/webp',.82),sourceWidth:img.naturalWidth,sourceHeight:img.naturalHeight};
 }
 app.addEventListener('submit',async ev=>{
-  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();
+  if(ev.target.id==='executive-bu'){ev.preventDefault();if(!adminAccess()||view!=='reports')return;
+    const values=Object.fromEntries(new FormData(ev.target));const b=ev.target.querySelector('button[type="submit"]');if(b)b.disabled=true;
+    try{const result=await saveReportBU(values.email,values.bu);notify(result.auditLogged===false?'บันทึก BU แล้ว แต่ Audit Log ไม่สำเร็จ':'บันทึก BU เรียบร้อย');void refreshExecutiveReport();}
+    catch(error){notify(error.message,true);}finally{if(b)b.disabled=false;}return;}
+  if(ev.target.id==='executive-filter'){ev.preventDefault();if(adminAccess()&&view==='reports'){const values=Object.fromEntries(new FormData(ev.target));reportFilters={from:values.from,to:values.to,bu:values.bu,brand:values.brand,user:values.user};void refreshExecutiveReport();}return;}
+  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();if(!adminAccess())return;
   const form=ev.target,info=Object.fromEntries(new FormData(form)),fileList=[...(form.querySelector('#product-assets')?.files||[])];
   try{
     if(!fileList.length)throw Error('กรุณาแนบภาพสินค้าอย่างน้อย 1 สี');
@@ -1184,7 +1221,7 @@ app.addEventListener('submit',async ev=>{
       variants.push({id:variant+'-'+(i+1),name:variant,en:variant,swatch:['#37c5d9','#ed9fb8','#f1d551','#71c59d','#9d8cd2','#334155'][i%6],photo:image.data,fileName:proposedFilename(brand.code,code,variant),sourceImageSize:[image.sourceWidth,image.sourceHeight]});
     }
     const p={id,brand:brand.name,model:code,series,type:info.type||'ปากกา',nib:info.nib||'-',name:brand.code+'-'+series,printProcess:'Silkscreen',lengthMm:+info.length,printWidthMm:+info.width,printHeightMm:+info.height,variants,verified:false,specVersion:1};
-    saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
+    if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนบันทึก');saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
 function logoDropOverlay(){
@@ -1209,6 +1246,7 @@ async function enterWorkspace(){
  }finally{overlay.remove();document.body.style.overflow=previousOverflow;entryMotionBusy=false;}
 }
 function render(){
+  if(!viewAllowed(view)){if(view==='reports')clearExecutiveReport();view=rememberedEntry()?'home':'landing';}
   capabilityObserver?.disconnect();
   syncRoute();
   disposeSleeve();
@@ -1233,7 +1271,7 @@ function render(){
   applyUiLanguage(app);
   mountPrivacy(currentLanguage(),false);
   const dock=document.getElementById?.('workspace-dock');
-  if(dock&&(folderEditorActive()||['home','qr','image'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
+  if(dock&&(folderEditorActive()||['home','qr','image','reports'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
   else if(dock){
     syncWorkspaceDock(dock,{language:currentLanguage(),view,step,modal:languageDialogOpen||artworkPreviewOpen,icon,onStep:next=>{
       const returning=view!=='editor';
@@ -1275,6 +1313,37 @@ function copyProject(j){
     (j.id||'project')+'.json','application/json');
   recordExportAudit(audit);
 }
+function operationalSnapshot(j){
+  if(!j?.analyticsJobKey)return null;
+  const product=j.productSpec||PRODUCT,method=j.artworkType==='folder'?'Folder':j.artworkType==='sleeve'?'Sleeve':productionMethod(j,product);
+  const ready=method==='Folder'||method==='Sleeve'?false:
+    (artworkMode(j)!=='logo'&&!!printableText(j.textArtwork).trim())||
+    (artworkMode(j)!=='text'&&j.logo?.sourceType!=='demo'&&!!(j.logo?.data||j.logo?.markup));
+  return analyticsSnapshot(j,product,method,ready);
+}
+function recordOperational(j,action,extra={}){
+  const snapshot=operationalSnapshot(j);if(snapshot)queueAnalytics(action,snapshot,extra);
+}
+// Estimate active editor time, not attendance. Only record capped, visible,
+// recently active intervals for an intentionally saved job; no input values.
+let lastWorkInput=0,activeSeconds=0,activeKey='',lastTick=0;
+function markWork(){if(view==='editor'&&job()?.analyticsJobKey)lastWorkInput=Date.now();}
+function flushWork(){
+  if(activeSeconds>0&&activeKey){
+    const target=jobs.find(j=>j.analyticsJobKey===activeKey);
+    if(target)recordOperational(target,'work.interval',{activeSeconds:Math.min(900,Math.max(1,Math.round(activeSeconds)))});
+  }
+  activeSeconds=0;
+}
+function analyticsTick(){
+  const now=Date.now(),key=view==='editor'?job()?.analyticsJobKey||'':'';
+  if(key!==activeKey){flushWork();activeKey=key;lastWorkInput=0;}
+  const delta=lastTick?Math.min(30,(now-lastTick)/1000):0;
+  if(key&&document.visibilityState==='visible'&&now-lastWorkInput<60000)activeSeconds+=delta;
+  lastTick=now;
+  if(activeSeconds>=870)flushWork();
+}
+
 function nextJob(){jobs.unshift(newJob());jobIndex=0;activateJobProduct(job());pendingBrand='';step=1;view='editor';persist();render();}
 function afterCritical(){changed(true);render();}
 function afterInkEdit(selector,match=()=>true){
@@ -1391,6 +1460,10 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='executive-refresh'){void refreshExecutiveReport();return;}
+    if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
+    if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
+    if(action==='executive-print'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')window.print();return;}
     if(action==='open-preview'){if(needsProductModel())return;artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
     if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}
     if(action==='toggle-theme'){toggleVisualTheme();render();return;}
@@ -1401,16 +1474,16 @@ app.addEventListener('click',async ev=>{
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
-    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();return;}
+    if(action==='entry-guest'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('guest');await enterWorkspace();return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;resetVerifiedRole();resetAnalyticsSession();setEntry('google');queueAnalytics('workspace.open');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
-    if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
-    if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
+    if(action==='profile-sign-out'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
+    if(action==='admin-portal'){if(!googleProfile())return;window.location.assign('./admin.html');return;}
+    if(action==='go-view'){if(!viewAllowed(btn.dataset.view)){notify('เมนูนี้ไม่อยู่ในสิทธิ์การใช้งาน',true);return;}artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();if(view==='reports')void refreshExecutiveReport();return;}
     if(action==='open-roster'){
       if(!isEngraving(j))return;
       const previousProduct=PRODUCT.id;
@@ -1445,8 +1518,11 @@ app.addEventListener('click',async ev=>{
     if(action==='next-step'){goToStage(step===4?3:WORKFLOW_STAGES[WORKFLOW_STAGES.indexOf(step)+1],true);return;}
     if(action==='save'){
       completeOtherDepartment(j);
+      // Count only deliberate saves with a real job reference, never demo/refresh.
+      if(googleProfile()&&(String(j.customer||'').trim()||String(j.representative||'').trim())&&j.productId)getAnalyticsJobKey(j);
       const ok=persist();refreshStudioSave();refreshBirdGuide();
       if(!ok)return;
+      flushWork();recordOperational(j,'job.saved');
       if(!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
       if(!trackerRecord(j,PRODUCT)){notify('บันทึกในเครื่องแล้ว · ระบุ Representative และรุ่นสินค้าก่อนบันทึกเข้าทะเบียนทีม');return;}
       btn.disabled=true;
@@ -1503,7 +1579,7 @@ app.addEventListener('click',async ev=>{
       if(j.printAreaOverride&&!validPrintArea(j.printAreaOverride,PRODUCT))delete j.printAreaOverride;delete j.autoPrintArea;normalizePlacement(j);afterCritical();notify('บันทึกความยาวสำหรับรุ่นนี้แล้ว');return;
     }
     if(action==='open-job'){jobIndex=Number(btn.dataset.id);activateJobProduct(job());pendingBrand='';step=2;view='editor';persist();render();return;}
-    if(action==='duplicate-job'){const source=jobs[Number(btn.dataset.id)];const cloned=structuredClone(source);cloned.id=newJob().id;cloned.createdAt=new Date().toISOString();cloned.modifiedAt=cloned.createdAt;cloned.status='Draft';cloned.customerApproved=false;cloned.approvedAt=null;cloned.ackNotes=false;cloned.revision=1;jobs.unshift(cloned);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('สร้างสำเนา Artwork แล้ว');return;}
+    if(action==='duplicate-job'){const source=jobs[Number(btn.dataset.id)];const cloned=structuredClone(source);cloned.id=newJob().id;delete cloned.analyticsJobKey;cloned.createdAt=new Date().toISOString();cloned.modifiedAt=cloned.createdAt;cloned.status='Draft';cloned.customerApproved=false;cloned.approvedAt=null;cloned.ackNotes=false;cloned.revision=1;jobs.unshift(cloned);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('สร้างสำเนา Artwork แล้ว');return;}
     if(action==='delete-job'){if(jobs.length===1){notify('ต้องมีงานอย่างน้อย 1 งาน',true);return;}if(confirm('ลบงานนี้ออกจากเบราว์เซอร์หรือไม่?')){jobs.splice(Number(btn.dataset.id),1);jobIndex=0;activateJobProduct(job());pendingBrand='';persist();render();}return;}
     if(action==='export-job'){copyProject(jobs[Number(btn.dataset.id)]);return;}
     if(action==='download-design-review'){
@@ -1520,19 +1596,21 @@ app.addEventListener('click',async ev=>{
       if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyArtworkFont(j,j.textArtwork,true);return;
     }
-    if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
+    if(action==='use-catalog'){if(!adminAccess())return;const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
     if(action==='download-audit-log'){
+      if(!adminAccess())return;
       downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
       notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
     }
     if(action==='catalog-export'){
+      if(!adminAccess())return;
       const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
       downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:savedProductMasters()},null,2),
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }
-    if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
+    if(action==='catalog-import'){if(!adminAccess())return;document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
     if(action==='drive-disconnect'){disconnectDrive();cloudJobs=[];render();return;}
@@ -1765,9 +1843,10 @@ app.addEventListener('change',async ev=>{
       notify('เพิ่ม '+artworkFontName(id)+' ไว้ในเบราว์เซอร์นี้แล้ว');return;
     }
     if(t.matches('#catalog-import-file')){
+      if(!adminAccess())return;
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');
       const data=JSON.parse(await f.text());if(data.app!=='SCCUSTOM-CATALOG'||!Array.isArray(data.products))throw Error('ไม่ใช่ Catalog SCCUSTOM');
-      data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
+      if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนนำเข้า');data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
       render();notify('นำเข้า Catalog '+data.products.length+' รุ่นแล้ว');return;
     }
     if(t.matches('#logo-file')){
@@ -1778,7 +1857,7 @@ app.addEventListener('change',async ev=>{
       const f=t.files?.[0];if(!f)return;
       if(f.size>2_500_000)throw Error('Project JSON มีขนาดเกิน 2.5 MB');
       const file=JSON.parse(await f.text());const obj=validateImportedJob(file.project,false);
-      jobs.unshift({...newJob(),...obj,id:newJob().id,status:'Draft',customerApproved:false,approvedAt:null,ackNotes:false});jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('Import Project สำเร็จ (สถานะอนุมัติถูกรีเซ็ต)');return;
+      jobs.unshift({...newJob(),...obj,id:newJob().id,analyticsJobKey:undefined,status:'Draft',customerApproved:false,approvedAt:null,ackNotes:false});jobIndex=0;activateJobProduct(job());pendingBrand='';persist();view='editor';step=1;render();notify('Import Project สำเร็จ (สถานะอนุมัติถูกรีเซ็ต)');return;
     }
     if(t.matches('[data-raster-logo-mode]')){
       if(!isEngraving(j)&&rasterLogoAsset(j)&&RASTER_LOGO_MODES.includes(t.value)){
@@ -1825,7 +1904,7 @@ app.addEventListener('change',async ev=>{
       document.querySelector('[data-focus-select]')?.focus?.({preventScroll:true});return;
     }
     if(t.matches('[data-ack]')){j.ackNotes=t.checked;changed(false);render();return;}
-    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){render();notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);return;}if(t.checked&&rasterLogoAsset(j)&&!RASTER_LOGO_MODES.includes(j.rasterLogoMode))j.rasterLogoMode=rasterLogoMode(j);j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';changed(false);render();return;}
+    if(t.matches('[data-approved]')){if(t.checked&&!j.ackNotes){render();notify('กรุณาอ่านและรับทราบข้อควรระวังก่อนบันทึกการอนุมัติ',true);return;}if(t.checked&&rasterLogoAsset(j)&&!RASTER_LOGO_MODES.includes(j.rasterLogoMode))j.rasterLogoMode=rasterLogoMode(j);j.customerApproved=t.checked;j.approvalLayoutKey=t.checked?layoutFingerprint(j,PRODUCT):null;j.approvedAt=t.checked?new Date().toISOString():null;j.status=t.checked?'Approved':'Draft';if(t.checked&&googleProfile())getAnalyticsJobKey(j);changed(false);flushWork();recordOperational(j,t.checked?'job.approved':'job.reopened');render();return;}
   }catch(err){console.error(err);render();notify(err.message||'อ่านไฟล์ไม่สำเร็จ',true);}
 });
 function refreshStudioSave(){const saved=document.querySelector('[data-studio-save]');if(saved)saved.textContent=studioSaveLabel();}
@@ -1891,6 +1970,20 @@ window.addEventListener?.('popstate',()=>{const next=routeFromLocation();if(next
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
+if(googleProfile()&&rememberedEntry()==='google'){queueAnalytics('workspace.open');void verifyHubRole();void flushAnalytics();}
+if(typeof window.setInterval==='function'){
+  window.setInterval(analyticsTick,30000);
+  app.addEventListener('pointerdown',markWork);app.addEventListener('input',markWork);
+}
+window.addEventListener?.('sccustom:export-audit',event=>{
+  const audit=event.detail;if(!audit||!audit.auditId||['project-json','catalog-json'].includes(audit.format))return;
+  const matches=jobs.filter(j=>j.id===audit.jobId);
+  const target=audit.analyticsJobKey?matches.find(j=>j.analyticsJobKey===audit.analyticsJobKey):matches.length===1?matches[0]:null;
+  if(!target||!googleProfile())return;
+  if(!target.analyticsJobKey){getAnalyticsJobKey(target);if(!persist())return;}
+  flushWork();recordOperational(target,'artwork.export',{format:audit.format,exportId:audit.auditId});
+});
+window.addEventListener?.('focus',()=>{if(googleProfile()&&restoreHubCredential())void verifyHubRole();else if(verifiedHubRole){resetVerifiedRole();render();}});
 void restoreArtworkFonts().then(()=>{
   if(view==='roster'||(view==='editor'&&step===3&&artworkMode(job())!=='logo'))render();
 }).catch(()=>{});

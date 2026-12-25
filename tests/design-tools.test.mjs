@@ -4,15 +4,16 @@ import {readFile} from 'node:fs/promises';
 import {tools,filterTools,designToolsPage} from '../design-tools.js';
 import {qrMatrix,qrSvg} from '../qr-studio.js';
 import {removeConnected,sharpenPixels,outputDimensions} from '../image-studio.js';
-test('eight original WebP cards and valid routes',async()=>{
- assert.equal(tools.length,8);
+test('nine built-in WebP cards and valid routes',async()=>{
+ assert.equal(tools.length,9);
  for(const t of tools){const b=await readFile(new URL('../assets/design-tools/'+t.id+'.webp',import.meta.url));assert.equal(b.toString('ascii',8,12),'WEBP');}
  const html=designToolsPage('th',()=>'<i></i>');
- assert.equal((html.match(/class="dt-card"/g)||[]).length,8);
+ assert.equal((html.match(/class="dt-card"/g)||[]).length,9);
  assert.equal(filterTools('บาร์โค้ด','Barcode & Label').length,2);
  assert.equal(filterTools('','Favorites',['qr']).length,1);
- assert.equal(filterTools('','Packaging').length,2);
+ assert.equal(filterTools('','Packaging').length,3);
  assert.equal(filterTools('not-found').length,0);
+ assert.equal(tools.find(t=>t.id==='mockup').target,'https://mockup-3d-box-studio.pages.dev/');
 });
 test('real QR encoder, correction levels, quiet zone and contrast',()=>{
  for(const level of ['L','M','Q','H']){

@@ -27,32 +27,53 @@ const headers={
   SETTINGS:['key','value','description']
 };
 function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','Designer','active'],
-  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false}={}){
+  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false,version=1,headerOverride,auditFail=false,lockBusy=false,analyticsEnabled=false,settings=[]}={}){
   const mockClaims={...claims,...claimOverrides};
-  const rowData={USERS:users??[user],JOBS:job?[job]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[]};
+  const rowData={USERS:(users??[user]).map(r=>[...r]),JOBS:job?[[...job]]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:settings.map(r=>[...r])};
+  const formats=[],writes=[];
+  let maxRows=1000;
+  const schema={...headers,USERS:headerOverride??(version===2?headers.USERS.concat(['employee_id','department','my_jobs','inventory','reports','updated_by']):headers.USERS)};
   const sheets={};
-  for(const [name,head] of Object.entries(headers)){
+  for(const [name,head] of Object.entries(schema)){
+    const cell=(row,col)=>row===1 ? head[col-1] : rowData[name][row-2]?.[col-1];
     sheets[name]={
       getLastColumn:()=>head.length,
       getLastRow:()=>rowData[name].length+1,
-      getRange:(row=1,col=1,n=1,width=1)=>({getDisplayValues:()=>[head,...rowData[name]].map(r=>Array.from({length:head.length},(_,i)=>r[i]??'')),setValues:values=>{for(let i=0;i<values.length;i++)for(let j=0;j<values[i].length;j++)rowData[name][row-2+i][col-1+j]=values[i][j];},setValue:value=>{rowData[name][row-2][col-1]=value;}}),
-      appendRow:row=>rowData[name].push(row)
+      getMaxRows:()=>maxRows,
+      insertRowsAfter:(_,count)=>{maxRows+=count;},
+      getRange:(row=1,col=1,n=1,width=1)=>({
+        getDisplayValues:()=>Array.from({length:n},(_,i)=>Array.from({length:width},(_,j)=>String(cell(row+i,col+j)??''))),
+        getValue:()=>cell(row,col)??'',
+        getFormula:()=>'',
+        setNumberFormat:fmt=>{formats.push({name,row,col,fmt});},
+        setValues:values=>{
+          writes.push({name,row,col,n:values.length,width:values[0].length});
+          for(let i=0;i<values.length;i++){
+            const target=rowData[name][row-2+i]??(rowData[name][row-2+i]=[]);
+            for(let j=0;j<values[i].length;j++)target[col-1+j]=values[i][j];
+          }
+        },
+        setValue:value=>{rowData[name][row-2][col-1]=value;}
+      }),
+      appendRow:row=>{if(name==='ACTIVITY_LOG'&&auditFail)throw Error('synthetic audit failure');rowData[name].push([...row]);writes.push({name,append:true});}
     };
   }
   const ss={getSheetByName:name=>sheets[name]??null};
   const context={
     PropertiesService:{getScriptProperties:()=>({getProperty:name=>({
       GOOGLE_WEB_CLIENT_ID:clientId, SPREADSHEET_ID:'13OH6pmt-HdAOIzgrVa3IfB8dHttPaK7tfIwwDXzsC9g',
-      PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner,HUB_MEMBER_WRITES_ENABLED:memberWrites?'true':'false'
+      PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner,HUB_MEMBER_WRITES_ENABLED:memberWrites?'true':'false',HUB_ANALYTICS_ENABLED:analyticsEnabled?'true':'false'
     })[name]||''})},
     UrlFetchApp:{fetch:()=>({getResponseCode:()=>tokenStatus,getContentText:()=>JSON.stringify(mockClaims)})},
-    SpreadsheetApp:{openById:()=>ss,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
+    SpreadsheetApp:{openById:()=>ss,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>!lockBusy,releaseLock(){}})},
+    Utilities:{getUuid:()=>'12345678-1234-4abc-8123-123456789012'},
     DriveApp:{getFolderById:()=>{if(failDrive)throw Error('Not found');return {getId:()=>folderId};},
       getFileById:()=>{throw Error('No file');}},
-    Date,JSON,Error,Math,Number,String,Object,Array,RegExp,parseInt,encodeURIComponent
+    Date,JSON,Error,Math,Number,String,Object,Array,RegExp,Set,parseInt,encodeURIComponent
   };
   vm.createContext(context);
   vm.runInContext(source,context,{filename:'Code.gs'});
+  context.testData={rowData,formats,writes};
   return context;
 }
 const request=(ctx,action='auth.me',payload={})=>ctx.hubRpc({action,idToken:'x'.repeat(150),payload});
@@ -232,4 +253,248 @@ test('only Owner can appoint and modify Admin; delegated Admin manages other rol
   assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com'}).error.code,'FORBIDDEN');
   assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com',role:'Sales'}).ok,true);
   assert.equal(request(owner,'members.save',{...member,mode:'update',role:'Designer'}).ok,true);
+});
+
+// Task 01.7 uses fabricated rows only; production is never contacted.
+const person={mode:'add',email:'person@dhas.com',displayName:'Synthetic Member',role:'Designer',status:'active'};
+const extended={...person,employeeId:'000123',department:'Design',myJobs:'Deny',inventory:'Allow',reports:'Default'};
+function ownerV2(options={}){
+  return makeContext({version:2,claimOverrides:ownerClaims,users:[ownerRow],memberWrites:true,...options});
+}
+test('12-field member round trip preserves leading zeroes, permissions and verified audit actor',()=>{
+  const ctx=ownerV2();
+  const result=request(ctx,'members.save',{...extended,updatedBy:'forged@dhas.com',updatedAt:'1999-01-01',owner:true});
+  assert.equal(result.ok,true,JSON.stringify(result));
+  assert.equal(result.data.employeeId,'000123');
+  assert.equal(result.data.myJobs,'Deny');
+  assert.equal(result.data.inventory,'Allow');
+  assert.equal(result.data.updatedBy,ownerEmail);
+  assert.notEqual(result.data.updatedAt,'1999-01-01');
+  assert.equal(result.data.auditLogged,true);
+  const list=request(ctx,'members.list');
+  assert.equal(list.data.schemaVersion,'2');
+  assert.equal(list.data.members[1].employeeId,'000123');
+  assert.equal(list.data.members[1].department,'Design');
+  assert.equal(list.data.members[1].updatedBy,ownerEmail);
+  assert.equal(ctx.testData.rowData.USERS[1][6],'000123');
+  assert.equal(ctx.testData.formats[0].fmt,'@');
+  const log=ctx.testData.rowData.ACTIVITY_LOG[0];
+  assert.equal(log[2],ownerEmail);
+  assert.equal(log[4],'member.add');
+  assert.equal(log[7],'success');
+  assert.equal(JSON.parse(log[8]).targetEmail,person.email);
+  assert.equal(log[8].includes('000123'),false);
+});
+test('legacy writes still work on a migrated header and do not overwrite new fields',()=>{
+  const ctx=ownerV2();
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  const changed=request(ctx,'members.save',{...person,mode:'update',displayName:'Changed Name',status:'disabled'});
+  assert.equal(changed.ok,true);
+  assert.equal(changed.data.employeeId,'000123');
+  assert.equal(changed.data.department,'Design');
+  assert.equal(changed.data.myJobs,'Deny');
+  assert.equal(changed.data.status,'disabled');
+  const originalCreated=changed.data.createdAt;
+  const blank=request(ctx,'members.save',{email:person.email,mode:'update',displayName:'',role:'',status:'',employeeId:'',department:'',myJobs:'',inventory:'',reports:''});
+  assert.equal(blank.ok,true);
+  assert.equal(blank.data.status,'disabled');
+  assert.equal(blank.data.myJobs,'Deny');
+  assert.equal(blank.data.inventory,'Allow');
+  assert.equal(blank.data.createdAt,originalCreated);
+  assert.equal(blank.data.displayName,'Changed Name');
+  const reset=request(ctx,'members.save',{email:person.email,mode:'update',myJobs:'Default'});
+  assert.equal(reset.ok,true);
+  assert.equal(reset.data.myJobs,'Default');
+  assert.equal(reset.data.status,'disabled');
+  assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,4);
+});
+test('legacy six-column API remains compatible but refuses explicit extended writes',()=>{
+  const ctx=makeContext({claimOverrides:ownerClaims,user:ownerRow,memberWrites:true});
+  assert.equal(request(ctx,'members.save',extended).error.code,'BAD_SCHEMA');
+  assert.equal(ctx.testData.writes.length,0);
+  assert.equal(request(ctx,'members.save',person).ok,true);
+  const out=request(ctx,'members.list').data;
+  assert.equal(out.schemaVersion,'1');
+  assert.equal(out.members[1].employeeId,'');
+  assert.equal(out.members[1].myJobs,'Default');
+});
+test('invalid, duplicate, mismatching employee ID, role or permission never mutate a row',()=>{
+  const ctx=ownerV2();
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  const before=ctx.testData.writes.length;
+  for(const [patch,code] of [
+    [{email:'other@dhas.com',employeeId:'000123'},'CONFLICT'],
+    [{email:'other@dhas.com',employeeId:'=1+1'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',department:'=IMPORTXML()'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',role:'Employee'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',myJobs:'Admin'},'BAD_REQUEST'],
+    [{mode:'update',employeeId:'000999'},'CONFLICT'],
+    [{email:ownerEmail,mode:'update'},'BAD_REQUEST'],
+    [{email:'other@gmail.com'},'BAD_REQUEST'],
+    [{email:'person@dhas.com'},'CONFLICT']
+  ]){
+    assert.equal(request(ctx,'members.save',{...extended,...patch}).error.code,code,JSON.stringify(patch));
+  }
+  assert.equal(ctx.testData.writes.length,before);
+});
+test('exact 12-column order is required, with zero writes on mismatch',()=>{
+  const invalid=headers.USERS.concat(['department','employee_id','my_jobs','inventory','reports','updated_by']);
+  const ctx=ownerV2({headerOverride:invalid});
+  assert.equal(request(ctx,'members.save',extended).error.code,'BAD_SCHEMA');
+  assert.equal(ctx.testData.writes.length,0);
+});
+test('delegated Admin cannot mutate Owner or other Admin, cannot assign Admin',()=>{
+  const delegate=['delegate@dhas.com','Delegate','Admin','active','','','000000','Team','Default','Default','Default',''];
+  const ctx=makeContext({version:2,claimOverrides:{email:delegate[0]},users:[ownerRow,delegate],memberWrites:true});
+  assert.equal(request(ctx,'members.save',{...extended,email:ownerEmail,mode:'update'}).error.code,'BAD_REQUEST');
+  assert.equal(request(ctx,'members.save',{...extended,email:delegate[0],mode:'update',role:'Sales'}).error.code,'FORBIDDEN');
+  assert.equal(request(ctx,'members.save',{...extended,role:'Admin'}).error.code,'FORBIDDEN');
+  assert.equal(ctx.testData.writes.length,0);
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  assert.equal(request(ctx,'members.list').data.members.find(x=>x.email===person.email).updatedBy,delegate[0]);
+});
+test('permission Deny blocks My Jobs RPC, invalid value is fail-closed, Owner remains protected',()=>{
+  for(const decision of ['Deny','malformed']){
+    const user=['designer@dhas.com','Designer','Designer','active','','','000222','Design',decision,'Allow','Default',''];
+    const ctx=makeContext({version:2,users:[user]});
+    const actor=request(ctx,'auth.me').data;
+    assert.equal(actor.permissions.myJobs,'Deny');
+    assert.equal(actor.effectivePermissions.myJobs,false);
+    assert.equal(actor.effectivePermissions.inventory,false);
+    assert.equal(actor.effectivePermissions.reports,false);
+    for(const [action,payload] of [['jobs.list',{}],['jobs.get',{jobId:'ART-2026-000001'}],['revisions.list',{jobId:'ART-2026-000001'}]])
+      assert.equal(request(ctx,action,payload).error.code,'FORBIDDEN');
+  }
+  const ownerWithDeny=[...ownerRow,'','','000333','Owner','Deny','Deny','Deny',''];
+  const ctx=ownerV2({users:[ownerWithDeny]});
+  assert.equal(request(ctx,'auth.me').data.effectivePermissions.myJobs,true);
+  assert.equal(request(ctx,'jobs.list',{}).ok,true);
+});
+test('writes disabled and concurrent lock prevent member mutation',()=>{
+  for(const [opts,code] of [[{memberWrites:false},'WRITES_DISABLED'],[{lockBusy:true},'BUSY']]){
+    const ctx=ownerV2(opts);
+    assert.equal(request(ctx,'members.save',extended).error.code,code);
+    assert.equal(ctx.testData.writes.length,0);
+  }
+});
+test('audit failure reports partial outcome without pretending member save failed',()=>{
+  const ctx=ownerV2({auditFail:true});
+  const r=request(ctx,'members.save',extended);
+  assert.equal(r.ok,true);
+  assert.equal(r.data.auditLogged,false);
+  assert.match(r.data.warning,/Member saved/);
+  assert.equal(request(ctx,'members.list').data.members[1].updatedBy,ownerEmail);
+});
+
+test('V8 bridge preserves both exact origins and routes responses only to the validated requester',()=>{
+  const html=readFileSync(path.join(here,'../backend/apps-script/Bridge.html'),'utf8');
+  const oldOrigin='https://somchais1113-ui.github.io',newOrigin='https://sccustom.vercel.app';
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= parentOriginJson ?>',JSON.stringify(oldOrigin));
+  const posts=[],requests=[];
+  let listener,success,failure;
+  const top={postMessage:(message,origin)=>posts.push({message,origin})};
+  const window={top,addEventListener:(type,callback)=>{if(type==='message')listener=callback;}};
+  const run={withSuccessHandler(fn){success=fn;return this;},withFailureHandler(fn){failure=fn;return this;},hubRpc(req){requests.push(req);if(req.payload.fail)failure();else success({ok:true,data:'synthetic'});}};
+  vm.runInNewContext(script,{window,google:{script:{run}}});
+  assert.equal(posts.length,2);
+  assert.deepEqual(posts.map(x=>x.origin),[oldOrigin,newOrigin]);
+  const data={channel:'sccustom.hub.v1',type:'request',id:'abcd123456789abc',action:'auth.me',idToken:'synthetic',payload:{}};
+  for(const origin of [oldOrigin,newOrigin]){
+    listener({source:top,origin,data});
+    assert.equal(posts.at(-1).origin,origin);
+    assert.equal(posts.at(-1).message.result.ok,true);
+  }
+  const count=requests.length;
+  listener({source:top,origin:newOrigin+'.bad.test',data});
+  listener({source:{},origin:newOrigin,data});
+  listener({source:top,origin:newOrigin,data:{...data,id:'bad'}});
+  assert.equal(requests.length,count);
+  listener({source:top,origin:newOrigin,data:{...data,payload:{fail:true}}});
+  assert.equal(posts.at(-1).origin,newOrigin);
+  assert.equal(posts.at(-1).message.result.ok,false);
+});
+
+test('only verified Admin and Owner receive inventory and report access, regardless of overrides',()=>{
+  for(const role of ['Sales','Designer','Manager','Admin']){
+    const user=['designer@dhas.com','Test',role,'active','','','000222','Design','Default','Allow','Allow',''];
+    const ctx=makeContext({version:2,users:[user]});
+    const actor=request(ctx,'auth.me').data;
+    assert.equal(actor.effectivePermissions.inventory,role==='Admin');
+    assert.equal(actor.effectivePermissions.reports,role==='Admin');
+    assert.equal(actor.effectivePermissions.myJobs,true);
+  }
+});
+
+const sampleEvent=(id,action,extra={})=>({id:'00000000-0000-4000-8000-'+String(id).padStart(12,'0'),action,at:new Date().toISOString(),jobKey:'99999999-1111-4111-8111-999999999999',jobId:'ART-2026-000001',revision:1,brand:'Quantum',product:'qtm-123456',method:'Silkscreen',quantity:1200,artworkReady:true,...extra});
+test('analytics writes are off by default and do not alter live member/job tables',()=>{
+ const ctx=makeContext();
+ assert.equal(request(ctx,'analytics.record',{events:[sampleEvent(1,'job.saved')]}).error.code,'WRITES_DISABLED');
+ assert.equal(ctx.testData.writes.length,0);
+});
+test('analytics batch is idempotent, strict, and only records verified actor',()=>{
+ const ctx=makeContext({analyticsEnabled:true,version:2,user:['designer@dhas.com','Designer','Designer','active','','','','Design','','','',''],settings:[['analytics_bu_by_department','{"Design":"BU Writing"}','']]});
+ const events=[sampleEvent(1,'job.saved',{actorEmail:'forged@example.com',customer:'Secret',artwork:'SECRET'}),sampleEvent(2,'job.saved')];
+ assert.equal(request(ctx,'analytics.record',{events}).ok,true);
+ assert.equal(request(ctx,'analytics.record',{events}).data.duplicates.length,2);
+ assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,2);
+ const row=ctx.testData.rowData.ACTIVITY_LOG[0];
+ assert.equal(row[2],'designer@dhas.com');assert.equal(JSON.parse(row[8]).bu,'BU Writing');assert.ok(!row[8].includes('SECRET'));assert.ok(!row[8].includes('forged'));
+ assert.equal(request(ctx,'analytics.record',{events:[{...events[0],quantity:999}]}).error.code,'CONFLICT');
+ assert.equal(request(ctx,'analytics.record',{events:[sampleEvent(3,'job.saved',{quantity:-1})]}).error.code,'BAD_REQUEST');
+ assert.equal(request(ctx,'analytics.summary',{from:'2026-01-01',to:'2026-12-31'}).error.code,'FORBIDDEN');
+});
+test('Admin report deduplicates jobs, revisions and exports, reports recorded quantity and permission',()=>{
+ const ctx=makeContext({analyticsEnabled:true,version:2,user:['designer@dhas.com','Admin','Admin','active','','','','Design','','','','']});
+ const at=new Date().toISOString(),day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+ const events=[sampleEvent(1,'workspace.open',{at}),sampleEvent(2,'job.saved',{at}),sampleEvent(3,'job.saved',{at,revision:2,quantity:1500}),sampleEvent(4,'job.approved',{at,revision:2,quantity:1500}),sampleEvent(5,'artwork.export',{at,revision:2,quantity:1500,format:'draft-pdf',exportId:'SCX-20261225120000-ABC123'}),sampleEvent(6,'artwork.export',{at,revision:2,quantity:1500,format:'draft-pdf',exportId:'SCX-20261225120000-ABC123'}),sampleEvent(7,'work.interval',{at,revision:2,activeSeconds:120})];
+ assert.equal(request(ctx,'analytics.record',{events}).ok,true);
+ const report=request(ctx,'analytics.summary',{from:day,to:day});
+ assert.equal(report.ok,true,JSON.stringify(report));const t=report.data.totals;
+ assert.equal(t.users,1);assert.equal(t.jobs,1);assert.equal(t.artworks,1);assert.equal(t.revisions,1);assert.equal(t.approved,1);assert.equal(t.firstPass,0);assert.equal(t.exports,1);assert.equal(t.quantity,1500);assert.equal(t.activeSeconds,120);
+ assert.equal(request(ctx,'analytics.summary',{from:day,to:day,bu:'Missing'}).data.totals.jobs,0);
+});
+
+test('only Admin may set BU for active member, using SETTINGS without altering USERS',()=>{
+ const user=['designer@dhas.com','Admin','Admin','active','','','','Design','','','',''];
+ const ctx=makeContext({analyticsEnabled:true,version:2,user});
+ const saved=request(ctx,'analytics.bu.save',{email:'designer@dhas.com',bu:'BU 3'});
+ assert.equal(saved.ok,true,JSON.stringify(saved));
+ assert.equal(ctx.testData.rowData.SETTINGS.length,1);
+ assert.equal(JSON.parse(ctx.testData.rowData.SETTINGS[0][1])['designer@dhas.com'],'BU 3');
+ assert.equal(ctx.testData.rowData.USERS[0][7],'Design');
+ assert.equal(request(ctx,'analytics.record',{events:[sampleEvent(1,'job.saved')]}).ok,true);
+ assert.equal(JSON.parse(ctx.testData.rowData.ACTIVITY_LOG.find(r=>r[4]==='job.saved')[8]).bu,'BU 3');
+ const ordinary=makeContext({analyticsEnabled:true});
+ assert.equal(request(ordinary,'analytics.bu.save',{email:'designer@dhas.com',bu:'BU 3'}).error.code,'FORBIDDEN');
+ assert.equal(request(ctx,'analytics.bu.save',{email:'not-listed@dhas.com',bu:'BU 3'}).error.code,'NOT_FOUND');
+});
+test('ten distinct verified actors can report one job each without duplicate refresh or export',()=>{
+ const ctx=makeContext({analyticsEnabled:true,version:2,user:['designer@dhas.com','Admin','Admin','active','','','','Design','','','','']});
+ const ss=ctx.SpreadsheetApp.openById();
+ for(let i=1;i<=10;i++){
+   const identity={email:'staff'+i+'@dhas.com',owner:false,sub:String(i)};
+   const event=sampleEvent(i,'job.saved',{jobKey:'11111111-1111-4111-8111-'+String(i).padStart(12,'0'),quantity:50});
+   assert.equal(ctx.analyticsRecord_(ss,identity,{events:[event]}).accepted.length,1);
+   assert.equal(ctx.analyticsRecord_(ss,identity,{events:[event]}).duplicates.length,1);
+ }
+ const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+ const report=request(ctx,'analytics.summary',{from:day,to:day}).data;
+ assert.equal(report.totals.users,10);assert.equal(report.totals.jobs,10);assert.equal(report.totals.quantity,500);
+});
+
+test('profile OAuth verification checks exact audience and verified hosted domain and never sends a token in URL',()=>{
+ const ctx=makeContext({analyticsEnabled:true});
+ const props=ctx.PropertiesService.getScriptProperties();
+ ctx.PropertiesService.getScriptProperties=()=>({getProperty:name=>name==='PROFILE_GOOGLE_WEB_CLIENT_ID'?'123456-profile.apps.googleusercontent.com':props.getProperty(name)});
+ const token='synthetic_access_token_123456',client='123456-profile.apps.googleusercontent.com';
+ const reply=x=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(x)});
+ ctx.UrlFetchApp.fetch=(url,opts)=>{
+   assert.ok(!url.includes(token));
+   if(url.includes('tokeninfo')){assert.equal(opts.method,'post');assert.equal(opts.payload.access_token,token);return reply({audience:client,issued_to:client,expires_in:120,user_id:'123',email:'test@dhas.com'});}
+   assert.equal(opts.headers.Authorization,'Bearer '+token);return reply({sub:'123',email:'test@dhas.com',email_verified:true,hd:'dhas.com'});
+ };
+ const id=ctx.analyticsProfileIdentity_(token,{ownerEmail:ownerEmail});
+ assert.equal(id.email,'test@dhas.com');
+ ctx.UrlFetchApp.fetch=()=>reply({audience:'wrong-client',issued_to:client,expires_in:120});
+ assert.throws(()=>ctx.analyticsProfileIdentity_(token,{ownerEmail:ownerEmail}),/verification failed/);
 });
