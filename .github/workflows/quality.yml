@@ -45,9 +45,12 @@ jobs:
           python3 -m http.server 8765 > /tmp/folder-server.log 2>&1 &
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node scripts/folder-browser-qa.mjs
+          node scripts/executive-browser-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: folder-browser-qa
-          path: folder-qa/
+          path: |
+            folder-qa/
+            executive-qa/
           if-no-files-found: ignore

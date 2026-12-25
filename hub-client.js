@@ -1,8 +1,9 @@
 // SCCUSTOM Central Hub — cross-origin iframe transport.
 // Never write Google tokens to localStorage, URL, console, or logs.
 export const HUB_CHANNEL='sccustom.hub.v1';
-export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list']);
-export const HUB_ADMIN_ACTIONS=Object.freeze(['members.list','members.save']);
+export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list','analytics.summary']);
+export const HUB_ADMIN_ACTIONS=Object.freeze(['members.list','members.save','analytics.bu.save']);
+export const HUB_EVENT_ACTIONS=Object.freeze(['analytics.record']);
 export function validBridgeUrl(url) {
   try {
     const u=new URL(url);
@@ -81,7 +82,7 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
     whenReady:()=>ready,
     async request(action,idToken,payload={}){
       if(closed)throw Error('Hub connection closed');
-      if(!HUB_READ_ACTIONS.includes(action)&&!HUB_ADMIN_ACTIONS.includes(action))throw Error('Action not available');
+      if(!HUB_READ_ACTIONS.includes(action)&&!HUB_ADMIN_ACTIONS.includes(action)&&!HUB_EVENT_ACTIONS.includes(action))throw Error('Action not available');
       if(typeof idToken!=='string'||!idToken)throw Error('กรุณา Sign in with Google');
       await ready;
       if(closed)throw Error('Hub connection closed');
