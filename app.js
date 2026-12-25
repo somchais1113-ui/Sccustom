@@ -1,4 +1,4 @@
-import {mountPrivacy} from './privacy-consent.js?v=20261225-entry';
+import {mountPrivacy} from './privacy-consent.js?v=20261225-entry-inline';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
