@@ -15,6 +15,10 @@ export function installPrivacyDom(doc){
     const details={append(...nodes){children.push(...nodes);}};
     return el;
   };
+  const originalQuery=doc.querySelector?.bind(doc);
+  const entry=element('main');
+  entry.append=(...nodes)=>{for(const node of nodes){if(node.id)mounted.set(node.id,node);node.parentElement=entry;}};
+  doc.querySelector=selector=>selector==='.dhas-entry'?entry:originalQuery?.(selector)??null;
   doc.getElementById=id=>mounted.get(id)??originalGet?.(id)??null;
   doc.createElement=tag=>['aside','p'].includes(tag)?element(tag):originalCreate?.(tag)??element(tag);
   doc.body??={};
