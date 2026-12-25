@@ -174,16 +174,35 @@ function notify(message,bad=false){
 function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){if(isEngraving(job()))return 'Engraving';return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
-let verifiedHubRole='',roleCheckEpoch=0;
+let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',roleCheckEpoch=0;
+// The public Google profile is display-only; an Admin must have a valid
+// Central Hub credential and a matching server-confirmed account.
+function adminAccess(){
+  return verifiedHubRole==='Admin' && !!verifiedHubEmail &&
+    verifiedHubEmail===googleProfile()?.email && !!verifiedHubToken && verifiedHubToken===restoreHubCredential();
+}
+function viewAllowed(target){
+  if(target==='library'||target==='reports')return adminAccess();
+  if(target==='dashboard')return !!googleProfile() && rememberedEntry()==='google';
+  return ROUTE_VIEWS.has(target);
+}
+function resetVerifiedRole(){roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';}
+
 async function verifyHubRole(){
   const token=restoreHubCredential(), current=++roleCheckEpoch;
-  verifiedHubRole='';if(!token)return;
+  const previous=verifiedHubRole;
+  if(!token){resetVerifiedRole();if(previous)render();return;}
   let client;try{
     const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
     const actor=await client.request('auth.me',token);
-    if(current===roleCheckEpoch&&actor?.email===googleProfile()?.email){verifiedHubRole=actor.role;if(view==='profile')render();}
-  }catch{if(current===roleCheckEpoch&&view==='profile')render();}finally{client?.close();}
+    if(current===roleCheckEpoch){
+      if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
+        verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;
+      }else resetVerifiedRole();
+      if(previous!==verifiedHubRole||view==='profile')render();
+    }
+  }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(previous||view==='profile')render();}}finally{client?.close();}
 }
 function profileNav(){
   const account=googleProfile(), label=account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
@@ -199,7 +218,7 @@ function accountPage(){
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
   :`<p>ตอนนี้ใช้งานแบบ Guest</p><button type="button" class="primary-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบด้วย Google</button>
   ${configured?'':`<details open><summary>ตั้งค่า Google OAuth Client ID</summary><p>ต้องใช้ Web Client ID ที่อนุญาตให้ใช้กับโดเมน SCCUSTOM</p><label>Google OAuth Client ID <input id="profile-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button type="button" class="outline-btn" data-action="profile-save-client">บันทึก Client ID</button></details>`}`}
-  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p><button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button></div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
+  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p>${account?`<button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} ${adminAccess()?'เปิด Admin / จัดการสิทธิ์':'ยืนยันสิทธิ์ผู้ดูแลระบบ (Admin / Owner)'}</button>`:''}</div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
 }
 function entryPage(){
   const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
@@ -306,7 +325,7 @@ function header(){
   const links=[['home','home',currentLanguage()==='th'?'หน้าแรก':'Home'],['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="home" title="DHAS DESIGNPRO · Smart Artwork Studio"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
-    <nav class="topnav" aria-label="Primary">${links.map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
+    <nav class="topnav" aria-label="Primary">${links.filter(([id])=>viewAllowed(id)).map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-footer" aria-label="Workspace preferences">
       <div class="rail-footer-heading">PREFERENCES</div>
@@ -316,7 +335,7 @@ function header(){
       </button>
       <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
       <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
-      <button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">${icon('shield',19)}<span>Admin</span>${icon('open',14)}</button>
+      ${adminAccess()?'<button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">'+icon('shield',19)+'<span>Admin</span>'+icon('open',14)+'</button>':''}
       ${profileNav()}
     </div>
   </header>`;
@@ -1166,7 +1185,7 @@ async function resizeProductImage(file){
   return {data:cvs.toDataURL('image/webp',.82),sourceWidth:img.naturalWidth,sourceHeight:img.naturalHeight};
 }
 app.addEventListener('submit',async ev=>{
-  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();
+  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();if(!adminAccess())return;
   const form=ev.target,info=Object.fromEntries(new FormData(form)),fileList=[...(form.querySelector('#product-assets')?.files||[])];
   try{
     if(!fileList.length)throw Error('กรุณาแนบภาพสินค้าอย่างน้อย 1 สี');
@@ -1184,7 +1203,7 @@ app.addEventListener('submit',async ev=>{
       variants.push({id:variant+'-'+(i+1),name:variant,en:variant,swatch:['#37c5d9','#ed9fb8','#f1d551','#71c59d','#9d8cd2','#334155'][i%6],photo:image.data,fileName:proposedFilename(brand.code,code,variant),sourceImageSize:[image.sourceWidth,image.sourceHeight]});
     }
     const p={id,brand:brand.name,model:code,series,type:info.type||'ปากกา',nib:info.nib||'-',name:brand.code+'-'+series,printProcess:'Silkscreen',lengthMm:+info.length,printWidthMm:+info.width,printHeightMm:+info.height,variants,verified:false,specVersion:1};
-    saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
+    if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนบันทึก');saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
 function logoDropOverlay(){
@@ -1209,6 +1228,7 @@ async function enterWorkspace(){
  }finally{overlay.remove();document.body.style.overflow=previousOverflow;entryMotionBusy=false;}
 }
 function render(){
+  if(!viewAllowed(view))view=rememberedEntry()?'home':'landing';
   capabilityObserver?.disconnect();
   syncRoute();
   disposeSleeve();
@@ -1401,16 +1421,16 @@ app.addEventListener('click',async ev=>{
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
-    if(action==='entry-guest'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('guest');await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();return;}
+    if(action==='entry-guest'){resetVerifiedRole();signOutProfile();setEntry('guest');await enterWorkspace();return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();void verifyHubRole();return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;verifiedHubRole='';roleCheckEpoch++;setEntry('google');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;resetVerifiedRole();setEntry('google');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
-    if(action==='profile-sign-out'){roleCheckEpoch++;verifiedHubRole='';signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
-    if(action==='admin-portal'){window.location.assign('./admin.html');return;}
-    if(action==='go-view'){artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
+    if(action==='profile-sign-out'){resetVerifiedRole();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
+    if(action==='admin-portal'){if(!googleProfile())return;window.location.assign('./admin.html');return;}
+    if(action==='go-view'){if(!viewAllowed(btn.dataset.view)){notify('เมนูนี้ไม่อยู่ในสิทธิ์การใช้งาน',true);return;}artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();return;}
     if(action==='open-roster'){
       if(!isEngraving(j))return;
       const previousProduct=PRODUCT.id;
@@ -1520,19 +1540,21 @@ app.addEventListener('click',async ev=>{
       if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyArtworkFont(j,j.textArtwork,true);return;
     }
-    if(action==='use-catalog'){const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
+    if(action==='use-catalog'){if(!adminAccess())return;const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
     if(action==='download-audit-log'){
+      if(!adminAccess())return;
       downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
       notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
     }
     if(action==='catalog-export'){
+      if(!adminAccess())return;
       const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
       downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:savedProductMasters()},null,2),
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }
-    if(action==='catalog-import'){document.querySelector('#catalog-import-file')?.click();return;}
+    if(action==='catalog-import'){if(!adminAccess())return;document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
     if(action==='drive-disconnect'){disconnectDrive();cloudJobs=[];render();return;}
@@ -1765,9 +1787,10 @@ app.addEventListener('change',async ev=>{
       notify('เพิ่ม '+artworkFontName(id)+' ไว้ในเบราว์เซอร์นี้แล้ว');return;
     }
     if(t.matches('#catalog-import-file')){
+      if(!adminAccess())return;
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');
       const data=JSON.parse(await f.text());if(data.app!=='SCCUSTOM-CATALOG'||!Array.isArray(data.products))throw Error('ไม่ใช่ Catalog SCCUSTOM');
-      data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
+      if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนนำเข้า');data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
       render();notify('นำเข้า Catalog '+data.products.length+' รุ่นแล้ว');return;
     }
     if(t.matches('#logo-file')){
@@ -1891,6 +1914,8 @@ window.addEventListener?.('popstate',()=>{const next=routeFromLocation();if(next
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
+if(googleProfile()&&rememberedEntry()==='google')void verifyHubRole();
+window.addEventListener?.('focus',()=>{if(googleProfile()&&restoreHubCredential())void verifyHubRole();else if(verifiedHubRole){resetVerifiedRole();render();}});
 void restoreArtworkFonts().then(()=>{
   if(view==='roster'||(view==='editor'&&step===3&&artworkMode(job())!=='logo'))render();
 }).catch(()=>{});

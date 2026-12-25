@@ -27,16 +27,35 @@ const headers={
   SETTINGS:['key','value','description']
 };
 function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','Designer','active'],
-  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false}={}){
+  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false,version=1,headerOverride,auditFail=false,lockBusy=false}={}){
   const mockClaims={...claims,...claimOverrides};
-  const rowData={USERS:users??[user],JOBS:job?[job]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[]};
+  const rowData={USERS:(users??[user]).map(r=>[...r]),JOBS:job?[[...job]]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[]};
+  const formats=[],writes=[];
+  let maxRows=1000;
+  const schema={...headers,USERS:headerOverride??(version===2?headers.USERS.concat(['employee_id','department','my_jobs','inventory','reports','updated_by']):headers.USERS)};
   const sheets={};
-  for(const [name,head] of Object.entries(headers)){
+  for(const [name,head] of Object.entries(schema)){
+    const cell=(row,col)=>row===1 ? head[col-1] : rowData[name][row-2]?.[col-1];
     sheets[name]={
       getLastColumn:()=>head.length,
       getLastRow:()=>rowData[name].length+1,
-      getRange:(row=1,col=1,n=1,width=1)=>({getDisplayValues:()=>[head,...rowData[name]].map(r=>Array.from({length:head.length},(_,i)=>r[i]??'')),setValues:values=>{for(let i=0;i<values.length;i++)for(let j=0;j<values[i].length;j++)rowData[name][row-2+i][col-1+j]=values[i][j];},setValue:value=>{rowData[name][row-2][col-1]=value;}}),
-      appendRow:row=>rowData[name].push(row)
+      getMaxRows:()=>maxRows,
+      insertRowsAfter:(_,count)=>{maxRows+=count;},
+      getRange:(row=1,col=1,n=1,width=1)=>({
+        getDisplayValues:()=>Array.from({length:n},(_,i)=>Array.from({length:width},(_,j)=>String(cell(row+i,col+j)??''))),
+        getValue:()=>cell(row,col)??'',
+        getFormula:()=>'',
+        setNumberFormat:fmt=>{formats.push({name,row,col,fmt});},
+        setValues:values=>{
+          writes.push({name,row,col,n:values.length,width:values[0].length});
+          for(let i=0;i<values.length;i++){
+            const target=rowData[name][row-2+i]??(rowData[name][row-2+i]=[]);
+            for(let j=0;j<values[i].length;j++)target[col-1+j]=values[i][j];
+          }
+        },
+        setValue:value=>{rowData[name][row-2][col-1]=value;}
+      }),
+      appendRow:row=>{if(name==='ACTIVITY_LOG'&&auditFail)throw Error('synthetic audit failure');rowData[name].push([...row]);writes.push({name,append:true});}
     };
   }
   const ss={getSheetByName:name=>sheets[name]??null};
@@ -46,13 +65,15 @@ function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','De
       PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner,HUB_MEMBER_WRITES_ENABLED:memberWrites?'true':'false'
     })[name]||''})},
     UrlFetchApp:{fetch:()=>({getResponseCode:()=>tokenStatus,getContentText:()=>JSON.stringify(mockClaims)})},
-    SpreadsheetApp:{openById:()=>ss,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
+    SpreadsheetApp:{openById:()=>ss,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>!lockBusy,releaseLock(){}})},
+    Utilities:{getUuid:()=>'12345678-1234-4abc-8123-123456789012'},
     DriveApp:{getFolderById:()=>{if(failDrive)throw Error('Not found');return {getId:()=>folderId};},
       getFileById:()=>{throw Error('No file');}},
     Date,JSON,Error,Math,Number,String,Object,Array,RegExp,parseInt,encodeURIComponent
   };
   vm.createContext(context);
   vm.runInContext(source,context,{filename:'Code.gs'});
+  context.testData={rowData,formats,writes};
   return context;
 }
 const request=(ctx,action='auth.me',payload={})=>ctx.hubRpc({action,idToken:'x'.repeat(150),payload});
@@ -232,4 +253,174 @@ test('only Owner can appoint and modify Admin; delegated Admin manages other rol
   assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com'}).error.code,'FORBIDDEN');
   assert.equal(request(admin,'members.save',{...member,email:'other@dhas.com',role:'Sales'}).ok,true);
   assert.equal(request(owner,'members.save',{...member,mode:'update',role:'Designer'}).ok,true);
+});
+
+// Task 01.7 uses fabricated rows only; production is never contacted.
+const person={mode:'add',email:'person@dhas.com',displayName:'Synthetic Member',role:'Designer',status:'active'};
+const extended={...person,employeeId:'000123',department:'Design',myJobs:'Deny',inventory:'Allow',reports:'Default'};
+function ownerV2(options={}){
+  return makeContext({version:2,claimOverrides:ownerClaims,users:[ownerRow],memberWrites:true,...options});
+}
+test('12-field member round trip preserves leading zeroes, permissions and verified audit actor',()=>{
+  const ctx=ownerV2();
+  const result=request(ctx,'members.save',{...extended,updatedBy:'forged@dhas.com',updatedAt:'1999-01-01',owner:true});
+  assert.equal(result.ok,true,JSON.stringify(result));
+  assert.equal(result.data.employeeId,'000123');
+  assert.equal(result.data.myJobs,'Deny');
+  assert.equal(result.data.inventory,'Allow');
+  assert.equal(result.data.updatedBy,ownerEmail);
+  assert.notEqual(result.data.updatedAt,'1999-01-01');
+  assert.equal(result.data.auditLogged,true);
+  const list=request(ctx,'members.list');
+  assert.equal(list.data.schemaVersion,'2');
+  assert.equal(list.data.members[1].employeeId,'000123');
+  assert.equal(list.data.members[1].department,'Design');
+  assert.equal(list.data.members[1].updatedBy,ownerEmail);
+  assert.equal(ctx.testData.rowData.USERS[1][6],'000123');
+  assert.equal(ctx.testData.formats[0].fmt,'@');
+  const log=ctx.testData.rowData.ACTIVITY_LOG[0];
+  assert.equal(log[2],ownerEmail);
+  assert.equal(log[4],'member.add');
+  assert.equal(log[7],'success');
+  assert.equal(JSON.parse(log[8]).targetEmail,person.email);
+  assert.equal(log[8].includes('000123'),false);
+});
+test('legacy writes still work on a migrated header and do not overwrite new fields',()=>{
+  const ctx=ownerV2();
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  const changed=request(ctx,'members.save',{...person,mode:'update',displayName:'Changed Name',status:'disabled'});
+  assert.equal(changed.ok,true);
+  assert.equal(changed.data.employeeId,'000123');
+  assert.equal(changed.data.department,'Design');
+  assert.equal(changed.data.myJobs,'Deny');
+  assert.equal(changed.data.status,'disabled');
+  const originalCreated=changed.data.createdAt;
+  const blank=request(ctx,'members.save',{email:person.email,mode:'update',displayName:'',role:'',status:'',employeeId:'',department:'',myJobs:'',inventory:'',reports:''});
+  assert.equal(blank.ok,true);
+  assert.equal(blank.data.status,'disabled');
+  assert.equal(blank.data.myJobs,'Deny');
+  assert.equal(blank.data.inventory,'Allow');
+  assert.equal(blank.data.createdAt,originalCreated);
+  assert.equal(blank.data.displayName,'Changed Name');
+  const reset=request(ctx,'members.save',{email:person.email,mode:'update',myJobs:'Default'});
+  assert.equal(reset.ok,true);
+  assert.equal(reset.data.myJobs,'Default');
+  assert.equal(reset.data.status,'disabled');
+  assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,4);
+});
+test('legacy six-column API remains compatible but refuses explicit extended writes',()=>{
+  const ctx=makeContext({claimOverrides:ownerClaims,user:ownerRow,memberWrites:true});
+  assert.equal(request(ctx,'members.save',extended).error.code,'BAD_SCHEMA');
+  assert.equal(ctx.testData.writes.length,0);
+  assert.equal(request(ctx,'members.save',person).ok,true);
+  const out=request(ctx,'members.list').data;
+  assert.equal(out.schemaVersion,'1');
+  assert.equal(out.members[1].employeeId,'');
+  assert.equal(out.members[1].myJobs,'Default');
+});
+test('invalid, duplicate, mismatching employee ID, role or permission never mutate a row',()=>{
+  const ctx=ownerV2();
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  const before=ctx.testData.writes.length;
+  for(const [patch,code] of [
+    [{email:'other@dhas.com',employeeId:'000123'},'CONFLICT'],
+    [{email:'other@dhas.com',employeeId:'=1+1'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',department:'=IMPORTXML()'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',role:'Employee'},'BAD_REQUEST'],
+    [{email:'other@dhas.com',employeeId:'000999',myJobs:'Admin'},'BAD_REQUEST'],
+    [{mode:'update',employeeId:'000999'},'CONFLICT'],
+    [{email:ownerEmail,mode:'update'},'BAD_REQUEST'],
+    [{email:'other@gmail.com'},'BAD_REQUEST'],
+    [{email:'person@dhas.com'},'CONFLICT']
+  ]){
+    assert.equal(request(ctx,'members.save',{...extended,...patch}).error.code,code,JSON.stringify(patch));
+  }
+  assert.equal(ctx.testData.writes.length,before);
+});
+test('exact 12-column order is required, with zero writes on mismatch',()=>{
+  const invalid=headers.USERS.concat(['department','employee_id','my_jobs','inventory','reports','updated_by']);
+  const ctx=ownerV2({headerOverride:invalid});
+  assert.equal(request(ctx,'members.save',extended).error.code,'BAD_SCHEMA');
+  assert.equal(ctx.testData.writes.length,0);
+});
+test('delegated Admin cannot mutate Owner or other Admin, cannot assign Admin',()=>{
+  const delegate=['delegate@dhas.com','Delegate','Admin','active','','','000000','Team','Default','Default','Default',''];
+  const ctx=makeContext({version:2,claimOverrides:{email:delegate[0]},users:[ownerRow,delegate],memberWrites:true});
+  assert.equal(request(ctx,'members.save',{...extended,email:ownerEmail,mode:'update'}).error.code,'BAD_REQUEST');
+  assert.equal(request(ctx,'members.save',{...extended,email:delegate[0],mode:'update',role:'Sales'}).error.code,'FORBIDDEN');
+  assert.equal(request(ctx,'members.save',{...extended,role:'Admin'}).error.code,'FORBIDDEN');
+  assert.equal(ctx.testData.writes.length,0);
+  assert.equal(request(ctx,'members.save',extended).ok,true);
+  assert.equal(request(ctx,'members.list').data.members.find(x=>x.email===person.email).updatedBy,delegate[0]);
+});
+test('permission Deny blocks My Jobs RPC, invalid value is fail-closed, Owner remains protected',()=>{
+  for(const decision of ['Deny','malformed']){
+    const user=['designer@dhas.com','Designer','Designer','active','','','000222','Design',decision,'Allow','Default',''];
+    const ctx=makeContext({version:2,users:[user]});
+    const actor=request(ctx,'auth.me').data;
+    assert.equal(actor.permissions.myJobs,'Deny');
+    assert.equal(actor.effectivePermissions.myJobs,false);
+    assert.equal(actor.effectivePermissions.inventory,false);
+    assert.equal(actor.effectivePermissions.reports,false);
+    for(const [action,payload] of [['jobs.list',{}],['jobs.get',{jobId:'ART-2026-000001'}],['revisions.list',{jobId:'ART-2026-000001'}]])
+      assert.equal(request(ctx,action,payload).error.code,'FORBIDDEN');
+  }
+  const ownerWithDeny=[...ownerRow,'','','000333','Owner','Deny','Deny','Deny',''];
+  const ctx=ownerV2({users:[ownerWithDeny]});
+  assert.equal(request(ctx,'auth.me').data.effectivePermissions.myJobs,true);
+  assert.equal(request(ctx,'jobs.list',{}).ok,true);
+});
+test('writes disabled and concurrent lock prevent member mutation',()=>{
+  for(const [opts,code] of [[{memberWrites:false},'WRITES_DISABLED'],[{lockBusy:true},'BUSY']]){
+    const ctx=ownerV2(opts);
+    assert.equal(request(ctx,'members.save',extended).error.code,code);
+    assert.equal(ctx.testData.writes.length,0);
+  }
+});
+test('audit failure reports partial outcome without pretending member save failed',()=>{
+  const ctx=ownerV2({auditFail:true});
+  const r=request(ctx,'members.save',extended);
+  assert.equal(r.ok,true);
+  assert.equal(r.data.auditLogged,false);
+  assert.match(r.data.warning,/Member saved/);
+  assert.equal(request(ctx,'members.list').data.members[1].updatedBy,ownerEmail);
+});
+
+test('V8 bridge preserves both exact origins and routes responses only to the validated requester',()=>{
+  const html=readFileSync(path.join(here,'../backend/apps-script/Bridge.html'),'utf8');
+  const oldOrigin='https://somchais1113-ui.github.io',newOrigin='https://sccustom.vercel.app';
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('<?!= parentOriginJson ?>',JSON.stringify(oldOrigin));
+  const posts=[],requests=[];
+  let listener,success,failure;
+  const top={postMessage:(message,origin)=>posts.push({message,origin})};
+  const window={top,addEventListener:(type,callback)=>{if(type==='message')listener=callback;}};
+  const run={withSuccessHandler(fn){success=fn;return this;},withFailureHandler(fn){failure=fn;return this;},hubRpc(req){requests.push(req);if(req.payload.fail)failure();else success({ok:true,data:'synthetic'});}};
+  vm.runInNewContext(script,{window,google:{script:{run}}});
+  assert.equal(posts.length,2);
+  assert.deepEqual(posts.map(x=>x.origin),[oldOrigin,newOrigin]);
+  const data={channel:'sccustom.hub.v1',type:'request',id:'abcd123456789abc',action:'auth.me',idToken:'synthetic',payload:{}};
+  for(const origin of [oldOrigin,newOrigin]){
+    listener({source:top,origin,data});
+    assert.equal(posts.at(-1).origin,origin);
+    assert.equal(posts.at(-1).message.result.ok,true);
+  }
+  const count=requests.length;
+  listener({source:top,origin:newOrigin+'.bad.test',data});
+  listener({source:{},origin:newOrigin,data});
+  listener({source:top,origin:newOrigin,data:{...data,id:'bad'}});
+  assert.equal(requests.length,count);
+  listener({source:top,origin:newOrigin,data:{...data,payload:{fail:true}}});
+  assert.equal(posts.at(-1).origin,newOrigin);
+  assert.equal(posts.at(-1).message.result.ok,false);
+});
+
+test('only verified Admin and Owner receive inventory and report access, regardless of overrides',()=>{
+  for(const role of ['Sales','Designer','Manager','Admin']){
+    const user=['designer@dhas.com','Test',role,'active','','','000222','Design','Default','Allow','Allow',''];
+    const ctx=makeContext({version:2,users:[user]});
+    const actor=request(ctx,'auth.me').data;
+    assert.equal(actor.effectivePermissions.inventory,role==='Admin');
+    assert.equal(actor.effectivePermissions.reports,role==='Admin');
+    assert.equal(actor.effectivePermissions.myJobs,true);
+  }
 });

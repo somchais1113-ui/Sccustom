@@ -1,3 +1,4 @@
+import {installPrivacyDom} from './fixture-privacy-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newJob,ink,printInkSummary,variantInks,PRODUCT} from '../data.js';
@@ -16,6 +17,7 @@ test('placement-stage colour controls update real artwork, preserve position and
   const toast={classList:{remove(){}}};
   globalThis.document={baseURI:'https://example.github.io/Sccustom/',querySelector:s=>s==='#app'?app:s==='#toast'?toast:null,querySelectorAll:()=>[]};
   globalThis.window={};
+  installPrivacyDom(globalThis.document);
   await import('../app.js');
   const stored=()=>JSON.parse(storage.get('sccustom-artwork-studio-v1')).jobs[0];
   const click=(action,dataset={},extra={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset},...extra})}});

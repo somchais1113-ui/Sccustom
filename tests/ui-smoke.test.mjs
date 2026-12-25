@@ -1,3 +1,4 @@
+import {installPrivacyDom} from './fixture-privacy-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,6 +13,9 @@ test('initial UI renders and text-editor step is interactive with event bindings
   globalThis.document={baseURI:'https://example.github.io/sccustom/',querySelector:(sel)=>sel==='#app'?app:sel==='[data-draft-export-status]'?exportMessage:sel==='[data-action="language-open"]'?{focus(){focused='language-open';}}:sel==='#review-heading'?{focus(){focused='review-heading';}}:null,querySelectorAll:sel=>sel==='[data-action="draft-export"]'?exportButtons:sel==='.language-dialog button:not([disabled])'?modalButtons:[],getElementById:id=>id==='studio-profile'?resolvePanel:null};
   globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   globalThis.window={};
+  globalThis.alert=()=>{};
+  globalThis.sessionStorage={getItem:k=>storage.get('session:'+k)||null,setItem:(k,v)=>storage.set('session:'+k,v),removeItem:k=>storage.delete('session:'+k)};
+  installPrivacyDom(globalThis.document);
   await import('../app.js');
   assert.match(app.innerHTML,/class="dhas-entry"/);
   assert.match(app.innerHTML,/href="\.\/\?view=capabilities"/);
@@ -259,15 +263,32 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.match(app.innerHTML,/data-file-drop-overlay/);
   assert.match(app.innerHTML,/<details class="converter-picker" data-converter-picker>/);
   assert.match(app.innerHTML,/accept=".plt,.hpgl,.svg,.png,.jpg,.jpeg,.webp,.rar"/);
+  assert.doesNotMatch(app.innerHTML,/data-view="library"|data-view="reports"|data-view="dashboard"|class="rail-utility rail-admin"/);
   await click('go-view',{view:'library'});
-  assert.match(app.innerHTML,/Product Master/);
-  assert.match(app.innerHTML,/Master Art/);
-  assert.match(app.innerHTML,/Add New Product|เพิ่ม Product Master/);
+  assert.doesNotMatch(app.innerHTML,/id="product-admin-form"/);
+  await click('go-view',{view:'reports'});
+  assert.doesNotMatch(app.innerHTML,/WORKFLOW ANALYTICS/);
+  await click('go-view',{view:'dashboard'});
+  assert.doesNotMatch(app.innerHTML,/Google Drive ส่วนบุคคล/);
+  // A verified ordinary Google profile can sign in with any domain but
+  // never gains administrative access from Google display claims.
+  globalThis.google={accounts:{oauth2:{initTokenClient(opts){return {requestAccessToken(){opts.callback({access_token:'synthetic'});}};}}}};
+  globalThis.fetch=async()=>({ok:true,json:async()=>({sub:'synthetic',name:'External Customer',email:'customer@example.test',email_verified:true,role:'Admin'})});
+  await click('go-view',{view:'profile'});
+  await click('profile-sign-in');
+  assert.match(app.innerHTML,/External Customer/);
+  assert.match(app.innerHTML,/data-view="dashboard"/);
+  assert.doesNotMatch(app.innerHTML,/data-view="library"|data-view="reports"|class="rail-utility rail-admin"/);
   await click('go-view',{view:'dashboard'});
   assert.match(app.innerHTML,/Google Drive ส่วนบุคคล/);
   assert.match(app.innerHTML,/data-action="backup-current-job"/);
-  assert.match(app.innerHTML,/ไม่ซิงก์อัตโนมัติ/);
-  assert.match(app.innerHTML,/Import Project JSON/);
+  await click('go-view',{view:'library'});
+  assert.doesNotMatch(app.innerHTML,/id="product-admin-form"/);
+  await click('go-view',{view:'reports'});
+  assert.doesNotMatch(app.innerHTML,/WORKFLOW ANALYTICS/);
+  await click('go-view',{view:'profile'});
+  await click('profile-sign-out');
+  assert.match(app.innerHTML,/class="dhas-entry"/);
 });
 
 

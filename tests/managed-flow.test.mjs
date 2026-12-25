@@ -1,3 +1,4 @@
+import {installPrivacyDom} from './fixture-privacy-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cp, mkdtemp, writeFile, rm } from 'node:fs/promises';
@@ -9,7 +10,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
-  for(const n of ['package.json','app.js','design-tools.js','utility-pages.js','workspace-dock.js','chang-bird.js','converter-ui.js','folder-studio.js','folder-geometry.js','folder-assets.js','folder-export.js','folder-preview-3d.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','quality-check.js','pen-area.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
+  for(const n of ['package.json','app.js','privacy-consent.js','design-tools.js','utility-pages.js','workspace-dock.js','chang-bird.js','converter-ui.js','folder-studio.js','folder-geometry.js','folder-assets.js','folder-export.js','folder-preview-3d.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','quality-check.js','pen-area.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
     await cp(join(root,n),join(dir,n),{recursive:true});
   }
   const config=join(dir,'config','brand-logos.js');
@@ -38,6 +39,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   const logo={complete:true,naturalWidth:50,addEventListener(){}};
   let html='';
   globalThis.window={open:()=>({document:{open(){},write(s){html=s;},close(){},querySelector(){return logo;},getElementById:id=>id==='proof-print'?printButton:status},focus(){}})};
+  installPrivacyDom(globalThis.document);
   await import(pathToFileURL(join(dir,'app.js')));
   const click=(action,dataset={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset}})}});
   const change=(selector,value)=>listeners.change({target:{matches:s=>s===selector,value}});

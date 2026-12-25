@@ -8,7 +8,9 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:950},acceptDownloads:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.FOLDER_QA_URL||'http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-choice=essential]').click();
  await page.locator('[data-action=entry-guest]').click();
+ await page.getByRole('link',{name:'Customize Studio',exact:true}).click();
  await page.locator('#production-method').selectOption('Folder');
  await page.locator('[data-folder-workspace]').waitFor();
  const action=(k,v)=>page.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();

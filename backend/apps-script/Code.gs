@@ -12,6 +12,10 @@ var HUB_SCHEMA = ['JOBS','REVISIONS','ACTIVITY_LOG','EXPORT_LOG','USERS','SETTIN
 var HUB_ROLES = ['Admin','Manager','Designer','Sales'];
 var HUB_ACTIONS = ['auth.me','system.health','jobs.list','jobs.get','revisions.list','members.list','members.save'];
 var HUB_MAX_ROWS = 10000;
+var HUB_USER_HEADERS_V1 = ['email','display_name','role','status','created_at','updated_at'];
+var HUB_USER_HEADERS_V2 = HUB_USER_HEADERS_V1.concat(['employee_id','department','my_jobs','inventory','reports','updated_by']);
+var HUB_PERMISSION_FIELDS = {myJobs:'my_jobs',inventory:'inventory',reports:'reports'};
+var HUB_AUDIT_HEADERS = ['event_id','timestamp','actor_email','job_id','action','revision','request_id','result','detail'];
 
 function doGet() {
   var props = PropertiesService.getScriptProperties();
@@ -104,18 +108,66 @@ function hubTable_(ss, name) {
     });
 }
 
-function hubActor_(ss, identity) {
-  var users = hubTable_(ss,'USERS');
-  var matched = users.filter(function(u) {
-    return String(u.email || '').trim().toLowerCase() === identity.email;
+// A strict header contract keeps both the old six-field client and the new
+// twelve-field registry compatible without silently interpreting shifted columns.
+function hubUsers_(ss) {
+  var sheet=ss.getSheetByName('USERS');
+  var columns=sheet ? sheet.getLastColumn() : 0;
+  var expected=columns===HUB_USER_HEADERS_V1.length ? HUB_USER_HEADERS_V1 : HUB_USER_HEADERS_V2;
+  if(!sheet || columns!==expected.length || sheet.getLastRow()<1 || sheet.getLastRow()>HUB_MAX_ROWS)
+    throw hubError_('BAD_SCHEMA','Invalid USERS schema');
+  var grid=sheet.getRange(1,1,sheet.getLastRow(),columns).getDisplayValues();
+  if(expected.some(function(key,index){return grid[0][index]!==key;}))
+    throw hubError_('BAD_SCHEMA','Invalid USERS column order');
+  return {sheet:sheet,version:columns===12?2:1,columns:columns,rows:grid.slice(1).map(function(row,index){
+    var value={rowNumber:index+2};
+    expected.forEach(function(key,col){value[key]=String(row[col]==null?'':row[col]);});
+    return value;
+  })};
+}
+
+function hubPermission_(value) {
+  if(value==null || String(value).trim()==='') return 'Default';
+  var normalized=String(value).trim();
+  // An unexpected spreadsheet value never creates a permission grant.
+  return ['Default','Allow','Deny'].includes(normalized) ? normalized : 'Deny';
+}
+
+function hubPermissions_(user) {
+  var result={};
+  Object.keys(HUB_PERMISSION_FIELDS).forEach(function(key){
+    result[key]=hubPermission_(user[HUB_PERMISSION_FIELDS[key]]);
   });
-  var user = matched[0];
-  var role = String(user && user.role || '').trim();
-  if (matched.length !== 1 || String(user.status || '').trim().toLowerCase() !== 'active' ||
-      HUB_ROLES.indexOf(role) === -1 || (identity.owner && role !== 'Admin')) {
-    throw hubError_('FORBIDDEN', 'Account is not an active approved Hub user');
+  return result;
+}
+
+function hubEffectivePermissions_(permissions, owner, role) {
+  // Reports and inventory are administrative areas, never grantable by a
+  // per-user Allow override. Preserve registered users' My Jobs policy.
+  var admin=!!owner || role==='Admin';
+  return {myJobs:admin || permissions.myJobs!=='Deny',inventory:admin,reports:admin};
+}
+
+function hubActor_(ss, identity) {
+  var registry=hubUsers_(ss);
+  var matched=registry.rows.filter(function(u){
+    return String(u.email||'').trim().toLowerCase()===identity.email;
+  });
+  var user=matched[0];
+  var role=String(user && user.role || '').trim();
+  if(matched.length!==1 || String(user.status||'').trim().toLowerCase()!=='active' ||
+      HUB_ROLES.indexOf(role)===-1 || (identity.owner && role!=='Admin')) {
+    throw hubError_('FORBIDDEN','Account is not an active approved Hub user');
   }
-  return {email:identity.email,role:role,owner:identity.owner,displayName:user.display_name || ''};
+  var permissions=hubPermissions_(user);
+  return {email:identity.email,role:role,owner:identity.owner,displayName:user.display_name||'',
+    employeeId:user.employee_id||'',department:user.department||'',permissions:permissions,
+    effectivePermissions:hubEffectivePermissions_(permissions,identity.owner,role)};
+}
+
+function hubRequireTool_(actor, key) {
+  if(!actor.effectivePermissions || actor.effectivePermissions[key]!==true)
+    throw hubError_('FORBIDDEN','Member does not have permission for this tool');
 }
 
 function hubSafeText_(v, max) {
@@ -206,7 +258,7 @@ function hubHealth_(ss, config, actor) {
   try{folder=DriveApp.getFolderById(config.projectsFolderId);}
   catch(err){throw hubError_('DRIVE_UNAVAILABLE','Projects folder inaccessible');}
   if (!folder) throw hubError_('DRIVE_UNAVAILABLE','Projects folder inaccessible');
-  return {database:'ok',projectsFolder:'ok',schemaVersion:'1',actorRole:actor.role,writeEnabled:false};
+  return {database:'ok',projectsFolder:'ok',schemaVersion:String(hubUsers_(ss).version),actorRole:actor.role,writeEnabled:false};
 }
 
 
@@ -219,57 +271,165 @@ function hubRequireAdmin_(actor, config) {
 function hubMemberWritesEnabled_() {
   return PropertiesService.getScriptProperties().getProperty('HUB_MEMBER_WRITES_ENABLED') === 'true';
 }
+function hubMemberPublic_(user, actor, config) {
+  var owner=String(user.email).trim().toLowerCase()===config.ownerEmail;
+  var permissions=hubPermissions_(user);
+  var invalidPermissions=Object.keys(HUB_PERMISSION_FIELDS).filter(function(key){
+    var v=String(user[HUB_PERMISSION_FIELDS[key]]||'').trim();
+    return v!=='' && !['Default','Allow','Deny'].includes(v);
+  });
+  return {email:user.email,displayName:user.display_name,role:user.role,status:user.status,
+    employeeId:user.employee_id||'',department:user.department||'',
+    myJobs:permissions.myJobs,inventory:permissions.inventory,reports:permissions.reports,
+    permissions:permissions,invalidPermissions:invalidPermissions,
+    effectivePermissions:hubEffectivePermissions_(permissions,owner,String(user.role).trim()),
+    createdAt:user.created_at||'',updatedAt:user.updated_at||'',updatedBy:user.updated_by||'',
+    owner:owner,protected:owner || (!actor.owner && String(user.role).trim()==='Admin')};
+}
+
 function hubMemberList_(ss, actor, config) {
   hubRequireAdmin_(actor,config);
-  return {writeEnabled:hubMemberWritesEnabled_(),members:hubTable_(ss,'USERS').filter(function(u){return !!u.email;}).map(function(u){
-    return {email:u.email,displayName:u.display_name,role:u.role,status:u.status,owner:String(u.email).trim().toLowerCase()===config.ownerEmail,protected:String(u.email).trim().toLowerCase()===config.ownerEmail || (!actor.owner && String(u.role).trim()==='Admin')};
-  })};
+  var registry=hubUsers_(ss);
+  return {schemaVersion:String(registry.version),writeEnabled:hubMemberWritesEnabled_(),
+    members:registry.rows.filter(function(u){return !!String(u.email).trim();}).map(function(u){
+      return hubMemberPublic_(u,actor,config);
+    })};
 }
+
+// Empty patch values preserve the existing member. On a new record a blank
+// Employee ID/department remains allowed for the legacy six-field Admin form.
+// To reset an individual permission explicitly send "Default".
+function hubMemberField_(payload,key,previous,max) {
+  if(payload[key]==null || payload[key]==='') return previous==null?'':String(previous);
+  var value=hubSafeText_(payload[key],max);
+  return value==='' ? (previous==null?'':String(previous)) : value;
+}
+
+function hubMemberText_(text,message) {
+  if(/^[=+@'-]/.test(text)) throw hubError_('BAD_REQUEST',message);
+  return text;
+}
+
+function hubMemberPermissionPatch_(payload, key, previous) {
+  var raw=payload[key];
+  if(raw==null || raw==='') {
+    var existing=String(previous||'').trim();
+    // Existing invalid values do not silently become Default.
+    if(existing && !['Default','Allow','Deny'].includes(existing))
+      throw hubError_('BAD_SCHEMA','Correct invalid permission: '+key);
+    return existing||'Default';
+  }
+  var value=hubSafeText_(raw,20);
+  if(value==='') return hubMemberPermissionPatch_({},key,previous);
+  if(!['Default','Allow','Deny'].includes(value)) throw hubError_('BAD_REQUEST','Invalid permission: '+key);
+  return value;
+}
+
+function hubAuditSheet_(ss) {
+  var sheet=ss.getSheetByName('ACTIVITY_LOG');
+  if(!sheet || sheet.getLastColumn()!==HUB_AUDIT_HEADERS.length || sheet.getLastRow()<1)
+    throw hubError_('BAD_SCHEMA','Invalid ACTIVITY_LOG schema');
+  var head=sheet.getRange(1,1,1,HUB_AUDIT_HEADERS.length).getDisplayValues()[0];
+  if(HUB_AUDIT_HEADERS.some(function(key,i){return head[i]!==key;}))
+    throw hubError_('BAD_SCHEMA','Invalid ACTIVITY_LOG column order');
+  return sheet;
+}
+
 function hubMemberSave_(ss, actor, config, payload) {
   hubRequireAdmin_(actor,config);
   if(!hubMemberWritesEnabled_()) throw hubError_('WRITES_DISABLED','Member management is read-only until enabled by the deployment owner');
   var email=hubSafeText_(payload.email,254).toLowerCase();
-  var name=hubSafeText_(payload.displayName,100);
-  var role=hubSafeText_(payload.role,20);
-  var status=hubSafeText_(payload.status,20);
   var mode=hubSafeText_(payload.mode,10);
-  // Formula-safe values, immutable owner, exact company domain; Owner controls Admin.
   if(!/^[a-z0-9][a-z0-9._+-]*@dhas\.com$/.test(email) || email===config.ownerEmail ||
-      /^[=+@'-]/.test(name) || !name || !HUB_ROLES.includes(role) ||
-      !['active','disabled'].includes(status) || !['add','update'].includes(mode)){
-    throw hubError_('BAD_REQUEST','Invalid member details or role');
-  }
+      !['add','update'].includes(mode)) throw hubError_('BAD_REQUEST','Invalid member details or role');
+
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(10000)) throw hubError_('BUSY','Please retry member management');
   try {
-    // Re-read the authoritative table inside the lock; never derive permissions from the client.
+    // Re-read actor and member state inside the lock. Browser-provided role,
+    // timestamps, updatedBy, owner flags, etc. are never trusted.
     var current=hubActor_(ss,{email:actor.email,owner:actor.email===config.ownerEmail});
     hubRequireAdmin_(current,config);
-    var sheet=ss.getSheetByName('USERS');
-    var expected=['email','display_name','role','status','created_at','updated_at'];
-    if(!sheet || sheet.getLastColumn()!==expected.length || sheet.getLastRow()<1 || sheet.getLastRow()>HUB_MAX_ROWS)
-      throw hubError_('BAD_SCHEMA','Invalid USERS schema');
-    var range=sheet.getRange(1,1,sheet.getLastRow(),expected.length).getDisplayValues();
-    if(expected.some(function(key,index){return range[0][index]!==key;}))
-      throw hubError_('BAD_SCHEMA','Invalid USERS column order');
-    var matches=[];
-    for(var i=1;i<range.length;i++)if(String(range[i][0]).trim().toLowerCase()===email)matches.push(i);
-    if(matches.length>1)throw hubError_('BAD_SCHEMA','Duplicate member email');
-    if(!current.owner && (role==='Admin' || (matches.length===1 && String(range[matches[0]][2]).trim()==='Admin'))) throw hubError_('FORBIDDEN','Only Owner may assign or edit Admin roles');
-    if(mode==='add' && matches.length)throw hubError_('CONFLICT','Member already exists');
-    if(mode==='update' && matches.length!==1)throw hubError_('NOT_FOUND','Member not found');
-    if(mode==='add' && sheet.getLastRow()>=HUB_MAX_ROWS)throw hubError_('LIMIT','Member table is full');
-    var now=new Date().toISOString();
-    if(mode==='add'){
-      sheet.appendRow([email,name,role,status,now,now]);
-    }else{
-      var row=matches[0]+1;
-      // The original email and creation date remain unchanged.
-      sheet.getRange(row,2,1,3).setValues([[name,role,status]]);
-      sheet.getRange(row,6,1,1).setValue(now);
+    var registry=hubUsers_(ss);
+    var sheet=registry.sheet;
+    var matches=registry.rows.filter(function(u){return String(u.email).trim().toLowerCase()===email;});
+    if(matches.length>1) throw hubError_('BAD_SCHEMA','Duplicate member email');
+    if(mode==='add' && matches.length) throw hubError_('CONFLICT','Member already exists');
+    if(mode==='update' && matches.length!==1) throw hubError_('NOT_FOUND','Member not found');
+    var prior=matches[0]||{};
+    var name=hubMemberText_(hubMemberField_(payload,'displayName',prior.display_name,100),'Invalid member name');
+    var role=hubMemberField_(payload,'role',prior.role,20);
+    var status=hubMemberField_(payload,'status',prior.status,20);
+    if(!name || !HUB_ROLES.includes(role) || !['active','disabled'].includes(status))
+      throw hubError_('BAD_REQUEST','Invalid member details or role');
+    if(!current.owner && (role==='Admin' || String(prior.role||'').trim()==='Admin'))
+      throw hubError_('FORBIDDEN','Only Owner may assign or edit Admin roles');
+    var newFields=['employeeId','department','myJobs','inventory','reports'];
+    if(registry.version===1 && newFields.some(function(k){return payload[k]!=null && String(payload[k]).trim()!=='';}))
+      throw hubError_('BAD_SCHEMA','USERS must be migrated to 12 fields before saving employee permissions');
+
+    var id='',department='',perm={myJobs:'Default',inventory:'Default',reports:'Default'},audit=null;
+    var eventId=null;
+    if(registry.version===2){
+      id=hubMemberField_(payload,'employeeId',prior.employee_id,64);
+      department=hubMemberText_(hubMemberField_(payload,'department',prior.department,100),'Invalid department');
+      if(id && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id)) throw hubError_('BAD_REQUEST','Invalid employee ID');
+      if(prior.employee_id && String(prior.employee_id).trim()!==id)
+        throw hubError_('CONFLICT','Existing employee ID cannot be changed by member update');
+      if(id && registry.rows.some(function(u){
+        return u.rowNumber!==prior.rowNumber && String(u.employee_id||'').trim().toLowerCase()===id.toLowerCase();
+      })) throw hubError_('CONFLICT','Employee ID already assigned');
+      Object.keys(HUB_PERMISSION_FIELDS).forEach(function(key){
+        perm[key]=hubMemberPermissionPatch_(payload,key,prior[HUB_PERMISSION_FIELDS[key]]);
+      });
+      audit=hubAuditSheet_(ss);
+      eventId=Utilities.getUuid();
     }
+    if(mode==='add' && sheet.getLastRow()>=HUB_MAX_ROWS) throw hubError_('LIMIT','Member table is full');
+
+    var now=new Date().toISOString();
+    var row=mode==='add' ? sheet.getLastRow()+1 : prior.rowNumber;
+    var created=now;
+    if(mode==='update'){
+      var originalCreated=sheet.getRange(row,5,1,1);
+      if(originalCreated.getFormula()) throw hubError_('BAD_SCHEMA','Unexpected formula in creation timestamp');
+      created=originalCreated.getValue();
+    }
+    var values=[email,name,role,status,created,now];
+    if(registry.version===2) values=values.concat([id,department,perm.myJobs,perm.inventory,perm.reports,current.email]);
+    if(mode==='add' && row>sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),1);
+    if(registry.version===2) sheet.getRange(row,7,1,1).setNumberFormat('@');
+    // Single setValues call for the member row. The original email is never
+    // overwritten on update; the original creation timestamp retains its type.
+    if(mode==='add') sheet.getRange(row,1,1,values.length).setValues([values]);
+    else sheet.getRange(row,2,1,values.length-1).setValues([values.slice(1)]);
     SpreadsheetApp.flush();
-    return {email:email,displayName:name,role:role,status:status};
+
+    var auditLogged=null;
+    if(audit){
+      try{
+        // Only target email and changed field names; do not copy employee IDs,
+        // departments, tokens, or the full member record into the log.
+        var changed=['display_name','role','status','employee_id','department','my_jobs','inventory','reports'].filter(function(key){
+          var index=HUB_USER_HEADERS_V2.indexOf(key);
+          return mode==='add' || String(prior[key]||'')!==String(values[index]||'');
+        });
+        audit.appendRow([eventId,now,current.email,'','member.'+mode,'',eventId,'success',JSON.stringify({targetEmail:email,changedFields:changed})]);
+        SpreadsheetApp.flush();
+        auditLogged=true;
+      }catch(error){
+        // The member save already succeeded, with authoritative updated_at and
+        // updated_by. Report this separate failure; never encourage duplicate add retries.
+        auditLogged=false;
+      }
+    }
+    var saved={};
+    (registry.version===2 ? HUB_USER_HEADERS_V2 : HUB_USER_HEADERS_V1).forEach(function(key,index){saved[key]=String(values[index]==null?'':values[index]);});
+    var result=hubMemberPublic_(saved,current,config);
+    result.schemaVersion=String(registry.version);
+    result.auditLogged=auditLogged;
+    if(auditLogged===false) result.warning='Member saved, but activity history could not be recorded';
+    return result;
   }finally{lock.releaseLock();}
 }
 
@@ -293,9 +453,9 @@ function hubRpc(request) {
     switch(action) {
       case 'auth.me': result=actor; break;
       case 'system.health': result=hubHealth_(ss,config,actor); break;
-      case 'jobs.list': result=hubListJobs_(ss,payload); break;
-      case 'jobs.get': result=hubLoadJob_(ss,config,payload); break;
-      case 'revisions.list': result=hubRevisionList_(ss,payload); break;
+      case 'jobs.list': hubRequireTool_(actor,'myJobs'); result=hubListJobs_(ss,payload); break;
+      case 'jobs.get': hubRequireTool_(actor,'myJobs'); result=hubLoadJob_(ss,config,payload); break;
+      case 'revisions.list': hubRequireTool_(actor,'myJobs'); result=hubRevisionList_(ss,payload); break;
       case 'members.list': result=hubMemberList_(ss,actor,config); break;
       case 'members.save': result=hubMemberSave_(ss,actor,config,payload); break;
       default: throw hubError_('NOT_IMPLEMENTED','Unsupported action');

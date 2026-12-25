@@ -1,3 +1,4 @@
+import {installPrivacyDom} from './fixture-privacy-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 test('services use the primary rail and same-tab routes with browser history',async()=>{
@@ -9,11 +10,12 @@ test('services use the primary rail and same-tab routes with browser history',as
  globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
  globalThis.sessionStorage={getItem:k=>session.get(k)||null,setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)};
  globalThis.window={location,history:{pushState(_s,_t,u){pushes.push(u);move(u);},replaceState(_s,_t,u){move(u);}},addEventListener(n,fn){windowEvents[n]=fn;}};
- await import('../app.js');
+ installPrivacyDom(globalThis.document);
+  await import('../app.js');
  const click=async(action,view)=>callbacks.click({preventDefault(){},target:{closest:()=>({dataset:{action,view}})}});
  await click('entry-guest');
  assert.match(location.search,/view=home/);
- assert.equal((app.innerHTML.match(/class="dt-card"/g)||[]).length,8);
+ assert.equal((app.innerHTML.match(/class="dt-card"/g)||[]).length,9);
  assert.match(app.innerHTML,/class="rail-studio-name">Smart Artwork<br>Studio/);
  assert.match(app.innerHTML,/สินค้าสั่งทำ Customize/);
  assert.doesNotMatch(app.innerHTML,/class="rail-section-label">WORKSPACE/);
@@ -27,7 +29,8 @@ test('services use the primary rail and same-tab routes with browser history',as
  assert.match(location.search,/view=capabilities/);
  assert.match(app.innerHTML,/capabilities-in-workspace content-page/);
  assert.match(app.innerHTML,/<header class="topbar"/);
- assert.equal((app.innerHTML.match(/data-capability="/g)||[]).length,8);
+ assert.equal((app.innerHTML.match(/data-capability="/g)||[]).length,12);
+ for(const id of ['silkscreen','engraving','carton','sleeve','folder','barcode','qr','template','sticker','converter','image','enhance']) assert.ok(app.innerHTML.includes('data-capability="'+id+'"'),id);
  move('https://example.github.io/Sccustom/?view=barcode');
  const before=pushes.length;windowEvents.popstate();
  assert.match(app.innerHTML,/barcode-tools-grid/);
