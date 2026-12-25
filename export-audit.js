@@ -2,6 +2,9 @@
 export const EXPORT_AUDIT_STORAGE='sccustom-export-audit-v1';
 export const EXPORT_AUDIT_VERSION=1;
 const MAX_EVENTS=200;
+let demoAuditScope=false;
+export function setDemoAuditScope(value){demoAuditScope=value===true;}
+const auditStorageKey=()=>demoAuditScope?EXPORT_AUDIT_STORAGE+'-admin-demo':EXPORT_AUDIT_STORAGE;
 function plain(value){return String(value??'').replace(/[^a-zA-Z0-9_.:-]/g,'').slice(0,90);}
 function bangkokTime(date){
   const parts=new Intl.DateTimeFormat('en-GB',{
@@ -27,7 +30,7 @@ export function createExportAudit(job,format,{at=new Date(),variantId=null}={}){
     exportedAtBangkok:atBangkok,
     timeZone:'Asia/Bangkok',
     approvalRecordedAt:job?.approvedAt||null,
-    provenance:'Local application record; not a digital signature or tamper-proof audit log.'
+    provenance:demoAuditScope?'ADMIN DEMO ONLY; not a production record.':'Local application record; not a digital signature or tamper-proof audit log.'
   };
 }
 export function exportAuditLabel(event){
@@ -42,14 +45,14 @@ export function exportAuditPayload(event,files=[]){
 }
 export function readExportAuditHistory(){
   try{
-    const parsed=JSON.parse(localStorage.getItem(EXPORT_AUDIT_STORAGE)||'[]');
+    const parsed=JSON.parse(localStorage.getItem(auditStorageKey())||'[]');
     return Array.isArray(parsed)?parsed.filter(v=>v&&v.schema==='sccustom.export.audit.v1').slice(0,MAX_EVENTS):[];
   }catch(_error){return [];}
 }
 export function recordExportAudit(event){
   try{if(typeof window!=='undefined'&&typeof CustomEvent==='function')window.dispatchEvent?.(new CustomEvent('sccustom:export-audit',{detail:event}));}catch{}
   try{
-    localStorage.setItem(EXPORT_AUDIT_STORAGE,JSON.stringify([event,...readExportAuditHistory()].slice(0,MAX_EVENTS)));
+    localStorage.setItem(auditStorageKey(),JSON.stringify([event,...readExportAuditHistory()].slice(0,MAX_EVENTS)));
     return true;
   }catch(_error){return false;}
 }

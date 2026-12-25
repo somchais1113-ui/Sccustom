@@ -1,7 +1,8 @@
-import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=executive-visual-04';
+import {guestDemoReport, demoMembersPage, updateDemoMember} from './guest-admin-demo.js?v=20261225-demo01';
+import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=guest-admin-demo01';
 import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-demo-100';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
-import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
+import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261225-guest-admin-demo01';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
 import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
@@ -18,7 +19,7 @@ import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,p
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
 import { BRANDS, brandLogos, documentBrandName, brandLogoForJob, productBrandLogo } from './brand-logos.js?v=20261214-brand-sheet01';
 import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './config/department-codes.js?v=20261214-dept-defaults03';
-import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast,rasterLogoAsset,rasterLogoMode,RASTER_LOGO_MODES} from './data.js';
+import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast,rasterLogoAsset,rasterLogoMode,RASTER_LOGO_MODES,setCatalogDemoScope} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
 import {folderWorkspace,initFolder,disposeFolder,cleanFolderDraft} from './folder-studio.js?v=folder-v08-designpro';
@@ -28,7 +29,7 @@ import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,save
 import {artworkSvg,svgDataUri,processLogo,parseSafeSvg} from './vector.js';
 import {downloadDraftProof,renderDraft} from './draft-proof.js?v=20261215-product-layout';
 import {artworkSheetPlan} from './artwork-sheet.js?v=20261215-product-layout';
-import {readExportAuditHistory,createExportAudit,recordExportAudit} from './export-audit.js';
+import {readExportAuditHistory,createExportAudit,recordExportAudit,setDemoAuditScope} from './export-audit.js';
 import {preflight,canExportProduction,canSeparateProduction,downloadText,exportSvg,exportProductionZip,openPdfPrint,exportDesignReview,downloadBlob} from './exporter.js?v=20261215-product-layout';
 import {bindConverter,converterPage} from './converter-ui.js?v=20261216-converter-banner-live';
 import {CHANG_BIRD_NAME,CHANG_BIRD_GREETINGS,nextChangBirdGreeting,artworkGuidance,mascotMarkup} from './chang-bird.js?v=20261216-bird-30-inline';
@@ -54,9 +55,10 @@ const app=document.querySelector('#app');
 const WORKFLOW_STAGES=[1,3,2,4];
 const WORKFLOW_NAMES=['เลือกสินค้า และใส่ข้อมูล','จัดวางและปรับสีอาร์ตเวิร์ค','สรุปสีและจำนวนสั่งผลิต','ตรวจแบบ / ส่งออก'];
 const ENTRY_KEY='sccustom-entry-mode-v1';
-function rememberedEntry(){try{const mode=globalThis.sessionStorage?.getItem(ENTRY_KEY);return (mode==='guest'&&!googleProfile())||(mode==='google'&&googleProfile())?mode:'';}catch{return '';}}
+function rememberedEntry(){try{const mode=globalThis.sessionStorage?.getItem(ENTRY_KEY);return (['guest','guest-demo'].includes(mode)&&!googleProfile())||(mode==='google'&&googleProfile())?mode:'';}catch{return '';}}
+const guestDemo=()=>rememberedEntry()==='guest-demo';
 function setEntry(mode){try{if(mode)globalThis.sessionStorage?.setItem(ENTRY_KEY,mode);else globalThis.sessionStorage?.removeItem(ENTRY_KEY);}catch{}}
-const ROUTE_VIEWS=new Set(['home','qr','image','editor','barcode','dashboard','library','converter','reports','profile','help','roster','capabilities','landing']);
+const ROUTE_VIEWS=new Set(['home','qr','image','editor','barcode','dashboard','library','converter','reports','profile','help','roster','capabilities','landing','admin-demo']);
 function routeFromLocation(){
   const requested=new URLSearchParams(window.location?.search||'').get('view');
   if(requested==='capabilities'||requested==='landing')return requested;
@@ -90,20 +92,27 @@ const completedSteps=new WeakMap();
 const OTHER_DEPARTMENT='other';
 const departmentDrafts=new WeakMap();
 let addedDepartments=new Map();
+let demoWorkspace=guestDemo();
+const workspaceStore=()=>demoWorkspace?STORE+'-admin-demo':STORE;
+setCatalogDemoScope(demoWorkspace);setDemoAuditScope(demoWorkspace);
 function persist(){
-  try{localStorage.setItem(STORE,JSON.stringify({jobs,jobIndex,addedDepartments:[...addedDepartments]}));localSaveState='saved';return true;}
+  try{localStorage.setItem(workspaceStore(),JSON.stringify({jobs,jobIndex,addedDepartments:[...addedDepartments]}));localSaveState='saved';return true;}
   catch(err){localSaveState='failed';notify('พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณา Export Project JSON สำรอง',true);return false;}
 }
-try{
-  const stored=JSON.parse(localStorage.getItem(STORE)||'null');
-  addedDepartments=savedDepartmentEntries(stored?.addedDepartments);
-  if(stored?.jobs?.length&&Array.isArray(stored.jobs)){jobs=stored.jobs;jobIndex=Math.min(Math.max(0,stored.jobIndex||0),jobs.length-1);}
-}catch(e){console.warn('Saved state could not be opened',e);}
-if(!jobs.length){jobs=[newJob()];jobIndex=0;persist();}else{localSaveState='saved';}
-activateJobProduct(jobs[jobIndex]);
+function loadWorkspaceJobs(){
+  jobs=[];jobIndex=0;addedDepartments=new Map();
+  try{
+    const stored=JSON.parse(localStorage.getItem(workspaceStore())||'null');
+    addedDepartments=savedDepartmentEntries(stored?.addedDepartments);
+    if(stored?.jobs?.length&&Array.isArray(stored.jobs)){jobs=stored.jobs;jobIndex=Math.min(Math.max(0,stored.jobIndex||0),jobs.length-1);}
+  }catch(e){console.warn('Saved state could not be opened',e);}
+  if(!jobs.length){jobs=[newJob()];jobIndex=0;persist();}else{localSaveState='saved';}
+  activateJobProduct(jobs[jobIndex]);
+}
+loadWorkspaceJobs();
 const job=()=>jobs[jobIndex];
 window.addEventListener?.('storage',event=>{
-  if(event.key!==STORE||!event.newValue)return;
+  if(event.key!==workspaceStore()||!event.newValue)return;
   try{
     for(const [code,name] of savedDepartmentEntries(JSON.parse(event.newValue)?.addedDepartments)){
       if(!addedDepartments.has(code))addedDepartments.set(code,name);
@@ -111,6 +120,12 @@ window.addEventListener?.('storage',event=>{
   }catch{/* Keep the current catalogue if another tab writes invalid data. */}
 });
 let cloudJobs=[],pendingBrand='',lastFontFile=null;
+function switchDemoWorkspace(next){
+  if(demoWorkspace===next)return;
+  demoWorkspace=next;setCatalogDemoScope(next);setDemoAuditScope(next);
+  cloudJobs=[];pendingBrand='';step=1;previewMode='all';artworkPreviewOpen=false;
+  loadWorkspaceJobs();
+}
 function e(s){return escapeHtml(s);}
 function select(options,selected,attrs=''){
   return `<select ${attrs}>${options.map(o=>`<option value="${e(o.value)}" ${String(selected)===String(o.value)?'selected':''}>${e(o.label)}</option>`).join('')}</select>`;
@@ -183,14 +198,17 @@ let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',roleCheckEpoch=0;
 // The public Google profile is display-only; an Admin must have a valid
 // Central Hub credential and a matching server-confirmed account.
 function adminAccess(){
-  return verifiedHubRole==='Admin' && !!verifiedHubEmail &&
+  return !guestDemo() && verifiedHubRole==='Admin' && !!verifiedHubEmail &&
     verifiedHubEmail===googleProfile()?.email && !!verifiedHubToken && verifiedHubToken===restoreHubCredential();
 }
 function viewAllowed(target){
-  if(target==='library'||target==='reports')return adminAccess();
-  if(target==='dashboard')return !!googleProfile() && rememberedEntry()==='google';
+  if(target==='admin-demo')return guestDemo();
+  if(target==='library'||target==='reports')return guestDemo()||adminAccess();
+  if(target==='dashboard')return guestDemo()||(!!googleProfile() && rememberedEntry()==='google');
   return ROUTE_VIEWS.has(target);
 }
+const reportAccess=()=>guestDemo()||adminAccess();
+const localCatalogAccess=()=>guestDemo()||adminAccess();
 function resetVerifiedRole(){clearExecutiveReport();roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';}
 function settleDeferredAdminView(){
   if(!deferredAdminView)return false;
@@ -216,14 +234,15 @@ async function verifyHubRole(){
   }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();}}finally{client?.close();}
 }
 function profileNav(){
-  const account=googleProfile(), label=account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
+  const account=guestDemo()?null:googleProfile(), label=guestDemo()?'Guest (Admin-Demo)':account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
   return `<button type="button" class="rail-profile" data-action="go-view" data-view="profile" aria-label="${e(label)}" title="${e(label)}"${view==='profile'?' aria-current="page"':''}>
     <span class="profile-avatar" aria-hidden="true">${account?e(Array.from(account.name)[0]?.toUpperCase()||'G'):icon('user',20)}</span>
-    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?(verifiedHubRole||'บัญชี Google'):'ใช้งานแบบ Guest'}</small></span>
+    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?(verifiedHubRole||'บัญชี Google'):(guestDemo()?'Demo only':'ใช้งานแบบ Guest')}</small></span>
   </button>`;
 }
 function accountPage(){
-  const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
+  const account=guestDemo()?null:googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
+  if(guestDemo())return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">DEMO ACCOUNT</div><h1>Guest (Admin-Demo)</h1><p>ตัวอย่างหน้าผู้ดูแลระบบ ไม่ใช่สิทธิ์ Admin จริง</p></div><button class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div><section class="panel profile-card"><h2>Demo workspace</h2><p>ข้อมูลจำลองและงานทดลองแยกจากบัญชีจริง ไม่เชื่อม Central Hub หรือ Google Drive</p><button class="primary-btn" data-action="go-view" data-view="admin-demo">เปิด Admin-Demo / สมาชิกตัวอย่าง</button><button class="outline-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบ Google จริง</button></section></main>`;
   return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / ACCOUNT</div><h1>โปรไฟล์</h1><p>เลือกเข้าสู่ระบบด้วย Google หรือกลับไปจัดแบบโดยไม่ต้องล็อกอิน</p></div><button type="button" class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div>
   <section class="panel profile-card" aria-labelledby="profile-account-title"><h2 id="profile-account-title">บัญชี Google</h2>
   ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
@@ -245,9 +264,10 @@ function entryPage(){
       <p>${t('เข้าสู่ระบบด้วย Google หรือเริ่มใช้งานแบบ Guest','Sign in with Google or continue as a guest.')}</p>
       ${account?`<div class="entry-account">${icon('user',20)}<div><small>${t('บัญชี Google ที่จดจำ','Remembered Google profile')}</small><b>${e(account.email)}</b></div></div><button type="button" class="entry-google" data-action="entry-continue">${t('เข้าใช้งานต่อ','Continue to workspace')} ${icon('arrow',18)}</button>`:''}
       <button type="button" class="entry-google" data-action="profile-sign-in" ${configured?'':'disabled'}><span class="entry-google-mark" aria-hidden="true">G</span>${account?t('เลือกบัญชี Google ใหม่','Choose another Google account'):t('เข้าสู่ระบบด้วย Google','Sign in with Google')}</button>
-      <button type="button" class="entry-guest" data-action="entry-guest">${icon('user',19)} ${t('เข้าใช้งานแบบ Guest','Continue as Guest')} ${icon('arrow',17)}</button>
+      <button type="button" class="entry-guest" data-action="entry-guest-demo">${icon('user',19)} Guest (Admin-Demo) ${icon('arrow',17)}</button>
+      <button type="button" class="entry-capabilities-link" data-action="entry-guest">${t('Guest ปกติ · จัด Artwork','Regular Guest · Artwork tools')}</button>
       <a class="entry-capabilities-link" href="./?view=capabilities" data-action="go-view" data-view="capabilities">${icon('eye',18)} ${t('บริการของเรา','Our services')} ${icon('arrow',17)}</a>
-      <small class="entry-note">${t('Guest ใช้เครื่องมือและบันทึกงานบนเบราว์เซอร์นี้ได้ โดยไม่ใช้บัญชี Google','Guest tools and drafts are available in this browser without a Google account.')}</small>
+      <small class="entry-note">${t('Admin-Demo แสดงเมนูผู้ดูแลระบบด้วยข้อมูลทดลอง ไม่เปลี่ยนข้อมูลหรือสิทธิ์จริง · Guest ปกติยังใช้ Draft เดิมได้','Admin-Demo previews management using isolated demo data. Regular Guest preserves existing drafts.')}</small>
       ${configured?'':`<small class="entry-note">${t('ยังไม่ได้ตั้งค่า Google OAuth','Google OAuth is not configured.')}</small>`}
     </div></section>
     <footer class="dhas-entry-footer">DHAS · Smart Artwork Studio</footer>
@@ -346,7 +366,7 @@ function header(){
       </button>
       <button type="button" class="language-trigger rail-utility" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}" aria-label="Select website language">${icon('globe',19)}<span>ภาษา · ${currentLanguage().toUpperCase()}</span></button>
       <button class="rail-utility rail-help" type="button" data-action="go-view" data-view="help">${icon('help',19)} <span>คู่มือการใช้งาน</span></button>
-      ${adminAccess()?'<button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">'+icon('shield',19)+'<span>Admin</span>'+icon('open',14)+'</button>':''}
+      ${guestDemo()?'<button type="button" class="rail-utility rail-admin" data-action="go-view" data-view="admin-demo" title="Admin-Demo · สมาชิกตัวอย่าง">'+icon('shield',19)+'<span>Admin-Demo</span></button>':adminAccess()?'<button type="button" class="rail-utility rail-admin" data-action="admin-portal" title="Admin · จัดการสมาชิกและสิทธิ์">'+icon('shield',19)+'<span>Admin</span>'+icon('open',14)+'</button>':''}
       ${profileNav()}
     </div>
   </header>`;
@@ -721,7 +741,7 @@ function productStep(){
           ${orderField('ext','เลขอ้างอิง (EXT. / Reference)','Reference')}
         </div>
       </div>
-      ${trackerEndpoint(TEAM_TRACKER_ENDPOINT)?'<p class="small-footnote">เมื่อกดบันทึกร่าง ระบบส่งเฉพาะเลขงาน รุ่นสินค้า และชื่อ Representative เข้าทะเบียนทีม ไม่ส่งชื่อลูกค้าหรือไฟล์</p>':''}
+      ${!demoWorkspace&&trackerEndpoint(TEAM_TRACKER_ENDPOINT)?'<p class="small-footnote">เมื่อกดบันทึกร่าง ระบบส่งเฉพาะเลขงาน รุ่นสินค้า และชื่อ Representative เข้าทะเบียนทีม ไม่ส่งชื่อลูกค้าหรือไฟล์</p>':''}
     </section>
       <section class="order-product-card product-spec-card" aria-labelledby="product-spec-title">
         <h4 id="product-spec-title">ข้อมูลสเปกสินค้า (Auto-filled)</h4>
@@ -1049,7 +1069,7 @@ function artworkMethodPicker(j){
   return `<label class="artwork-method-picker"><span>ประเภทงาน</span>${select(options,method,'id="production-method" data-production-method="1"')}</label>`;
 }
 function editor(){if(folderEditorActive())return folderWorkspace(job(),icon,artworkMethodPicker(job()));if(sleeveEditorActive())return sleeveWorkspace(job(),icon,artworkMethodPicker(job()));if(step===3)return logoEditor();return `<div class="editor-page"><main class="workspace">${workflowRibbon()}${step===2?productStrip():''}${step===1?productStep():step===2?`<div class="main-editor-grid">${photoPanel()}${variantsPanel()}</div>`:`<div class="review-stage">${templatePreview()}${proofStep()}</div>`}${bottomActions()}${editorFooter()}</main></div>`;}
-function dashboard(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
+function dashboard(){let html=`<main class="content-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / SALES WORKFLOW</div><h1>งาน Artwork ของฉัน</h1><p>สร้างงาน แก้ไข ทำซ้ำ และสำรองงานด้วย Project JSON หรือ Google Drive</p></div><button class="primary-btn" data-action="new-job">+ สร้าง Artwork ใหม่</button></div>
 <div class="stat-grid"><div class="stat-card"><small>Total Jobs</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card"><small>Draft</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong></div><div class="stat-card"><small>Approved</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>Sales-side record</span></div><div class="stat-card"><small>Product Masters</small><strong>${productCatalog().length}</strong><span>${CATALOG_BRANDS.length} แบรนด์ที่รองรับ</span></div></div>
 <div class="panel jobs-card"><div class="card-title-row"><h3>Recent Artwork</h3><button class="outline-btn small" data-action="import-job">${icon('upload',15)} Import Project JSON</button></div><input type="file" id="project-import" hidden accept="application/json,.json"/><div class="table-wrap"><table class="jobs-table"><thead><tr><th>JOB NO.</th><th>ลูกค้า / สินค้า</th><th>รหัสแผนก</th><th>ผู้ขอใช้บริการ</th><th>REV</th><th>สถานะ</th><th>แก้ไขล่าสุด</th><th>จัดการ</th></tr></thead><tbody>${jobs.map((j,i)=>`<tr><td><b>${e(j.id)}</b></td><td>${e(j.customer||'ยังไม่ระบุลูกค้า')}<small>${j.artworkType==='folder'?'แฟ้มสั่งทำ':j.artworkType==='sleeve'?'ปลอกสวมกล่อง':e(productDisplayName(j.productSpec||PRODUCT))}</small></td><td>${e(j.departmentCode||'—')}${j.departmentName?`<small>${e(j.departmentName)}</small>`:''}</td><td>${e(j.representative||'—')}</td><td>Rev. ${j.revision}</td><td>${pill(j.customerApproved?'Approved':'Draft',j.customerApproved?'success':'warning')}</td><td>${new Date(j.modifiedAt||Date.now()).toLocaleString('th-TH',{dateStyle:'short'})}</td><td class="job-actions"><button data-action="open-job" data-id="${i}">เปิด</button><button data-action="duplicate-job" data-id="${i}">${icon('copy',14)}</button><button data-action="export-job" data-id="${i}">${icon('download',14)}</button><button data-action="delete-job" data-id="${i}" class="danger-text">${icon('trash',14)}</button></td></tr>`).join('')}</tbody></table></div></div>
 <section class="panel workspace-save-notice" aria-label="Job storage and backup">
@@ -1062,8 +1082,8 @@ function dashboard(){return `<main class="content-page"><div class="page-hero"><
 <p>Google Drive Sync ใช้ OAuth จาก Google Cloud Project ขององค์กร เปิดใช้ Drive API และกำหนด JavaScript origin ของ GitHub Pages ก่อน (Client ID ไม่ใช่ Secret)</p>
 <div class="cloud-actions"><input id="google-client-id" placeholder="xxxxxxxx.apps.googleusercontent.com" value="${e(getClientId())}"/><button data-action="save-client" class="outline-btn">บันทึก Client ID</button><button data-action="drive-connect" class="primary-btn">${driveConnected()?'เชื่อมต่อใหม่':'เชื่อม Google Drive'}</button><button data-action="drive-disconnect" class="outline-btn">ออกจาก Drive</button></div>
 <div class="cloud-actions"><button data-action="drive-save" class="outline-btn">☁ Save งานปัจจุบันไป Drive</button><button data-action="drive-list" class="outline-btn">↻ ค้นหาไฟล์งานบน Drive</button></div><div class="drive-list">${cloudJobs.length?cloudJobs.map(f=>`<button class="drive-file" data-action="drive-open" data-file-id="${e(f.id)}">${icon('file',15)} ${e(f.name)} · ${new Date(f.modifiedTime).toLocaleString('th-TH')}</button>`).join(''):'<span class="muted-sm">เชื่อมต่อบัญชีแล้วกดค้นหาเพื่อเรียกงานเดิมข้ามเครื่อง</span>'}</div>
-<p class="small-footnote">ไฟล์อยู่ใน Drive ของบัญชีที่ล็อกอิน ไม่ใช่ฐานข้อมูลกลางของทีม การให้เพื่อนร่วมงานแก้ไฟล์เดียวกันต้องมีระบบแชร์สิทธิ์ Versioning และป้องกันการบันทึกทับเพิ่มเติม</p></div></main>`;}
-function library(){const catalog=productCatalog();return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">PRODUCT MASTER / ASSET MANAGEMENT</div><h1>คลังสินค้าและ Product Master</h1><p>8 แบรนด์ · ตั้งชื่อไฟล์อัตโนมัติ · ภาพ WebP · Print Area เป็นหน่วย mm</p></div>${pill('Local Admin — Pilot','warning')}</div>
+<p class="small-footnote">ไฟล์อยู่ใน Drive ของบัญชีที่ล็อกอิน ไม่ใช่ฐานข้อมูลกลางของทีม การให้เพื่อนร่วมงานแก้ไฟล์เดียวกันต้องมีระบบแชร์สิทธิ์ Versioning และป้องกันการบันทึกทับเพิ่มเติม</p></div></main>`;if(guestDemo())html=html.slice(0,html.indexOf('<div class="panel cloud-card">'))+'<section class="panel cloud-card"><h3>Google Drive · Demo only</h3><p>ตัวอย่างการสำรองงาน ไม่เชื่อมต่อหรืออ่าน Google Drive จริงในโหมดนี้</p><button type="button" class="outline-btn" disabled>เชื่อม Google Drive</button></section></main>';return html;}
+function library(){const catalog=productCatalog();return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">PRODUCT MASTER / ASSET MANAGEMENT</div><h1>คลังสินค้าและ Product Master</h1><p>8 แบรนด์ · ตั้งชื่อไฟล์อัตโนมัติ · ภาพ WebP · Print Area เป็นหน่วย mm</p></div>${pill(guestDemo()?'Admin-Demo · Local เท่านั้น':'Local Admin — Pilot','warning')}</div>
 <div class="brand-chip-grid">${CATALOG_BRANDS.map(b=>`<span>${e(b.name)} <small>${b.code}</small></span>`).join('')}</div>
 <div class="library-grid"><section class="panel library-data"><h3>เพิ่ม Product Master</h3><form id="product-admin-form" class="admin-form"><label>Brand${select(CATALOG_BRANDS.map(b=>({value:b.name,label:b.name})),'Quantum','name="brand"')}</label><label>ชื่อรุ่น (Model)<input name="model" required placeholder="เช่น SMOOTH 05"/></label><label>ประเภทสินค้า<input name="type" value="ปากกาลูกลื่น"/></label><label>หัวปากกา<input name="nib" value="0.5 mm"/></label><label>ความยาวสินค้า (mm)<input name="length" type="number" min="1" step="0.1" value="140"/></label><label>พื้นที่พิมพ์กว้าง (mm)<input name="width" type="number" min="0.1" step="0.1" value="28.3" required/></label><label>พื้นที่พิมพ์สูง (mm)<input name="height" type="number" min="0.1" step="0.1" value="4.5" required/></label><label class="span-all">เพิ่มรูปสีสินค้า (PNG, JPG, WebP) <input id="product-assets" type="file" accept="image/png,image/jpeg,image/webp" multiple/></label><p class="small-footnote span-all">ใช้ภาพด้านข้าง 2400×800 px PNG Transparent เป็น Master แนะนำ จากนั้นระบบย่อภาพลงเป็น WebP Preview ขนาดไม่เกิน 1600×533 px และตั้งชื่อไฟล์สำหรับจัดเก็บใน Drive</p><button class="primary-btn span-all" type="submit">+ เพิ่มสินค้าในคลัง Local</button></form></section>
 <section class="panel library-data"><h3>รายการสินค้า (${catalog.length})</h3><div class="catalog-list">${catalog.map(p=>`<div class="catalog-row"><img src="${e(relFile(p.variants[0]?.photo||'assets/pen-sky.webp'))}" alt=""><div><b>${e(productDisplayName(p))}</b><small>${e(p.id)} · ${p.previewOnly?'รอยืนยันสเปก':p.printWidthMm+'×'+p.printHeightMm+' mm'} · ${p.variants.length} สี</small></div><button data-action="use-catalog" data-product-id="${e(p.id)}" class="outline-btn small">เลือกทำงาน</button></div>`).join('')}</div><button class="outline-btn" data-action="catalog-export">Export Product Catalog JSON</button><button class="outline-btn" data-action="catalog-import">Import Catalog JSON</button><input id="catalog-import-file" type="file" accept="application/json,.json" hidden/></section></div>
@@ -1086,9 +1106,14 @@ function auditTrailPanel(){
 }
 function localReports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid stat-grid-colored"><div class="stat-card kpi-jobs"><small>งานทั้งหมด</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card kpi-draft"><small>งานที่ยังไม่อนุมัติ</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong><span>Draft / ต้องดำเนินการต่อ</span></div><div class="stat-card kpi-approved"><small>บันทึกว่าอนุมัติแล้ว</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>สถานะจาก Sales เท่านั้น</span></div><div class="stat-card kpi-quantity"><small>จำนวนชิ้นโดยประมาณ</small><strong>${total.toLocaleString('en-US')}</strong><span>ไม่ใช่ยอดผลิตที่ยืนยัน</span></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
 let reportFilters=reportDates(),reportData=null,reportStatus='idle',reportError='',reportEpoch=0,reportDemo=false,liveReportFilters=null,reportUserMetric='jobs';
-function reports(){const html=executiveDashboard(reportData,reportFilters,reportStatus,reportError,reportDemo,reportUserMetric);return reportDemo?html:html.replace('</main>','<details class="panel exec-report-table"><summary>ประวัติ Export ในเครื่องนี้ (ไม่ใช่รายงานองค์กร)</summary>'+auditTrailPanel()+'</details></main>');}
+function reports(){const html=executiveDashboard(reportData,reportFilters,reportStatus,reportError,reportDemo||guestDemo(),reportUserMetric,guestDemo());return (reportDemo||guestDemo())?html:html.replace('</main>','<details class="panel exec-report-table"><summary>ประวัติ Export ในเครื่องนี้ (ไม่ใช่รายงานองค์กร)</summary>'+auditTrailPanel()+'</details></main>');}
 async function refreshExecutiveReport(){
-  if(!adminAccess()||view!=='reports')return;
+  if(!reportAccess()||view!=='reports')return;
+  if(guestDemo()){
+    if(!reportDemo){reportDemo=true;reportFilters=demoReportDates();}
+    try{reportData=guestDemoReport(reportFilters);reportStatus='ready';reportError='';}catch(err){reportData=null;reportStatus='error';reportError=err.message;}
+    render();return;
+  }
   const current=++reportEpoch;reportStatus='loading';reportError='';render();
   try{const data=await loadAnalyticsReport(reportFilters,reportDemo);
     if(current!==reportEpoch||view!=='reports'||!adminAccess())return;
@@ -1212,8 +1237,9 @@ app.addEventListener('submit',async ev=>{
     const values=Object.fromEntries(new FormData(ev.target));const b=ev.target.querySelector('button[type="submit"]');if(b)b.disabled=true;
     try{const result=await saveReportBU(values.email,values.bu);notify(result.auditLogged===false?'บันทึก BU แล้ว แต่ Audit Log ไม่สำเร็จ':'บันทึก BU เรียบร้อย');void refreshExecutiveReport();}
     catch(error){notify(error.message,true);}finally{if(b)b.disabled=false;}return;}
-  if(ev.target.id==='executive-filter'){ev.preventDefault();if(adminAccess()&&view==='reports'){const values=Object.fromEntries(new FormData(ev.target));reportFilters={from:values.from,to:values.to,bu:values.bu,brand:values.brand,user:values.user};void refreshExecutiveReport();}return;}
-  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();if(!adminAccess())return;
+  if(ev.target.id==='executive-filter'){ev.preventDefault();if(reportAccess()&&view==='reports'){const values=Object.fromEntries(new FormData(ev.target));reportFilters={from:values.from,to:values.to,bu:values.bu,brand:values.brand,user:values.user};void refreshExecutiveReport();}return;}
+  if(ev.target.id!=='product-admin-form')return;ev.preventDefault();if(!localCatalogAccess())return;
+  const scopeAtStart=demoWorkspace;
   const form=ev.target,info=Object.fromEntries(new FormData(form)),fileList=[...(form.querySelector('#product-assets')?.files||[])];
   try{
     if(!fileList.length)throw Error('กรุณาแนบภาพสินค้าอย่างน้อย 1 สี');
@@ -1231,7 +1257,7 @@ app.addEventListener('submit',async ev=>{
       variants.push({id:variant+'-'+(i+1),name:variant,en:variant,swatch:['#37c5d9','#ed9fb8','#f1d551','#71c59d','#9d8cd2','#334155'][i%6],photo:image.data,fileName:proposedFilename(brand.code,code,variant),sourceImageSize:[image.sourceWidth,image.sourceHeight]});
     }
     const p={id,brand:brand.name,model:code,series,type:info.type||'ปากกา',nib:info.nib||'-',name:brand.code+'-'+series,printProcess:'Silkscreen',lengthMm:+info.length,printWidthMm:+info.width,printHeightMm:+info.height,variants,verified:false,specVersion:1};
-    if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนบันทึก');saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
+    if(!localCatalogAccess()||scopeAtStart!==demoWorkspace)throw Error('สิทธิ์หรือโหมดการใช้งานเปลี่ยนแล้ว');saveProductMaster(p);render();notify('เพิ่ม '+brand.name+' / '+code+' ลง Product Master แล้ว (ยังไม่ยืนยันสเปกโรงงาน)');
   }catch(err){notify(err.message||'เพิ่มสินค้าไม่ได้',true);}
 });
 function logoDropOverlay(){
@@ -1284,11 +1310,11 @@ function render(){
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
     applyUiLanguage(app);mountPrivacy(currentLanguage(),view==='landing');if(view==='capabilities')bindCapabilityMotion();return;
   }
-  app.innerHTML=`${header()}${view==='home'?designToolsPage(currentLanguage(),icon,googleProfile()?'Google':'Guest'):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${guestDemo()?'<div class="exec-demo-banner guest-demo-indicator" role="status"><strong>Guest (Admin-Demo)</strong><span>แสดงข้อมูลจำลอง · งานทดลองจัดเก็บแยก · ไม่มีสิทธิ์แก้ไขระบบจริง</span></div>':''}${view==='home'?designToolsPage(currentLanguage(),icon,guestDemo()?'Admin-Demo':googleProfile()?'Google':'Guest'):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='admin-demo'?demoMembersPage():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   mountPrivacy(currentLanguage(),false);
   const dock=document.getElementById?.('workspace-dock');
-  if(dock&&(folderEditorActive()||['home','qr','image','reports'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
+  if(dock&&(folderEditorActive()||['home','qr','image','reports','admin-demo'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
   else if(dock){
     syncWorkspaceDock(dock,{language:currentLanguage(),view,step,modal:languageDialogOpen||artworkPreviewOpen,icon,onStep:next=>{
       const returning=view!=='editor';
@@ -1339,7 +1365,7 @@ function operationalSnapshot(j){
   return analyticsSnapshot(j,product,method,ready);
 }
 function recordOperational(j,action,extra={}){
-  const snapshot=operationalSnapshot(j);if(snapshot)queueAnalytics(action,snapshot,extra);
+  if(guestDemo()||demoWorkspace)return;const snapshot=operationalSnapshot(j);if(snapshot)queueAnalytics(action,snapshot,extra);
 }
 // Estimate active editor time, not attendance. Only record capped, visible,
 // recently active intervals for an intentionally saved job; no input values.
@@ -1478,6 +1504,7 @@ app.addEventListener('click',async ev=>{
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
     if(action==='executive-toggle-demo'){
+      if(guestDemo()&&view==='reports'){reportDemo=true;reportFilters=demoReportDates();reportData=null;void refreshExecutiveReport();return;}
       if(!adminAccess()||view!=='reports')return;
       if(reportDemo){reportFilters=liveReportFilters||reportDates();reportDemo=false;liveReportFilters=null;}
       else{liveReportFilters={...reportFilters};reportDemo=true;reportFilters=demoReportDates();}
@@ -1492,9 +1519,15 @@ app.addEventListener('click',async ev=>{
       return;
     }
     if(action==='executive-refresh'){void refreshExecutiveReport();return;}
-    if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
-    if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
-    if(action==='executive-print'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')window.print();return;}
+    if(action==='demo-member-save'){
+      if(!guestDemo()||view!=='admin-demo')return;
+      const role=app.querySelector('[data-demo-role="'+btn.dataset.member+'"]')?.value;
+      if(updateDemoMember(btn.dataset.member,role)){render();notify('บันทึกเฉพาะสมาชิกตัวอย่าง');}else notify('Admin / Owner ถูกล็อกไว้',true);return;
+    }
+    if(demoWorkspace&&['save-client','profile-save-client','drive-connect','drive-disconnect','drive-save','drive-list','drive-open'].includes(action)){notify('Demo ไม่เชื่อมต่อบัญชีหรือ Drive จริง',true);return;}
+    if(action==='executive-csv'){if(reportAccess()&&reportStatus==='ready'&&view==='reports'&&(guestDemo()?reportData?.demo===true:true))downloadText(executiveCsv(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
+    if(action==='executive-xlsx'){if(reportAccess()&&reportStatus==='ready'&&view==='reports'&&(guestDemo()?reportData?.demo===true:true))downloadBlob(executiveXlsx(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
+    if(action==='executive-print'){if(reportAccess()&&reportStatus==='ready'&&view==='reports'&&(guestDemo()?reportData?.demo===true:true))window.print();return;}
     if(action==='open-preview'){if(needsProductModel())return;artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
     if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}
     if(action==='toggle-theme'){toggleVisualTheme();render();return;}
@@ -1505,15 +1538,15 @@ app.addEventListener('click',async ev=>{
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
-    if(action==='entry-guest'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('guest');await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
+    if(action==='entry-guest'||action==='entry-guest-demo'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();const next=action==='entry-guest-demo';setEntry(next?'guest-demo':'guest');switchDemoWorkspace(next);await enterWorkspace();return;}
+    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');switchDemoWorkspace(false);await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
     if(action==='profile-sign-in'){
       btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;resetVerifiedRole();resetAnalyticsSession();setEntry('google');queueAnalytics('workspace.open');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
+      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);queueAnalytics('workspace.open');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
       render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
     }
     if(action==='profile-sign-out'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
-    if(action==='admin-portal'){if(!googleProfile())return;window.location.assign('./admin.html');return;}
+    if(action==='admin-portal'){if(guestDemo()||!googleProfile())return;window.location.assign('./admin.html');return;}
     if(action==='go-view'){if(!viewAllowed(btn.dataset.view)){notify('เมนูนี้ไม่อยู่ในสิทธิ์การใช้งาน',true);return;}artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();if(view==='reports')void refreshExecutiveReport();return;}
     if(action==='open-roster'){
       if(!isEngraving(j))return;
@@ -1554,7 +1587,7 @@ app.addEventListener('click',async ev=>{
       const ok=persist();refreshStudioSave();refreshBirdGuide();
       if(!ok)return;
       flushWork();recordOperational(j,'job.saved');
-      if(!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify('บันทึกร่างในเบราว์เซอร์แล้ว');return;}
+      if(demoWorkspace||!trackerEndpoint(TEAM_TRACKER_ENDPOINT)){notify(demoWorkspace?'บันทึก Draft ทดลองในเครื่องแล้ว':'บันทึกร่างในเบราว์เซอร์แล้ว');return;}
       if(!trackerRecord(j,PRODUCT)){notify('บันทึกในเครื่องแล้ว · ระบุ Representative และรุ่นสินค้าก่อนบันทึกเข้าทะเบียนทีม');return;}
       btn.disabled=true;
       notify('บันทึกในเครื่องแล้ว · กำลังส่งทะเบียนทีม');
@@ -1627,21 +1660,21 @@ app.addEventListener('click',async ev=>{
       if(!printableText(j.textArtwork).trim())throw Error('กรุณาพิมพ์ข้อความก่อน');
       await applyArtworkFont(j,j.textArtwork,true);return;
     }
-    if(action==='use-catalog'){if(!adminAccess())return;const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
+    if(action==='use-catalog'){if(!localCatalogAccess())return;const p=productCatalog().find(x=>x.id===btn.dataset.productId);if(!p)throw Error('ไม่พบรุ่นนี้');j.artworkType='pen';applyProductToJob(j,p);pendingBrand='';step=1;view='editor';changed(false);render();return;}
     if(action==='download-audit-log'){
-      if(!adminAccess())return;
+      if(!localCatalogAccess())return;
       downloadText(JSON.stringify({schema:'sccustom.export.history.v1',generatedAtUtc:new Date().toISOString(),events:readExportAuditHistory()},null,2),
         'SCCUSTOM-AUDIT-LOG-'+new Date().toISOString().slice(0,10)+'.json','application/json');
       notify('ดาวน์โหลด Export Audit Log จากเบราว์เซอร์นี้แล้ว');return;
     }
     if(action==='catalog-export'){
-      if(!adminAccess())return;
+      if(!localCatalogAccess())return;
       const audit=createExportAudit({id:'PRODUCT-CATALOG',revision:0},'catalog-json');
       downloadText(JSON.stringify({app:'SCCUSTOM-CATALOG',version:2,exportAudit:audit,products:savedProductMasters()},null,2),
         'SCCUSTOM-Product-Catalog.json','application/json');
       recordExportAudit(audit);return;
     }
-    if(action==='catalog-import'){if(!adminAccess())return;document.querySelector('#catalog-import-file')?.click();return;}
+    if(action==='catalog-import'){if(!localCatalogAccess())return;document.querySelector('#catalog-import-file')?.click();return;}
     if(action==='save-client'){setClientId(document.querySelector('#google-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
     if(action==='drive-connect'){await connectDrive();render();notify('เชื่อม Google Drive สำเร็จ');return;}
     if(action==='drive-disconnect'){disconnectDrive();cloudJobs=[];render();return;}
@@ -1765,7 +1798,7 @@ app.addEventListener('focusout',ev=>{
 app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();refreshBirdGuide();}},true);
 app.addEventListener('toggle',ev=>{if(ev.target?.matches?.('[data-quality-scope="pen"]')&&ev.target.open)refreshPenQuality();},true);
 app.addEventListener('change',async ev=>{
-  if(ev.target.name==='executive-user-metric'&&view==='reports'&&adminAccess()){
+  if(ev.target.name==='executive-user-metric'&&view==='reports'&&reportAccess()){
     const v=ev.target.value;if(['jobs','artworks','revisions','exports','activeSeconds'].includes(v)){reportUserMetric=v;render();}
     return;
   }
@@ -1892,10 +1925,11 @@ app.addEventListener('change',async ev=>{
       notify('เพิ่ม '+artworkFontName(id)+' ไว้ในเบราว์เซอร์นี้แล้ว');return;
     }
     if(t.matches('#catalog-import-file')){
-      if(!adminAccess())return;
+      if(!localCatalogAccess())return;
+      const scopeAtStart=demoWorkspace;
       const f=t.files?.[0];if(!f)return;if(f.size>5_000_000)throw Error('Catalog ใหญ่เกิน 5 MB');
       const data=JSON.parse(await f.text());if(data.app!=='SCCUSTOM-CATALOG'||!Array.isArray(data.products))throw Error('ไม่ใช่ Catalog SCCUSTOM');
-      if(!adminAccess())throw Error('ต้องยืนยันสิทธิ์ Admin ก่อนนำเข้า');data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
+      if(!localCatalogAccess()||scopeAtStart!==demoWorkspace)throw Error('สิทธิ์หรือโหมดการใช้งานเปลี่ยนแล้ว');data.products.forEach(p=>{if(!CATALOG_BRANDS.some(b=>b.name===p.brand)||!p.variants?.length||!Number.isFinite(+p.printWidthMm)||!Number.isFinite(+p.printHeightMm))throw Error('Product Master บางรายการไม่ถูกต้อง');saveProductMaster(p);});
       render();notify('นำเข้า Catalog '+data.products.length+' รุ่นแล้ว');return;
     }
     if(t.matches('#logo-file')){
@@ -2015,11 +2049,12 @@ app.addEventListener('pointercancel',ev=>{
 });
 function onScaleViewport(){syncPenPhotoFrames();if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
 window.addEventListener?.('resize',onScaleViewport);
-window.addEventListener?.('popstate',()=>{const next=routeFromLocation(),pending=!!deferredAdminView;deferredAdminView='';if(next===view&&!pending)return;restoringHistory=true;try{artworkPreviewOpen=false;languageDialogOpen=false;view=next;render();if(view==='reports'&&adminAccess())void refreshExecutiveReport();}finally{restoringHistory=false;}});
+window.addEventListener?.('popstate',()=>{const next=routeFromLocation(),pending=!!deferredAdminView;deferredAdminView='';if(next===view&&!pending)return;restoringHistory=true;try{artworkPreviewOpen=false;languageDialogOpen=false;view=next;render();if(view==='reports'&&reportAccess())void refreshExecutiveReport();}finally{restoringHistory=false;}});
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
 if(googleProfile()&&rememberedEntry()==='google'){queueAnalytics('workspace.open');void verifyHubRole();void flushAnalytics();}
+if(guestDemo()&&view==='reports')void refreshExecutiveReport();
 if(typeof window.setInterval==='function'){
   window.setInterval(analyticsTick,30000);
   app.addEventListener('pointerdown',markWork);app.addEventListener('input',markWork);
@@ -2028,7 +2063,7 @@ window.addEventListener?.('sccustom:export-audit',event=>{
   const audit=event.detail;if(!audit||!audit.auditId||['project-json','catalog-json'].includes(audit.format))return;
   const matches=jobs.filter(j=>j.id===audit.jobId);
   const target=audit.analyticsJobKey?matches.find(j=>j.analyticsJobKey===audit.analyticsJobKey):matches.length===1?matches[0]:null;
-  if(!target||!googleProfile())return;
+  if(!target||demoWorkspace||guestDemo()||!googleProfile())return;
   if(!target.analyticsJobKey){getAnalyticsJobKey(target);if(!persist())return;}
   flushWork();recordOperational(target,'artwork.export',{format:audit.format,exportId:audit.auditId});
 });

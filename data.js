@@ -167,6 +167,9 @@ export const CATALOG_BRANDS=[
   {id:'cross',code:'CROSS',name:'CROSS'}
 ];
 const CATALOG_KEY='sccustom-product-masters-v2';
+let catalogDemoScope=false;
+export function setCatalogDemoScope(value){catalogDemoScope=value===true;}
+const scopedCatalogKey=key=>catalogDemoScope?key+'-admin-demo':key;
 const DEMO_PRODUCT=structuredClone(PRODUCT);
 const smoothVariants=[
   {id:'sky',name:'ฟ้า',en:'Sky Blue',swatch:'#72C4DD',sku:'314224'},
@@ -188,7 +191,7 @@ const smoothProduct={
 };
 export function savedProductMasters(){
   try{
-    const saved=JSON.parse(localStorage.getItem(CATALOG_KEY)||'[]');
+    const saved=JSON.parse(localStorage.getItem(scopedCatalogKey(CATALOG_KEY))||'[]');
     return Array.isArray(saved)?saved:[];
   }catch{return [];}
 }
@@ -225,7 +228,7 @@ export function saveProductMaster(p){
   if(!p?.id||!p?.brand||!p?.model||!Array.isArray(p.variants)||!p.variants.length)throw Error('ข้อมูลสินค้าไม่ครบ');
   const list=savedProductMasters(),i=list.findIndex(x=>x?.id===p.id);
   if(i>=0)list[i]=p;else list.push(p);
-  localStorage.setItem(CATALOG_KEY,JSON.stringify(list));
+  localStorage.setItem(scopedCatalogKey(CATALOG_KEY),JSON.stringify(list));
 }
 export function useProduct(p){
   if(!p||!p.printWidthMm||!p.printHeightMm||!p.variants?.length)throw Error('Product Master ไม่ถูกต้อง');
@@ -259,7 +262,7 @@ export function variantDisplayName(v){
 }
 const LENGTH_KEY='sccustom-product-lengths-v1';
 function storedLengths(){
-  try { const data=JSON.parse(localStorage.getItem(LENGTH_KEY)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}; }
+  try { const data=JSON.parse(localStorage.getItem(scopedCatalogKey(LENGTH_KEY))||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}; }
   catch {return {};}
 }
 export function validProductLength(value){
@@ -282,7 +285,7 @@ export function setJobProductLength(j,value){
   const length=Math.round(Number(value)*10)/10;
   const original=j.productSpec||PRODUCT;
   j.productSpec=manualLength(original,length);
-  try {const lengths=storedLengths();lengths[j.productId]=length;localStorage.setItem(LENGTH_KEY,JSON.stringify(lengths));}catch{}
+  try {const lengths=storedLengths();lengths[j.productId]=length;localStorage.setItem(scopedCatalogKey(LENGTH_KEY),JSON.stringify(lengths));}catch{}
   activateJobProduct(j);return true;
 }
 

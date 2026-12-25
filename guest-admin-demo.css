@@ -1,0 +1,6 @@
+/* Admin-Demo only: clear scope label without affecting production layout. */
+.guest-demo-indicator{margin:16px clamp(12px,2.5vw,32px) 0;padding:10px 16px;border-radius:10px}
+.guest-demo-indicator strong{font-size:14px}
+.guest-demo-indicator span{font-size:12px;line-height:1.45}
+@media(max-width:900px){.guest-demo-indicator{margin-top:calc(var(--mobile-header-height,68px) + 8px)}}
+@media print{.guest-demo-indicator{display:block!important;margin:0 0 8px}}
