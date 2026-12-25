@@ -28,13 +28,86 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&
 const number=n=>Number(n||0).toLocaleString('en-US');
 const minutes=n=>n==null?'—':number(Math.round(n/60))+' นาที';
 const option=(v,selected,label=v)=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(label)+'</option>';
-function bars(rows,label){
-  const max=Math.max(1,...rows.map(r=>r.jobs));
-  return rows.length?rows.slice(0,12).map(r=>'<div class="exec-bar-row"><span>'+esc(r.key)+'</span><div class="exec-bar-track" aria-hidden="true"><i style="width:'+Math.round(r.jobs/max*100)+'%"></i></div><strong>'+number(r.jobs)+'</strong></div>').join(''):'<p class="exec-empty">'+esc(label)+'</p>';
+// Semantic palette: work volume / artwork / approvals / revisions / output.
+const INK={jobs:'#2563eb',artwork:'#0d9488',approved:'#16834b',revision:'#d97706',export:'#7456bf',neutral:'#94a3b8'};
+const CATEGORIES=['#2563eb','#0d9488','#d97706','#7456bf','#64748b','#c24164','#0891b2','#39566f'];
+const nval=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
+const percent=(n,d)=>d>0?Math.round(n/d*100):0;
+const briefMonth=key=>{const parts=String(key).split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(parts[1])-1]+' '+parts[0];};
+const sorted=(rows,key='jobs')=>[...(rows||[])].sort((a,b)=>nval(b[key])-nval(a[key])||String(a.key).localeCompare(String(b.key)));
+function axisTop(max){
+ if(max<=4)return 4;
+ const rough=max/4,base=10**Math.floor(Math.log10(rough)),step=[1,2,2.5,5,10].map(v=>v*base).find(v=>v>=rough)||base*10;
+ return step*4;
 }
+function chartEmpty(title='ยังไม่มีข้อมูลในช่วงที่เลือก'){return '<div class="exec-chart-empty"><span aria-hidden="true">▱</span><p>'+esc(title)+'</p></div>';}
+function chartHeader(title,sub,tag=''){return '<header class="exec-panel-head"><div><h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p></div>'+(tag?'<span class="exec-chart-tag">'+esc(tag)+'</span>':'')+'</header>';}
+function legend(items){return '<div class="exec-legend">'+items.map(x=>'<span><i style="--swatch:'+x.color+'"></i>'+esc(x.label)+'</span>').join('')+'</div>';}
+function monthRows(report){
+ if(!report?.months?.length)return [];
+ const byKey=new Map(report.months.map(r=>[r.key,r]));
+ const from=String(report.from||report.months[0].key+'-01'),to=String(report.to||report.months.at(-1).key+'-28');
+ const a=from.slice(0,7).split('-').map(Number),b=to.slice(0,7).split('-').map(Number);
+ const today=reportDates().to.slice(0,7),out=[];
+ if(a.length!==2||b.length!==2||![...a,...b].every(Number.isFinite))return sorted(report.months).sort((x,y)=>x.key.localeCompare(y.key));
+ for(let k=a[0]*12+a[1]-1;k<=b[0]*12+b[1]-1&&out.length<13;k++){
+  const y=Math.floor(k/12),m=k%12+1,key=String(y)+'-'+String(m).padStart(2,'0');
+  if(key>today&&!byKey.has(key))continue;
+  const range=reportPeriod(y,String(m));
+  const partial=!!range&&(from>range.from||to<range.to||(!report.demo&&reportDates().to<range.to));
+  out.push({...byKey.get(key),key,partial});
+ }
+ return out;
+}
+function monthlyChart(report){
+ const rows=monthRows(report);
+ if(!rows.some(r=>nval(r.jobs)||nval(r.artworks)||nval(r.exports)))return chartEmpty('ยังไม่มีข้อมูลรายเดือน');
+ const series=[{key:'jobs',label:'งาน',color:INK.jobs},{key:'artworks',label:'Artwork พร้อม',color:INK.artwork},{key:'exports',label:'Export',color:INK.export}];
+ const max=axisTop(Math.max(...rows.flatMap(r=>series.map(a=>nval(r[a.key])))));
+ const width=Math.max(560,rows.length*90+70),height=270,left=52,right=18,top=22,bottom=58,plot=height-top-bottom,band=(width-left-right)/rows.length,bw=Math.min(27,(band-12)/3.8),gap=4;
+ const ticks=Array.from({length:5},(_,i)=>max*i/4);
+ const grid=ticks.map(v=>{const y=top+plot-plot*v/max;return '<line class="exec-gridline" x1="'+left+'" y1="'+y+'" x2="'+(width-right)+'" y2="'+y+'"/><text class="exec-axis" x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+esc(number(Math.round(v*10)/10))+'</text>';}).join('');
+ const groups=rows.map((r,i)=>{const cx=left+band*(i+.5),base=top+plot;const bars=series.map((m,j)=>{const val=nval(r[m.key]),h=plot*val/max,x=cx-(3*bw+2*gap)/2+j*(bw+gap),y=base-h,title=briefMonth(r.key)+' · '+m.label+' '+number(val);return '<g tabindex="0" class="exec-svg-point" role="img" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="3" fill="'+m.color+'"/>'+(val&&rows.length<=6?'<text class="exec-bar-value" text-anchor="middle" x="'+(x+bw/2)+'" y="'+Math.max(13,y-5)+'">'+number(val)+'</text>':'')+'</g>';}).join('');
+ return bars+'<text class="exec-axis" text-anchor="middle" x="'+cx+'" y="'+(base+18)+'">'+esc(briefMonth(r.key).split(' ')[0])+'</text><text class="exec-axis exec-year-label" text-anchor="middle" x="'+cx+'" y="'+(base+35)+'">'+esc(r.key.slice(0,4)+(r.partial?' *':''))+'</text>';}).join('');
+ const leader=sorted(rows)[0],last=rows.at(-1),prev=rows.at(-2);
+ const comparison=prev&&!prev.partial&&!last.partial&&nval(prev.jobs)>0
+   ?(nval(last.jobs)-nval(prev.jobs)>=0?'+':'')+Math.round((nval(last.jobs)-nval(prev.jobs))/nval(prev.jobs)*100)+'% งานเทียบเดือนก่อน'
+   :prev?'เทียบช่วงเดือนล่าสุดตามวันที่ที่เลือก':'ข้อมูลหนึ่งเดือน';
+ return legend(series)+'<div class="exec-svg-scroll"><svg class="exec-month-svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="กราฟแท่งเปรียบเทียบงาน Artwork และ Export รายเดือน" style="min-width:'+Math.max(430,rows.length*77)+'px"><title>กราฟรายเดือน</title>'+grid+groups+'</svg></div><div class="exec-chart-insights"><span><small>เดือนที่มีงานสูงสุด</small><b>'+esc(briefMonth(leader.key))+' · '+number(leader.jobs)+' งาน</b></span><span><small>การเปรียบเทียบ</small><b>'+esc(comparison)+'</b></span></div><p class="exec-chart-note">* เดือนที่ช่วงข้อมูลไม่เต็มเดือน · จำนวนงานและ Artwork อาจซ้ำข้ามเดือน · Export เป็นจำนวนเหตุการณ์ ไม่ใช่จำนวนงาน</p>';
+}
+function ringChart(items,total,label,center){
+ const all=items.filter(x=>nval(x.value)>0);
+ if(!total||!all.length)return chartEmpty();
+ let offset=0;const radius=57;
+ const rings=all.map(x=>{const p=nval(x.value)/total*100,dash=Math.min(100,p),o=offset;offset+=dash;const text=x.label+' '+number(x.value)+' ('+percent(x.value,total)+'%)';return '<circle tabindex="0" role="img" aria-label="'+esc(text)+'" class="exec-ring-point" cx="76" cy="76" r="'+radius+'" pathLength="100" fill="none" stroke="'+x.color+'" stroke-width="22" stroke-dasharray="'+dash+' '+(100-dash)+'" stroke-dashoffset="'+(-o)+'" transform="rotate(-90 76 76)"><title>'+esc(text)+'</title></circle>';}).join('');
+ return '<div class="exec-ring-layout"><svg class="exec-ring" viewBox="0 0 152 152" role="img" aria-label="'+esc(label)+'"><circle cx="76" cy="76" r="'+radius+'" fill="none" stroke="var(--exec-track)" stroke-width="22"/>'+rings+'<text x="76" y="74" class="exec-ring-value" text-anchor="middle">'+esc(center)+'</text><text x="76" y="93" class="exec-ring-caption" text-anchor="middle">'+esc(label)+'</text></svg><div class="exec-ring-labels">'+items.map(x=>'<div class="exec-ring-row"><i style="--swatch:'+x.color+'"></i><span>'+esc(x.label)+'</span><b>'+esc(number(x.value))+'</b><small>'+percent(x.value,total)+'%</small></div>').join('')+'</div></div>';
+}
+function approvalChart(total){
+ const jobs=nval(total?.jobs),approved=nval(total?.approved),first=nval(total?.firstPass);
+ if(approved>jobs)return chartEmpty('จำนวนอนุมัติเกินจำนวนงาน กรุณาตรวจสอบข้อมูล');
+ return jobs?ringChart([{label:'บันทึกอนุมัติแล้ว',value:approved,color:INK.approved},{label:'ไม่พบอนุมัติในช่วง',value:jobs-approved,color:'#cbd5e1'}],jobs,'Approved',percent(approved,jobs)+'%')+
+ '<div class="exec-approval-summary"><div><small>อนุมัติในช่วง</small><strong>'+number(approved)+' / '+number(jobs)+'</strong></div><div><small>First-pass V.1</small><strong>'+number(first)+' งาน</strong></div></div><p class="exec-chart-note">สถานะจากแอป ไม่ใช่ลายเซ็นหรือการยืนยันผลิต</p>':chartEmpty('ยังไม่มีงานในช่วงที่เลือก');
+}
+function ranking(rows,{key='jobs',limit=6,color=INK.jobs,label='งาน',secondary=null,name=r=>r.name||r.key,unit='งาน'}={}){
+ const all=sorted(rows,key),top=all.slice(0,limit);
+ if(!all.some(r=>nval(r[key])>0))return chartEmpty();
+ const max=axisTop(Math.max(...all.map(r=>Math.max(nval(r[key]),secondary?nval(r[secondary.key]):0))));
+ const output=top.map((r,i)=>{const a=nval(r[key]),b=secondary?nval(r[secondary.key]):0,n=name(r),title=n+' · '+label+' '+number(a)+(secondary?' · '+secondary.label+' '+number(b):'');return '<div class="exec-rank-row" tabindex="0" title="'+esc(title)+'"><span class="exec-rank-index">'+String(i+1).padStart(2,'0')+'</span><div class="exec-rank-main"><div class="exec-rank-name">'+esc(n)+'</div><div class="exec-rank-track"><i style="--width:'+100*a/max+'%;--bar:'+color+'"></i></div>'+(secondary?'<div class="exec-rank-track exec-rank-secondary"><i style="--width:'+100*b/max+'%;--bar:'+secondary.color+'"></i></div>':'')+'</div><div class="exec-rank-values"><strong>'+number(a)+'</strong>'+(secondary?'<small>'+number(b)+'</small>':'')+'</div></div>';}).join('');
+ return (secondary?legend([{label,color},{label:secondary.label,color:secondary.color}]):'')+'<div class="exec-rank-list">'+output+'</div><div class="exec-rank-axis"><span>0</span><span>'+number(max/2)+'</span><span>'+number(max)+' '+esc(unit)+'</span></div>'+(all.length>limit?'<p class="exec-chart-note">แสดง '+limit+' จาก '+all.length+' รายการ · เรียงตาม '+esc(label)+'</p>':'');
+}
+function categoryItems(obj,format=x=>x){
+ return Object.entries(obj||{}).map(([key,v])=>({key,label:format(key),value:nval(v)})).sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key)).map((v,i)=>({...v,color:CATEGORIES[i%CATEGORIES.length]}));
+}
+function mixChart(obj,label,format){
+ const items=categoryItems(obj,format),total=items.reduce((n,x)=>n+x.value,0);
+ if(!total)return chartEmpty();
+ return '<div class="exec-mixbar" role="img" aria-label="'+esc(label)+'">'+items.map(x=>'<span tabindex="0" title="'+esc(x.label+' '+number(x.value)+' ('+percent(x.value,total)+'%)')+'" style="--mix:'+x.color+';flex-basis:'+100*x.value/total+'%"></span>').join('')+'</div><div class="exec-mixlist">'+items.map(x=>'<div><i style="--swatch:'+x.color+'"></i><span>'+esc(x.label)+'</span><b>'+number(x.value)+'</b><small>'+percent(x.value,total)+'%</small></div>').join('')+'</div>';
+}
+function shortDemoName(s){return String(s).replace(/^DEMO BU • /,'').replace(/^DEMO /,'').replace(/ \/ DEMO SKU /,' / SKU ');}
+const USER_METRICS={jobs:{label:'งาน',color:INK.jobs,unit:'งาน'},artworks:{label:'Artwork',color:INK.artwork,unit:'งาน'},revisions:{label:'Revision',color:INK.revision,unit:'เวอร์ชัน'},exports:{label:'Export',color:INK.export,unit:'ครั้ง'},activeSeconds:{label:'เวลาแก้ไข',color:'#64748b',unit:'วินาที'}};
 function table(rows,heads,cells){return '<div class="exec-table-scroll"><table class="exec-table"><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cells(r).map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
-export function executiveDashboard(data,filters,status='idle',error='',demo=!!data?.demo){
-  const t=data?.totals||{},ready=status==='ready'&&data,card=(name,value,hint,cls)=>'<article class="exec-stat '+cls+'"><small>'+name+'</small><strong>'+esc(ready?value:'—')+'</strong><span>'+hint+'</span></article>';
+export function executiveDashboard(data,filters,status='idle',error='',demo=!!data?.demo,userMetric='jobs'){
+  const t=data?.totals||{},ready=status==='ready'&&data,card=(name,value,hint,cls,icon)=>'<article class="exec-stat exec-metric-'+cls+'"><div class="exec-stat-head"><small>'+name+'</small><span class="exec-metric-icon" aria-hidden="true">'+icon+'</span></div><strong>'+esc(ready?value:'—')+'</strong><span>'+hint+'</span></article>';
   const options=(values,key,name)=>'<label>'+name+'<select name="'+key+'">'+option('',filters[key],'ทั้งหมด')+(values||[]).map(v=>typeof v==='string'?option(v,filters[key]):option(v.key,filters[key],v.name)).join('')+'</select></label>';
   const report=ready?data:null;
   const preset=reportPeriodSelection(filters.from,filters.to);
@@ -51,9 +124,19 @@ export function executiveDashboard(data,filters,status='idle',error='',demo=!!da
   else if(!ready)html+='<div class="exec-message" role="status">เลือกช่วงเวลาเพื่อเรียกข้อมูลกลาง</div>';
   else if(!demo&&!data.enabled)html+='<div class="exec-message exec-warning">ระบบบันทึกสถิติกลางยังไม่ได้เปิดใช้งาน · ตัวเลขนี้เป็นเฉพาะเหตุการณ์ที่บันทึกแล้ว</div>';
   else if(!data.events)html+='<div class="exec-message">'+(demo?'ไม่มีข้อมูลจำลองตรงช่วงหรือเงื่อนไขนี้':'ยังไม่มีเหตุการณ์ที่ยืนยันแล้วในช่วงเวลานี้')+'</div>';
-  html+='<div class="exec-stat-grid">'+card('Active users',number(t.users),'บัญชีไม่ซ้ำในช่วงเวลา','blue')+card('Total jobs',number(t.jobs),'งานที่มีเหตุการณ์จริง','purple')+card('Artwork ready',number(t.artworks),'งานที่มี Artwork พร้อมในระบบ','green')+card('Revisions',number(t.revisions),'เวอร์ชันมากกว่า V.1 ไม่ซ้ำ','orange')+card('Recorded QTY',number(t.quantity),'จำนวนที่บันทึกในแบบ ไม่ใช่ยอดผลิต','purple')+card('Avg. approval time',minutes(t.averageApprovalSeconds),'ระยะตั้งแต่ Save จนบันทึกอนุมัติ','blue')+card('Active editing',minutes(t.activeSeconds),'เวลาใช้งานโดยประมาณ','green')+card('Export events',number(t.exports),'เหตุการณ์ส่งออก/สั่งพิมพ์','orange')+'</div>';
-  html+='<section class="exec-chart-grid"><article class="panel"><h2>Monthly Trend</h2>'+bars(report?.months||[],'ยังไม่มีข้อมูลรายเดือน')+'</article><article class="panel"><h2>BU Performance</h2>'+bars(report?.bus||[],'ยังไม่มีข้อมูล BU')+'</article><article class="panel"><h2>Approval in period</h2><p class="exec-big">'+esc(ready?number(t.approved):'—')+' / '+esc(ready?number(t.jobs):'—')+'</p><p>First-pass V.1: '+esc(ready?number(t.firstPass):'—')+' งาน · สถานะจากการบันทึกในแอป ไม่ใช่ลายเซ็นหรือการยืนยันโรงงาน</p></article><article class="panel"><h2>Production method</h2>'+bars(Object.entries(report?.methods||{}).map(([key,jobs])=>({key,jobs})),'ยังไม่มีข้อมูลเทคนิค')+'</article></section>';
-  html+='<section class="exec-chart-grid"><article class="panel"><h2>Top Products</h2>'+bars(Object.entries(report?.products||{}).map(([key,jobs])=>({key,jobs})).sort((a,b)=>b.jobs-a.jobs),'ยังไม่มีข้อมูลสินค้า')+'</article><article class="panel"><h2>Export Formats</h2>'+bars(Object.entries(report?.formats||{}).map(([key,jobs])=>({key,jobs})).sort((a,b)=>b.jobs-a.jobs),'ยังไม่มีข้อมูลการส่งออก')+'</article><article class="panel"><h2>Revision Signals</h2>'+bars(Object.entries(report?.revisionCauses||{}).map(([key,jobs])=>({key,jobs})),'ยังไม่มีการเปิดงานใหม่หลังอนุมัติ')+'<p class="exec-footnote">เหตุผลจากลูกค้าหรือฝ่ายอื่นยังไม่ได้เก็บแบบมีโครงสร้าง</p></article></section>';
+  html+='<div class="exec-section-heading"><div><h2>ภาพรวมการทำงาน</h2><p>ตัวชี้วัดสำคัญตามช่วงข้อมูลที่เลือก</p></div><span class="exec-section-chip">'+(demo?'DEMO DATA':'CENTRAL HUB')+'</span></div>';
+  html+='<div class="exec-stat-grid">'+card('Total jobs',number(t.jobs),'งานที่มีเหตุการณ์ในช่วง','jobs','▦')+card('Artwork ready',number(t.artworks),'งานที่มี Artwork พร้อม','artwork','✓')+card('Revisions',number(t.revisions),'เวอร์ชัน V.2 ขึ้นไป ไม่ซ้ำ','revision','↻')+card('Active users',number(t.users),'บัญชีไม่ซ้ำในช่วงเวลา','users','◉')+card('Recorded QTY',number(t.quantity),'จำนวนที่บันทึก ไม่ใช่ยอดผลิต','quantity','#')+card('Avg. approval time',minutes(t.averageApprovalSeconds),'Save ถึงบันทึกอนุมัติ','approval','◷')+card('Active editing',minutes(t.activeSeconds),'เวลาแก้ไขโดยประมาณ','time','◴')+card('Export events',number(t.exports),'เหตุการณ์ส่งออก/สั่งพิมพ์','export','↗')+'</div>';
+  html+='<div class="exec-section-heading"><div><h2>วิเคราะห์และเปรียบเทียบ</h2><p>ดูแนวโน้ม ปริมาณงาน คุณภาพการดำเนินงาน และประเภทงาน</p></div></div>';
+  html+='<section class="exec-analytics-grid"><article class="panel exec-chart-panel exec-span-8">'+chartHeader('Monthly workload','เปรียบเทียบปริมาณงาน Artwork พร้อม และการ Export รายเดือน','COUNT')+monthlyChart(report)+'</article><article class="panel exec-chart-panel exec-span-4">'+chartHeader('Approval status','สัดส่วนงานที่มีการบันทึกอนุมัติ','% OF JOBS')+approvalChart(report?.totals)+'</article>';
+  html+='<article class="panel exec-chart-panel exec-span-7">'+chartHeader('BU comparison','เปรียบเทียบงานและ Artwork ตาม BU','TOP BU')+ranking(report?.bus,{secondary:{key:'artworks',label:'Artwork พร้อม',color:INK.artwork},name:r=>demo?shortDemoName(r.key):r.key})+'<p class="exec-chart-note">งานเดียวอาจเกี่ยวข้องหลาย BU จึงไม่บวกยอดข้ามกลุ่มเป็นยอดรวมองค์กร</p>'+(report?.bus?.length?'<details class="exec-chart-detail"><summary>ดูตัวเลข BU ทั้งหมด</summary>'+table(sorted(report.bus),['BU','Jobs','AW','Rev.','Exports','QTY'],r=>[r.key,r.jobs,r.artworks,r.revisions,r.exports,number(r.quantity)])+'</details>':'')+'</article><article class="panel exec-chart-panel exec-span-5">'+chartHeader('Production mix','สัดส่วนเทคนิคจากงานในช่วงที่เลือก','JOB SHARE')+mixChart(report?.methods,'สัดส่วนเทคนิคการผลิต')+'</article>';
+  const productRows=Object.entries(report?.products||{}).map(([key,jobs])=>({key,jobs}));
+  const formats=categoryItems(report?.formats,x=>({'draft-png':'Draft PNG','draft-pdf':'Draft PDF','production-svg':'Production SVG','production-zip':'Production ZIP'}[x]||x));
+  const exportTotal=formats.reduce((n,x)=>n+x.value,0);
+  const reopened=nval(report?.revisionCauses?.['Reopened after approval']);
+  html+='<article class="panel exec-chart-panel exec-span-5">'+chartHeader('Top products','จัดอันดับตามจำนวนงานในช่วง','TOP 5')+ranking(productRows,{limit:5,name:r=>demo?shortDemoName(r.key):r.key})+'<p class="exec-chart-note">งานที่นับเท่ากันจะมีแท่งยาวเท่ากัน · ไม่จัดอันดับตามยอดผลิต</p></article><article class="panel exec-chart-panel exec-span-4">'+chartHeader('Export formats','สัดส่วนเหตุการณ์ส่งออกตามรูปแบบ','EVENTS')+ringChart(formats,exportTotal,'Exports',number(exportTotal))+'</article><article class="panel exec-chart-panel exec-span-3">'+chartHeader('Revision signals','งานที่เปิดใหม่หลังอนุมัติและจำนวนเวอร์ชัน','QUALITY')+'<div class="exec-revision-focus"><small>Reopened after approval</small><strong>'+esc(report?number(reopened):'—')+'</strong><span>เหตุการณ์เปิดงานใหม่</span></div><div class="exec-revision-mini"><span>เวอร์ชันแก้ไขไม่ซ้ำ</span><b>'+esc(report?number(t.revisions):'—')+'</b></div><p class="exec-chart-note">สองตัวเลขมีนิยามต่างกัน · ยังไม่บันทึกเหตุผลการแก้ไขแบบมีโครงสร้าง</p></article></section>';
+  const metric=USER_METRICS[userMetric]||USER_METRICS.jobs;
+  const metricRows=report?.users||[];
+  html+='<section class="panel exec-chart-panel exec-person-panel">'+chartHeader('Team workload comparison','จัดลำดับปริมาณงานตามตัวชี้วัดที่เลือก ไม่ใช่คะแนนประเมินพนักงาน','TOP 5')+'<label class="exec-metric-select">เปรียบเทียบตาม <select name="executive-user-metric" aria-label="เปรียบเทียบผู้ใช้งานตาม">'+Object.entries(USER_METRICS).map(([k,v])=>option(k,userMetric,v.label)).join('')+'</select></label>'+ranking(metricRows,{key:userMetric,limit:5,color:metric.color,label:metric.label,unit:metric.unit})+'<p class="exec-chart-note">จำนวนไม่ได้สะท้อนความซับซ้อนของงาน · เวลาเป็นค่าประมาณ</p></section>';
   html+='<section class="panel exec-report-table"><h2>User Performance</h2>'+table(report?.users||[],['ผู้ใช้งาน','BU','Jobs','AW','Rev.','Exports','QTY','Active time'],r=>[r.name,r.bu,r.jobs,r.artworks,r.revisions,r.exports,number(r.quantity),minutes(r.activeSeconds)])+'</section>';
   html+='<section class="panel exec-report-table"><h2>Detailed Jobs</h2><p>อ้างอิงรายการที่มีเหตุการณ์ในช่วงเวลา · จำนวนชิ้นอาจยังไม่ยืนยัน · แสดงสูงสุด 500 รายการ</p>'+table(report?.details||[],['Job ID','ผู้ดำเนินงาน','BU','แบรนด์ / สินค้า','Revision','QTY','อนุมัติในช่วง','อัปเดต'],r=>[r.jobId,r.user,r.bu,r.brand+' / '+r.product,r.revision,r.quantity==null?'—':number(r.quantity),r.approved?'บันทึกแล้ว':'ไม่พบในช่วง',r.updatedAt])+ '</section>';
   if(!demo&&ready&&data.registered?.length)html+='<details class="panel exec-report-table"><summary>กำหนด BU ของสมาชิก (Admin / Owner)</summary><p>เปลี่ยนเฉพาะป้าย BU สำหรับเหตุการณ์ใหม่ ไม่เปลี่ยนสิทธิ์ และไม่แก้ข้อมูลย้อนหลัง</p><form class="exec-filter" id="executive-bu"><label>สมาชิก<select name="email">'+data.registered.map(u=>option(u.email,'',u.name+' · '+u.email+' · '+(u.bu||'ยังไม่กำหนด'))).join('')+'</select></label><label>BU<input name="bu" maxlength="100" placeholder="ชื่อ BU (เว้นว่างเพื่อล้าง)"></label><button type="submit" class="primary-btn" '+(data.enabled?'':'disabled')+'>บันทึก BU</button></form></details>';
