@@ -539,3 +539,28 @@ test('read-only profile check validates provider identity but cannot read report
  assert.equal(ctx.hubRpc({action:'analytics.summary',idToken:token,payload:{credentialType:'profile'}}).error.code,'UNAUTHENTICATED');
  assert.equal(ctx.testData.writes.length,0);
 });
+
+test('100-job demo uses identical aggregator but never reads or writes the real activity log',()=>{
+ const ctx=makeContext({analyticsEnabled:false,user:['designer@dhas.com','Admin','Admin','active']});
+ const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10),y=Number(day.slice(0,4)),m=Number(day.slice(5,7));
+ const from=new Date(Date.UTC(y,m-3,1)).toISOString().slice(0,10);
+ // Make any live activity or BU settings read fail: the isolated demo must still work.
+ const ss=ctx.SpreadsheetApp.openById(),get=ss.getSheetByName;
+ ctx.SpreadsheetApp.openById=()=>({getSheetByName:n=>{if(['ACTIVITY_LOG','SETTINGS'].includes(n))throw Error('No live log access in demo');return get(n)}});
+ const res=request(ctx,'analytics.demo',{from,to:day});
+ assert.equal(res.ok,true,JSON.stringify(res));
+ const d=res.data;
+ assert.equal(d.demo,true);assert.equal(d.demoJobCount,100);assert.equal(d.totals.jobs,100);assert.equal(d.totals.users,10);
+ assert.equal(d.totals.artworks,80);assert.ok(d.totals.revisions>0&&d.totals.approved>0&&d.totals.exports>0&&d.totals.activeSeconds>0);
+ assert.equal(d.details.length,100);assert.ok(d.details.every(x=>x.jobId.startsWith('DEMO-')&&x.user.startsWith('DEMO User')));
+ assert.ok(d.registered.every(x=>x.email.endsWith('@example.invalid')));
+ assert.equal(d.totals.quantity,d.details.reduce((n,x)=>n+(x.quantity||0),0));assert.equal(ctx.testData.writes.length,0);
+ const month=day.slice(0,7),subset=request(ctx,'analytics.demo',{from:month+'-01',to:day}).data;
+ assert.ok(subset.totals.jobs>0&&subset.totals.jobs<100);
+ const bu=d.availableBUs[0],group=request(ctx,'analytics.demo',{from,to:day,bu}).data;
+ assert.equal(group.totals.jobs,d.details.filter(x=>x.bu===bu).length);
+ ctx.SpreadsheetApp.openById=()=>ss;
+ assert.equal(request(ctx,'analytics.summary',{from,to:day}).data.totals.jobs,0);
+ assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,0);
+ assert.equal(request(makeContext(),'analytics.demo',{from,to:day}).error.code,'FORBIDDEN');
+});
