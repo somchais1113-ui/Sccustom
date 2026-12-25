@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "python3.12 -m venv /tmp/sccustom-catalog-venv && /tmp/sccustom-catalog-venv/bin/python -m pip install --disable-pip-version-check Pillow==12.1.1 && /tmp/sccustom-catalog-venv/bin/python scripts/sync_product_catalog.py && /tmp/sccustom-catalog-venv/bin/python scripts/verify_product_catalog.py",
+  "buildCommand": "bash scripts/build-catalog.sh",
   "outputDirectory": "."
 }
