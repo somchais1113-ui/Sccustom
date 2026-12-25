@@ -13,8 +13,13 @@ html[data-theme=dark] .privacy-entry-popup .privacy-panel{background:linear-grad
 html[data-theme=dark] .privacy-entry-popup .privacy-actions button:not(:first-child){background:#ffffff0d;color:#ffd9e4;border-color:#ffffff40}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.privacy-entry-popup .privacy-panel{background:#faf7f8}html[data-theme=dark] .privacy-entry-popup .privacy-panel{background:#29232d}}
 
-/* Keep the original login card geometry independent of consent state. */
-.dhas-entry:has(#dhas-privacy){height:auto;min-height:100svh;overflow:visible}.dhas-entry:has(#dhas-privacy) .dhas-entry-body{flex-shrink:1}
-@media(min-width:1100px){#dhas-privacy.privacy-entry-popup{position:absolute;left:auto;right:clamp(24px,4vw,76px);top:50%;bottom:auto;transform:translateY(-50%);width:min(380px,32vw);margin:0;z-index:2}.privacy-entry-popup .privacy-panel{max-height:calc(100svh - 180px);overflow:auto}}
-@media(max-width:1099px){.dhas-entry:has(#dhas-privacy) .dhas-entry-body{flex:none;min-height:calc(100svh - 145px)}#dhas-privacy.privacy-entry-popup{position:relative;inset:auto;transform:none;margin:12px auto 20px}}
+
+/* Centered consent below the unchanged login viewport, no overlay or reflow. */
+.dhas-entry:has(#dhas-privacy){height:auto;min-height:100svh;overflow:visible}
+.dhas-entry:has(#dhas-privacy) .dhas-entry-body{flex:none;min-height:calc(100svh - 150px)}
+#dhas-privacy.privacy-entry-popup{position:relative;inset:auto;transform:none;width:min(850px,calc(100% - 32px));margin:0 auto 24px;order:2;z-index:auto}
+.dhas-entry:has(#dhas-privacy) .dhas-entry-footer{order:3}
+.privacy-entry-popup .privacy-panel{max-height:none;overflow:visible;padding:18px 24px}
+.privacy-entry-popup .privacy-options{grid-template-columns:1fr 1fr;gap:8px}.privacy-entry-popup .privacy-options p{grid-column:1/-1}
 .privacy-saved{color:inherit;font-weight:600;margin:10px 0 0!important}
+@media(max-width:760px){.dhas-entry:has(#dhas-privacy) .dhas-entry-body{min-height:calc(100svh - 120px)}#dhas-privacy.privacy-entry-popup{width:100%;margin:0 auto 16px}.privacy-entry-popup .privacy-panel{padding:14px}.privacy-entry-popup .privacy-options{grid-template-columns:1fr}}
