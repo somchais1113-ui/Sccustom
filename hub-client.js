@@ -3,7 +3,7 @@
 export const HUB_CHANNEL='sccustom.hub.v1';
 export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list','analytics.summary']);
 export const HUB_ADMIN_ACTIONS=Object.freeze(['members.list','members.save','analytics.bu.save']);
-export const HUB_EVENT_ACTIONS=Object.freeze(['analytics.record']);
+export const HUB_EVENT_ACTIONS=Object.freeze(['analytics.record','analytics.check']);
 export function validBridgeUrl(url) {
   try {
     const u=new URL(url);
@@ -62,7 +62,7 @@ export function createHubClient({bridgeUrl,windowRef=window,documentRef=document
         pending.delete(event.data.id);
         clearTimeout(request.timer);
         if(event.data.result?.ok===true) request.resolve(event.data.result.data);
-        else request.reject(Error(event.data.result?.error?.message || 'Central Hub error'));
+        else { const error=Error(event.data.result?.error?.message || 'Central Hub error'); error.code=event.data.result?.error?.code||'UNKNOWN'; request.reject(error); }
       }
     }
     windowRef.addEventListener('message',handler);
