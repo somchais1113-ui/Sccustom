@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executiveDashboard,executiveCsv,executiveXlsx,reportDates} from '../executive-dashboard.js';
+import {executiveDashboard,executiveCsv,executiveXlsx,reportDates,reportPeriod,reportPeriodSelection} from '../executive-dashboard.js';
 import {analyticsSnapshot} from '../analytics-client.js';
 test('dashboard does not invent numbers when central report is unavailable',()=>{
  const html=executiveDashboard(null,reportDates(),'error','<invalid>');
@@ -47,4 +47,21 @@ test('old broad cookie consent is not treated as informed operational analytics 
  }finally{
    if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;
  }
+});
+
+test('year / month presets include full ICT calendar range, leap year and manual dates',()=>{
+ assert.deepEqual(reportPeriod('2026','all'),{from:'2026-01-01',to:'2026-12-31'});
+ assert.deepEqual(reportPeriod('2024','2'),{from:'2024-02-01',to:'2024-02-29'});
+ assert.deepEqual(reportPeriod('2026','2'),{from:'2026-02-01',to:'2026-02-28'});
+ assert.equal(reportPeriod('2026','13'),null);
+ assert.equal(reportPeriod('2026','custom'),null);
+ assert.equal(reportPeriodSelection('2026-01-01','2026-12-31').month,'all');
+ assert.equal(reportPeriodSelection('2024-02-01','2024-02-29').month,'2');
+ assert.equal(reportPeriodSelection('2026-12-01','2026-12-25',new Date('2026-12-24T18:00:00Z')).month,'12');
+ assert.equal(reportPeriodSelection('2026-11-03','2026-12-25').month,'custom');
+ const html=executiveDashboard({enabled:true,availableYears:['2020'],totals:{}},{from:'2024-02-01',to:'2024-02-29'},'ready');
+ assert.match(html,/name="year".*value="2024" selected/);
+ assert.match(html,/name="month".*value="2" selected/);
+ assert.match(html,/value="2020"/);
+ assert.match(html,/2024-02-01 ถึง 2024-02-29/);
 });
