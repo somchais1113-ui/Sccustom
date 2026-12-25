@@ -91,7 +91,7 @@ export function initFolder(root,job,persist,icon){
    if(action==='step'){const next=+b.dataset.value;if(next!==d.step){d.step=next;d.face=next===3?'outside':'3d';d.selected='';if(next===2)d.tool='Material';if(next===3)d.tool='Upload Artwork';}}
    else if(action==='template'){const m=FOLDER_MASTERS.find(x=>x.id===b.dataset.value);if(m){Object.assign(d,m);if(d.coverSync)d.back=d.front;}else{d.id='custom';d.name='Custom size';}resetVerify();}
    else if(action==='face'){d.face=b.dataset.value;materialTarget=null;d.selected='';}
-   else if(action==='tool'){d.tool=b.dataset.value;if(d.step!==2)d.step=3;if(d.tool==='Spine Label')d.face='label';else if(['Pocket','Hole & Eyelet','Mechanism'].includes(d.tool)&&!['outside','inside'].includes(d.face))d.face='outside';d.selected='';}
+   else if(action==='tool'){d.tool=b.dataset.value;if(d.step!==2)d.step=3;if(d.step===2&&d.tool==='Pocket')d.face='inside';if(d.step===2&&d.tool==='Material')d.face='3d';if(d.tool==='Spine Label')d.face='label';else if(['Pocket','Hole & Eyelet','Mechanism'].includes(d.tool)&&!['outside','inside'].includes(d.face))d.face='outside';d.selected='';}
    else if(action==='material-card'){const m=b.dataset.value;if(MATERIALS.includes(m)){d.surfaces[surface()].material=m;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}}
    else if(action==='colour'){d.surfaces[surface()].color=b.dataset.value;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}
    else if(action==='browse'){root.querySelector('[data-folder-file]').click();return;}
@@ -103,7 +103,7 @@ export function initFolder(root,job,persist,icon){
    else if(action==='layer-order'&&a?.assetId){const list=d.art[f],i=list.indexOf(a),j=i+Number(b.dataset.value);if(j>=0&&j<list.length)[list[i],list[j]]=[list[j],list[i]];}
    else if(action==='placement'&&a?.assetId)Object.assign(a,artworkBox(a,bounds(),b.dataset.value));
    else if(action==='inner-pocket'){const existing=d.components.filter(x=>x.type==='pocket'&&x.face==='inside');if(existing.length){d.innerPocketEnabled=d.innerPocketEnabled===false;}else{d.innerPocketEnabled=true;const p=folderGeometry(d,'inside').panels.find(p=>p.id==='front'),w=Math.min(185,p.w-8),h=Math.min(170,g.height-10);d.components.push({id:crypto.randomUUID(),type:'pocket',face:'inside',panel:'front',x:p.x+(p.w-w)/2,y:g.height-h-5,w,h,weld:3,opening:'top',notches:[{side:'top',pos:.5,d:25}]});}resetVerify();}
-   else if(action==='add-pocket'){const p=g.panels.find(p=>p.id==='front'),id=crypto.randomUUID(),w=Math.min(185,p.w-8),h=Math.min(170,g.height-10);d.components.push({id,type:'pocket',face:f,panel:'front',x:p.x+(p.w-w)/2,y:g.height-h-5,w,h,weld:3,opening:'top',notches:[{side:'top',pos:.5,d:25}]});d.selected=id;}
+   else if(action==='add-pocket'){if(f==='inside')d.innerPocketEnabled=true;const p=g.panels.find(p=>p.id==='front'),id=crypto.randomUUID(),w=Math.min(185,p.w-8),h=Math.min(170,g.height-10);d.components.push({id,type:'pocket',face:f,panel:'front',x:p.x+(p.w-w)/2,y:g.height-h-5,w,h,weld:3,opening:'top',notches:[{side:'top',pos:.5,d:25}]});d.selected=id;}
    else if(action==='add-hole'){const id=crypto.randomUUID();d.components.push({id,type:'hole',panel:'spine',face:'outside',x:g.spine/2,y:g.height*.85,d:Math.max(1,Math.min(25,g.spine-6)),rim:2,eyelet:'silver'});d.selected=id;}
    else if(action==='add-notch'&&a?.notches)a.notches.push({side:'top',pos:.5,d:25});
    else if(action==='remove-notch'&&a?.notches)a.notches.splice(+b.dataset.index,1);
