@@ -32,3 +32,19 @@ test('actual Excel download is OpenXML with separate summary, users, BU and job 
   assert.match(content.toString('utf8'),/<c r="G2"><v>1500<\/v><\/c>/);
   assert.match(content.toString('utf8'),/t="inlineStr"><is><t xml:space="preserve">=TEST<\/t>/);
 });
+
+test('old broad cookie consent is not treated as informed operational analytics permission',async()=>{
+ const {analyticsAllowed}=await import('../privacy-consent.js');
+ let stored={version:1,analytics:true,preferences:true};
+ const previous=globalThis.localStorage;
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,writable:true,value:{getItem:()=>JSON.stringify(stored)}});
+ try{
+   assert.equal(analyticsAllowed(),false);
+   stored={...stored,operationalVersion:1};
+   assert.equal(analyticsAllowed(),true);
+   stored={...stored,analytics:false};
+   assert.equal(analyticsAllowed(),false);
+ }finally{
+   if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;
+ }
+});
