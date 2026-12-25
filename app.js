@@ -1,4 +1,4 @@
-import {executiveDashboard,reportDates,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-rollout-02';
+import {executiveDashboard,reportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-period-03';
 import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-rollout-02';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
@@ -1758,6 +1758,20 @@ app.addEventListener('focusout',ev=>{
 app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();refreshBirdGuide();}},true);
 app.addEventListener('toggle',ev=>{if(ev.target?.matches?.('[data-quality-scope="pen"]')&&ev.target.open)refreshPenQuality();},true);
 app.addEventListener('change',async ev=>{
+  const reportForm=ev.target.closest?.('#executive-filter');
+  if(reportForm){
+    const fields=reportForm.elements,name=ev.target.name;
+    if(name==='year'||name==='month'){
+      if(name==='year'&&fields.month.value==='custom')fields.month.value='all';
+      const range=reportPeriod(fields.year.value,fields.month.value);
+      if(range){fields.from.value=range.from;fields.to.value=range.to;}
+    }else if(name==='from'||name==='to'){
+      fields.month.value='custom';
+      const year=fields.from.value.slice(0,4);
+      if([...fields.year.options].some(o=>o.value===year))fields.year.value=year;
+    }
+    return;
+  }
   if(ev.target.matches?.('[data-quality-guide],[data-quality-squint]')&&ev.target.closest('[data-quality-scope="pen"]')){
     const canvas=document.querySelector('.studio-canvas');
     canvas?.classList.toggle(ev.target.matches('[data-quality-guide]')?'show-quality-guide':'show-quality-squint',ev.target.checked);return;
