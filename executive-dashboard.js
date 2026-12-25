@@ -69,11 +69,11 @@ function monthlyChart(report){
  const grid=ticks.map(v=>{const y=top+plot-plot*v/max;return '<line class="exec-gridline" x1="'+left+'" y1="'+y+'" x2="'+(width-right)+'" y2="'+y+'"/><text class="exec-axis" x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+esc(number(Math.round(v*10)/10))+'</text>';}).join('');
  const groups=rows.map((r,i)=>{const cx=left+band*(i+.5),base=top+plot;const bars=series.map((m,j)=>{const val=nval(r[m.key]),h=plot*val/max,x=cx-(3*bw+2*gap)/2+j*(bw+gap),y=base-h,title=briefMonth(r.key)+' · '+m.label+' '+number(val);return '<g tabindex="0" class="exec-svg-point" role="img" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+h+'" rx="3" fill="'+m.color+'"/>'+(val&&rows.length<=6?'<text class="exec-bar-value" text-anchor="middle" x="'+(x+bw/2)+'" y="'+Math.max(13,y-5)+'">'+number(val)+'</text>':'')+'</g>';}).join('');
  return bars+'<text class="exec-axis" text-anchor="middle" x="'+cx+'" y="'+(base+18)+'">'+esc(briefMonth(r.key).split(' ')[0])+'</text><text class="exec-axis exec-year-label" text-anchor="middle" x="'+cx+'" y="'+(base+35)+'">'+esc(r.key.slice(0,4)+(r.partial?' *':''))+'</text>';}).join('');
- const leader=sorted(rows)[0],last=rows.at(-1),prev=rows.at(-2);
- const comparison=prev&&!prev.partial&&!last.partial&&nval(prev.jobs)>0
-   ?(nval(last.jobs)-nval(prev.jobs)>=0?'+':'')+Math.round((nval(last.jobs)-nval(prev.jobs))/nval(prev.jobs)*100)+'% งานเทียบเดือนก่อน'
-   :prev?'เทียบช่วงเดือนล่าสุดตามวันที่ที่เลือก':'ข้อมูลหนึ่งเดือน';
- return legend(series)+'<div class="exec-svg-scroll"><svg class="exec-month-svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="กราฟแท่งเปรียบเทียบงาน Artwork และ Export รายเดือน" style="min-width:'+Math.max(430,rows.length*77)+'px"><title>กราฟรายเดือน</title>'+grid+groups+'</svg></div><div class="exec-chart-insights"><span><small>เดือนที่มีงานสูงสุด</small><b>'+esc(briefMonth(leader.key))+' · '+number(leader.jobs)+' งาน</b></span><span><small>การเปรียบเทียบ</small><b>'+esc(comparison)+'</b></span></div><p class="exec-chart-note">* เดือนที่ช่วงข้อมูลไม่เต็มเดือน · จำนวนงานและ Artwork อาจซ้ำข้ามเดือน · Export เป็นจำนวนเหตุการณ์ ไม่ใช่จำนวนงาน</p>';
+ const leader=sorted(rows)[0],complete=rows.filter(r=>!r.partial),last=complete.at(-1),prev=complete.at(-2);
+ const comparison=prev&&last&&nval(prev.jobs)>0
+   ?briefMonth(last.key).split(' ')[0]+' vs '+briefMonth(prev.key).split(' ')[0]+' · '+(nval(last.jobs)-nval(prev.jobs)>=0?'+':'')+Math.round((nval(last.jobs)-nval(prev.jobs))/nval(prev.jobs)*100)+'% ('+number(last.jobs)+' / '+number(prev.jobs)+')'
+   :'ยังไม่มีสองเดือนเต็มที่เทียบกันได้';
+ return legend(series)+'<div class="exec-svg-scroll"><svg class="exec-month-svg" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="กราฟแท่งเปรียบเทียบงาน Artwork และ Export รายเดือน" style="min-width:'+(rows.length<=3?0:Math.max(430,rows.length*77))+'px"><title>กราฟรายเดือน</title>'+grid+groups+'</svg></div>'+(rows.length>3?'<p class="exec-chart-scroll-hint">เลื่อนกราฟซ้าย–ขวาเพื่อดูทุกเดือน →</p>':'')+'<div class="exec-chart-insights"><span><small>เดือนที่มีงานสูงสุด</small><b>'+esc(briefMonth(leader.key))+' · '+number(leader.jobs)+' งาน</b></span><span><small>เดือนเต็มล่าสุดเทียบเดือนเต็มก่อนหน้า</small><b>'+esc(comparison)+'</b></span></div><p class="exec-chart-note">* เดือนที่ช่วงข้อมูลไม่เต็มเดือน · จำนวนงานและ Artwork อาจซ้ำข้ามเดือน · Export เป็นจำนวนเหตุการณ์ ไม่ใช่จำนวนงาน</p>';
 }
 function ringChart(items,total,label,center){
  const all=items.filter(x=>nval(x.value)>0);
@@ -95,8 +95,10 @@ function ranking(rows,{key='jobs',limit=6,color=INK.jobs,label='งาน',secon
  const output=top.map((r,i)=>{const a=nval(r[key]),b=secondary?nval(r[secondary.key]):0,n=name(r),title=n+' · '+label+' '+number(a)+(secondary?' · '+secondary.label+' '+number(b):'');return '<div class="exec-rank-row" tabindex="0" title="'+esc(title)+'"><span class="exec-rank-index">'+String(i+1).padStart(2,'0')+'</span><div class="exec-rank-main"><div class="exec-rank-name">'+esc(n)+'</div><div class="exec-rank-track"><i style="--width:'+100*a/max+'%;--bar:'+color+'"></i></div>'+(secondary?'<div class="exec-rank-track exec-rank-secondary"><i style="--width:'+100*b/max+'%;--bar:'+secondary.color+'"></i></div>':'')+'</div><div class="exec-rank-values"><strong>'+number(a)+'</strong>'+(secondary?'<small>'+number(b)+'</small>':'')+'</div></div>';}).join('');
  return (secondary?legend([{label,color},{label:secondary.label,color:secondary.color}]):'')+'<div class="exec-rank-list">'+output+'</div><div class="exec-rank-axis"><span>0</span><span>'+number(max/2)+'</span><span>'+number(max)+' '+esc(unit)+'</span></div>'+(all.length>limit?'<p class="exec-chart-note">แสดง '+limit+' จาก '+all.length+' รายการ · เรียงตาม '+esc(label)+'</p>':'');
 }
+const CATEGORY_COLORS={'Silkscreen':'#2563eb','Engraving':'#0d9488','Folder':'#d97706','Sleeve':'#7456bf','draft-pdf':'#7456bf','draft-png':'#0891b2','production-svg':'#2563eb','production-zip':'#d97706'};
 function categoryItems(obj,format=x=>x){
- return Object.entries(obj||{}).map(([key,v])=>({key,label:format(key),value:nval(v)})).sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key)).map((v,i)=>({...v,color:CATEGORIES[i%CATEGORIES.length]}));
+ const stable=key=>CATEGORY_COLORS[key]||CATEGORIES[Array.from(key).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0)%CATEGORIES.length];
+ return Object.entries(obj||{}).map(([key,v])=>({key,label:format(key),value:nval(v),color:stable(key)})).sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key));
 }
 function mixChart(obj,label,format){
  const items=categoryItems(obj,format),total=items.reduce((n,x)=>n+x.value,0);
