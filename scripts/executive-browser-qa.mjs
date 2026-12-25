@@ -22,6 +22,7 @@ async function setup(role){
 }
 try{
  const page=await setup('Admin');
+ await page.locator('#startup-splash').waitFor({state:'hidden',timeout:10000});
  await page.locator('.topnav [data-view="reports"]').waitFor();
  await page.locator('.topnav [data-view="reports"]').click();
  await page.getByRole('heading',{name:'Executive Dashboard'}).waitFor();
@@ -38,9 +39,9 @@ try{
  const xlsx=await xlsxWait;assert.match(xlsx.suggestedFilename(),/\.xlsx$/);
  assert.equal((await readFile(await xlsx.path())).subarray(0,2).toString(),'PK');
  await mkdir('executive-qa',{recursive:true});
- await page.screenshot({path:'executive-qa/desktop.png',fullPage:true});
+ await page.screenshot({path:'executive-qa/desktop.png',fullPage:true,animations:'disabled'});
  await page.setViewportSize({width:390,height:844});
- await page.screenshot({path:'executive-qa/mobile.png',fullPage:true});
+ await page.screenshot({path:'executive-qa/mobile.png',fullPage:true,animations:'disabled'});
  assert.equal(await page.locator('.exec-stat-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
  const ordinary=await setup('Designer');
  await ordinary.locator('[data-design-tools]').waitFor();
