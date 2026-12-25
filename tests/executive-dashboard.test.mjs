@@ -75,3 +75,24 @@ test('demo is unmistakable in report, CSV and XLSX and has no member edit UI',as
  assert.match(executiveCsv(d),/DEMO ONLY/);
  assert.match(Buffer.from(await executiveXlsx(d).arrayBuffer()).toString('utf8'),/DEMO ONLY/);
 });
+
+test('visual overview uses actual grouped monthly series, normalized approval donut and meaningful compare',()=>{
+ const data={demo:true,demoJobCount:100,from:'2026-10-01',to:'2026-12-25',enabled:false,events:300,totals:{jobs:100,users:10,artworks:80,revisions:20,approved:53,firstPass:40,exports:60,quantity:44225},months:[{key:'2026-10',jobs:37,artworks:30,exports:24},{key:'2026-11',jobs:35,artworks:28,exports:21},{key:'2026-12',jobs:28,artworks:22,exports:15}],bus:[{key:'DEMO BU • Writing',jobs:30,artworks:25},{key:'DEMO BU • Office',jobs:20,artworks:15}],methods:{Silkscreen:25,Engraving:25,Folder:25,Sleeve:25},products:{'DEMO Product A':10,'DEMO Product B':8},formats:{'draft-png':20,'draft-pdf':20,'production-svg':20},users:[{key:'fake',name:'DEMO User 1',jobs:10,exports:7}],revisionCauses:{'Reopened after approval':20}};
+ const html=executiveDashboard(data,{from:data.from,to:data.to},'ready');
+ assert.match(html,/กราฟแท่งเปรียบเทียบงาน Artwork และ Export รายเดือน/);
+ assert.match(html,/Oct 2026 · งาน 37/);
+ assert.match(html,/stroke-dasharray="53 47"/);
+ assert.match(html,/>53%<\/text>/);
+ assert.match(html,/ไม่พบอนุมัติในช่วง/);
+ assert.match(html,/Production mix/);
+ assert.match(html,/Team workload comparison/);
+ assert.match(html,/Month|Monthly workload/);
+ assert.match(html,/DEMO MODE/);
+ assert.match(html,/Demo|DEMO/);
+});
+test('empty/unavailable report has no chart bars or fabricated values',()=>{
+ const html=executiveDashboard(null,reportDates(),'error','offline');
+ assert.doesNotMatch(html,/class="exec-month-svg"/);
+ assert.doesNotMatch(html,/class="exec-ring-point"/);
+ assert.match(html,/ยังไม่สามารถโหลดข้อมูลกลางได้/);
+});
