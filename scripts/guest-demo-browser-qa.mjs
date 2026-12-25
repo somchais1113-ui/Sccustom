@@ -19,7 +19,10 @@ try{
  await page.getByRole('button',{name:'Guest (Admin-Demo)',exact:true}).click();
  await page.locator('[data-design-tools]').waitFor();
  for(const view of ['dashboard','library','reports','admin-demo'])assert.ok(await page.locator('[data-view="'+view+'"]').count(),view);
+ await page.setViewportSize({width:375,height:900});
+ assert.ok(await page.locator('.topnav').evaluate(el=>el.scrollWidth>el.clientWidth));
  await page.locator('nav [data-view="reports"]').click();
+ await page.setViewportSize({width:1440,height:950});
  await page.locator('[data-action="executive-xlsx"]:enabled').waitFor();
  assert.equal(await page.locator('.exec-metric-jobs strong').innerText(),'100');
  assert.equal(await page.locator('.exec-metric-artwork strong').innerText(),'80');
