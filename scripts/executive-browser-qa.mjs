@@ -39,6 +39,11 @@ try{
  await page.locator('.topnav [data-view="reports"]').click();
  await page.getByRole('heading',{name:'Executive Dashboard'}).waitFor();
  await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ // Restore the direct report link only after a fresh server role check (reload regression).
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'Executive Dashboard'}).waitFor();
+ await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('view'),'reports');
  async function filters(fields){
   for(const [name,value] of Object.entries(fields)){
     const input=page.locator('#executive-filter [name="'+name+'"]');
