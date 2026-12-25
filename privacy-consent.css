@@ -12,3 +12,11 @@
 html[data-theme=dark] .privacy-entry-popup .privacy-panel{background:linear-gradient(145deg,rgba(45,37,47,.94),rgba(34,29,39,.83));border-color:rgba(255,255,255,.18);color:#f7eff3;box-shadow:0 12px 36px #0004,inset 0 1px 1px #ffffff20}
 html[data-theme=dark] .privacy-entry-popup .privacy-actions button:not(:first-child){background:#ffffff0d;color:#ffd9e4;border-color:#ffffff40}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.privacy-entry-popup .privacy-panel{background:#faf7f8}html[data-theme=dark] .privacy-entry-popup .privacy-panel{background:#29232d}}
+
+/* Preserve original login viewport; consent is a separate centered section below it. */
+.dhas-entry:has(#dhas-privacy) .dhas-entry-body{flex:none;min-height:calc(100svh - 150px)}
+#dhas-privacy.privacy-entry-popup{position:relative;inset:auto;transform:none;width:min(850px,100%);margin:0 auto 20px;order:2;z-index:auto}
+.dhas-entry:has(#dhas-privacy) .dhas-entry-footer{order:3}
+.privacy-entry-popup .privacy-panel{padding:18px 24px;max-height:none;overflow:visible;animation:none}
+.privacy-entry-popup .privacy-options{grid-template-columns:1fr 1fr}.privacy-entry-popup .privacy-options p{grid-column:1/-1}
+@media(max-width:760px){.dhas-entry:has(#dhas-privacy) .dhas-entry-body{min-height:calc(100svh - 120px)}.privacy-entry-popup .privacy-options{grid-template-columns:1fr}.privacy-entry-popup .privacy-panel{padding:14px}}
