@@ -36,6 +36,8 @@ try{
   assert.ok(sizes.scroll<=sizes.viewport+2,JSON.stringify(sizes));assert.ok(sizes.canvas>100,JSON.stringify(sizes));
   await page.screenshot({path:'folder-qa/viewport-'+width+'.png',fullPage:true});
  }
+ await page.setViewportSize({width:1440,height:950});await action('tool','Upload Artwork').click();await page.screenshot({path:'folder-qa/artwork-properties.png',fullPage:true});
+ for(const step of ['1','2','4']){await action('step',step).click();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
  await action('step','4').click();const [zip]=await Promise.all([page.waitForEvent('download'),action('package').click()]);await zip.saveAs('folder-qa/prepress.zip');
  const zipBytes=await readFile('folder-qa/prepress.zip');assert.ok(zipBytes.includes(original));assert.ok(zipBytes.includes(Buffer.from('NOT PRESS READY')));
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-folder-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
