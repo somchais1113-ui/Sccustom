@@ -10,7 +10,7 @@
  */
 var HUB_SCHEMA = ['JOBS','REVISIONS','ACTIVITY_LOG','EXPORT_LOG','USERS','SETTINGS'];
 var HUB_ROLES = ['Admin','Manager','Designer','Sales'];
-var HUB_ACTIONS = ['auth.me','system.health','jobs.list','jobs.get','revisions.list','members.list','members.save','analytics.record','analytics.check','analytics.summary','analytics.bu.save'];
+var HUB_ACTIONS = ['auth.me','system.health','jobs.list','jobs.get','revisions.list','members.list','members.save','analytics.record','analytics.check','analytics.summary','analytics.demo','analytics.bu.save'];
 var HUB_MAX_ROWS = 10000;
 var HUB_USER_HEADERS_V1 = ['email','display_name','role','status','created_at','updated_at'];
 var HUB_USER_HEADERS_V2 = HUB_USER_HEADERS_V1.concat(['employee_id','department','my_jobs','inventory','reports','updated_by']);
@@ -609,12 +609,12 @@ function analyticsRecord_(ss,identity,payload){
     return {accepted:accepted,duplicates:duplicates,expired:expired};
   }finally{lock.releaseLock();}
 }
-function analyticsSummary_(ss,actor,payload){
+function analyticsSummary_(ss,actor,payload,demoSource){
   hubRequireTool_(actor,'reports');
   var since=String(payload.from||''),until=String(payload.to||'');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(since)||!/^\d{4}-\d{2}-\d{2}$/.test(until)||!Number.isFinite(Date.parse(since))||!Number.isFinite(Date.parse(until))||since>until||Date.parse(until)-Date.parse(since)>366*86400000)
     throw hubError_('BAD_REQUEST','Select a report period up to one year');
-  var filter=String(payload.bu||'').trim().slice(0,100),brandFilter=String(payload.brand||'').trim().slice(0,80),userFilter=String(payload.user||'').trim().slice(0,254),all=analyticsRows_(ss),start=Date.parse(since+'T00:00:00+07:00'),end=Date.parse(until+'T23:59:59.999+07:00');
+  var filter=String(payload.bu||'').trim().slice(0,100),brandFilter=String(payload.brand||'').trim().slice(0,80),userFilter=String(payload.user||'').trim().slice(0,254),all=demoSource?demoSource.rows:analyticsRows_(ss),start=Date.parse(since+'T00:00:00+07:00'),end=Date.parse(until+'T23:59:59.999+07:00');
   var distinct={},jobs={},users=Object.create(null),bus=Object.create(null),months=Object.create(null),active=0,downloads=0,approvals={},ready={},rev={},first={},jobDetails=[],exportFormats=Object.create(null),methods=Object.create(null),products=Object.create(null),revisionCauses=Object.create(null),firstSaveByJob={},activeBuckets={};
   all.forEach(function(r){if(r.action==='job.saved'&&!firstSaveByJob[r.detail.jobKey])firstSaveByJob[r.detail.jobKey]=r;});
   function group(target,key){return target[key]||(target[key]={key:key,jobs:{},artworks:{},revisions:{},exports:0,activeSeconds:0,quantity:0});}
@@ -643,10 +643,47 @@ function analyticsSummary_(ss,actor,payload){
     jobDetails.push({jobId:r.jobId,jobKey:k,user:d.displayName||r.email,bu:d.bu,product:d.product,brand:d.brand,revision:r.revision,quantity:q,approved:!!currentApproval,updatedAt:r.at});
   });
   function summarize(g){return Object.keys(g).map(function(k){var o=g[k];return {key:k,name:o.name||k,department:o.department||'',bu:o.bu||'',jobs:Object.keys(o.jobs).length,artworks:Object.keys(o.artworks).length,revisions:Object.keys(o.revisions).length,exports:o.exports,quantity:o.quantity,activeSeconds:o.activeSeconds};}).sort(function(a,b){return b.jobs-a.jobs||a.key.localeCompare(b.key);});}
-  var explicitBu=analyticsBuMap_(ss),registered=hubUsers_(ss).rows.filter(function(u){return String(u.status).trim().toLowerCase()==='active';}).map(function(u){var email=String(u.email).trim().toLowerCase();return {email:email,name:u.display_name||email,department:u.department||'',bu:explicitBu[email]||''};});
-  return {from:since,to:until,registered:registered,scope:'Operational events from verified company accounts and Owner; no legacy local drafts; requested/recorded quantity, not actual production; approvals recorded in selected period; time estimated from observed work intervals',enabled:analyticsEnabled_(),events:rows.length,
+  var explicitBu=demoSource?{}:analyticsBuMap_(ss),registered=demoSource?demoSource.registered:hubUsers_(ss).rows.filter(function(u){return String(u.status).trim().toLowerCase()==='active';}).map(function(u){var email=String(u.email).trim().toLowerCase();return {email:email,name:u.display_name||email,department:u.department||'',bu:explicitBu[email]||''};});
+  return {from:since,to:until,registered:registered,demo:!!demoSource,demoJobCount:demoSource?100:0,scope:demoSource?'DEMO ONLY — 100 synthetic jobs; no production activity data accessed or written. All names, quantities, and events are fictional.':'Operational events from verified company accounts and Owner; no legacy local drafts; requested/recorded quantity, not actual production; approvals recorded in selected period; time estimated from observed work intervals',enabled:demoSource?false:analyticsEnabled_(),events:rows.length,
     totals:{users:Object.keys(distinct).length,jobs:Object.keys(jobs).length,artworks:Object.keys(ready).length,revisions:Object.keys(rev).length,approved:Object.keys(approvals).length,firstPass:Object.keys(first).length,exports:downloads,quantity:qty,activeSeconds:active,averageApprovalSeconds:elapsedCount?Math.round(elapsed/elapsedCount):null,approvalSample:elapsedCount},
     users:summarize(users),bus:summarize(bus),months:summarize(months).sort(function(a,b){return a.key.localeCompare(b.key);}),availableYears:Array.from(new Set(all.map(function(r){return new Date(Date.parse(r.at)+7*3600000).toISOString().slice(0,4);}))).sort(),availableBUs:Array.from(new Set(all.map(function(r){return r.detail.bu||'Unassigned';}))).sort(),availableBrands:Array.from(new Set(all.map(function(r){return r.detail.brand||'';}).filter(Boolean))).sort(),availableUsers:Array.from(new Set(all.map(function(r){return r.email;}))).sort().map(function(email){return {key:email,name:(all.find(function(r){return r.email===email;}).detail.displayName||email)};}),formats:exportFormats,methods:methods,products:products,revisionCauses:revisionCauses,details:jobDetails.slice(0,500),detailsTruncated:jobDetails.length>500};
+}
+
+// An isolated, deterministic, in-memory demo. Never insert into any Sheet, never read
+// real activity, real BU mappings or employee names, and never return demo rows to live API.
+function analyticsDemoSource_(now){
+  var today=new Date(now+7*3600000).toISOString().slice(0,10),y=Number(today.slice(0,4)),m=Number(today.slice(5,7));
+  var start=Date.UTC(y,m-3,1),end=Date.parse(today+'T00:00:00Z'),span=Math.max(1,Math.floor((end-start)/86400000));
+  var bus=['DEMO BU • Writing','DEMO BU • Art','DEMO BU • Office','DEMO BU • Export'];
+  var brands=['DEMO Quantum','DEMO Master Art','DEMO Elephant','DEMO Kioku','DEMO Elfen'];
+  var users=Array.from({length:10},function(_,i){var n=String(i+1).padStart(2,'0');return {email:'demo-'+n+'@example.invalid',name:'DEMO User '+n,department:'DEMO Team '+(i%3+1),bu:bus[i%4]};});
+  var rows=[],seq=0;
+  function record(user,action,t,jobId,revision,detail){
+    var at=new Date(t-7*3600000).toISOString();
+    rows.push({id:'DEMO-E-'+String(++seq).padStart(4,'0'),at:at,email:user.email,jobId:jobId||'',action:action,revision:revision||0,
+      detail:Object.assign({schema:'sccustom.analytics.v1',observedAt:at,department:user.department,bu:user.bu,displayName:user.name},detail||{})});
+  }
+  for(var i=0;i<100;i++){
+    var u=users[(i*7+Math.floor(i/10))%10],day=start+Math.floor(i*span/99)*86400000,baseTime=day+(9*60+(i%5)*30)*60000;
+    var id='DEMO-'+String(i+1).padStart(4,'0'),ready=i%5!==0,rev=1,method=['Silkscreen','Engraving','Folder','Sleeve'][i%4],qty=(i%4<2?100+(i*37%1700):null),details={jobKey:id,brand:brands[(i*3+Math.floor(i/10))%5],product:'DEMO SKU '+String(101+i%21),method:method,quantity:qty,artworkReady:ready};
+    if(i<10)record(u,'workspace.open',baseTime-60000,'',0,{});
+    record(u,'job.saved',baseTime,id,rev,details);
+    var seconds=30+(i*17%420);
+    record(u,'work.interval',baseTime+15*60000,id,rev,Object.assign({},details,{activeSeconds:seconds,bucket:Math.floor((baseTime+15*60000-7*3600000)/900000)}));
+    if(ready&&i%4===0){
+      record(u,'job.approved',baseTime+25*60000,id,rev,details);
+      rev=2;if(qty!==null)qty+=25;details=Object.assign({},details,{quantity:qty});
+      record(u,'job.reopened',baseTime+40*60000,id,rev,details);
+      record(u,'job.saved',baseTime+55*60000,id,rev,details);
+    }
+    if(ready&&i%3!==0)record(u,'job.approved',baseTime+90*60000,id,rev,details);
+    if(ready&&i%4!==1)record(u,'artwork.export',baseTime+120*60000,id,rev,Object.assign({},details,{format:['draft-pdf','draft-png','production-svg'][i%3],exportId:'DEMO-EXPORT-'+id}));
+  }
+  return {rows:rows.sort(function(a,b){return a.at.localeCompare(b.at);}),registered:users};
+}
+function analyticsDemo_(actor,payload){
+  hubRequireTool_(actor,'reports');
+  return analyticsSummary_(null,actor,payload,analyticsDemoSource_(Date.now()));
 }
 
 /** Called exclusively from Bridge.html; client-provided actor and role are ignored. */
@@ -678,6 +715,7 @@ function hubRpc(request) {
       case 'members.list': result=hubMemberList_(ss,actor,config); break;
       case 'members.save': result=hubMemberSave_(ss,actor,config,payload); break;
       case 'analytics.summary': result=analyticsSummary_(ss,actor,payload); break;
+      case 'analytics.demo': result=analyticsDemo_(actor,payload); break;
       case 'analytics.bu.save': result=analyticsSaveBu_(ss,actor,config,payload); break;
       default: throw hubError_('NOT_IMPLEMENTED','Unsupported action');
     }
