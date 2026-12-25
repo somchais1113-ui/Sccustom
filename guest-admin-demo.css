@@ -1,0 +1,11 @@
+/* Admin-Demo only: clear scope label without affecting production layout. */
+.guest-demo-indicator{margin:16px clamp(12px,2.5vw,32px) 0;padding:10px 16px;border-radius:10px}
+.guest-demo-indicator strong{font-size:14px}
+.guest-demo-indicator span{font-size:12px;line-height:1.45}
+@media(max-width:900px){.guest-demo-indicator{margin-top:calc(var(--mobile-header-height,68px) + 8px)}}
+@media print{.guest-demo-indicator{display:block!important;margin:0 0 8px}}
+/* All eight demo navigation items remain reachable on mobile. */
+@media(max-width:900px){
+ #app:has(.guest-demo-indicator) .topbar .topnav{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ #app:has(.guest-demo-indicator) .topbar .topnav button{flex:0 0 82px;width:82px;min-width:82px;white-space:normal}
+}
