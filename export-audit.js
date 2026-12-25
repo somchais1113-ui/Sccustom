@@ -19,6 +19,7 @@ export function createExportAudit(job,format,{at=new Date(),variantId=null}={}){
     schema:'sccustom.export.audit.v1',
     auditId:'SCX-'+atUtc.replace(/[-:.TZ]/g,'').slice(0,14)+'-'+randomPart,
     jobId:plain(job?.id)||'UNASSIGNED',
+    ...(job?.analyticsJobKey?{analyticsJobKey:plain(job.analyticsJobKey)}:{}),
     revision:Number(job?.revision)||0,
     format:plain(format)||'UNKNOWN',
     variantId:variantId===null?null:plain(variantId),
@@ -46,6 +47,7 @@ export function readExportAuditHistory(){
   }catch(_error){return [];}
 }
 export function recordExportAudit(event){
+  try{if(typeof window!=='undefined'&&typeof CustomEvent==='function')window.dispatchEvent?.(new CustomEvent('sccustom:export-audit',{detail:event}));}catch{}
   try{
     localStorage.setItem(EXPORT_AUDIT_STORAGE,JSON.stringify([event,...readExportAuditHistory()].slice(0,MAX_EVENTS)));
     return true;

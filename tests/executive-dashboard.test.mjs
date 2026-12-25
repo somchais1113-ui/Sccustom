@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {executiveDashboard,executiveCsv,executiveXlsx,reportDates} from '../executive-dashboard.js';
+import {analyticsSnapshot} from '../analytics-client.js';
+test('dashboard does not invent numbers when central report is unavailable',()=>{
+ const html=executiveDashboard(null,reportDates(),'error','<invalid>');
+ assert.match(html,/ไม่ใช้ข้อมูลในเบราว์เซอร์/);
+ assert.match(html,/&lt;invalid&gt;/);
+ assert.doesNotMatch(html,/<invalid>/);
+ assert.match(html,/Export CSV/);
+ assert.match(html,/data-action="executive-csv" disabled/);
+});
+test('central report has correct real values and spreadsheet formula protection',()=>{
+ const data={enabled:true,totals:{users:1,jobs:2,quantity:1234},users:[],bus:[],months:[],details:[{jobId:'TEST',user:'=HYPERLINK("x")',quantity:1234,approved:true}]};
+ assert.match(executiveDashboard(data,reportDates(),'ready'),/1,234/);
+ assert.match(executiveCsv(data),/"'=HYPERLINK/);
+});
+test('job metadata excludes artwork bytes and customer information; quantities are per enabled variant',()=>{
+ const j={analyticsJobKey:'abc',id:'ART-2026-000001',revision:1,brandId:'Quantum',productId:'x',customer:'secret',logo:'secret',variants:{a:{enabled:true,qty:100},b:{enabled:false,qty:500},c:{enabled:true,qty:'200'}}};
+ const s=analyticsSnapshot(j,{variants:[{id:'a'},{id:'b'},{id:'c'}]},'Silkscreen',true);
+ assert.equal(s.quantity,300);assert.equal(s.artworkReady,true);
+ assert.ok(!JSON.stringify(s).includes('secret'));
+ assert.equal(analyticsSnapshot(j,{variants:[{id:'a'}]},'Folder',false).quantity,null);
+});
+
+test('actual Excel download is OpenXML with separate summary, users, BU and job sheets',async()=>{
+  const data={from:'2026-12-01',to:'2026-12-25',totals:{jobs:1,quantity:1500},details:[{jobId:'ART-2026-000001',user:'=TEST',quantity:1500}]};
+  const blob=executiveXlsx(data);
+  const content=Buffer.from(await blob.arrayBuffer());
+  assert.equal(content.subarray(0,2).toString(),'PK');
+  assert.match(content.toString('utf8'),/xl\/worksheets\/sheet4.xml/);
+  assert.match(content.toString('utf8'),/<c r="G2"><v>1500<\/v><\/c>/);
+  assert.match(content.toString('utf8'),/t="inlineStr"><is><t xml:space="preserve">=TEST<\/t>/);
+});
