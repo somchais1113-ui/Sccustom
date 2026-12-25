@@ -105,5 +105,5 @@ export function buildRealisticFixture({enabled=true}={}){
    }
    for(const brand of brands)assert.equal(report({brand}).data.totals.jobs,oracle.filter(j=>j.brand===brand).length);
  }
- return {summary:summary.data,report,auth:email=>req(email,'auth.me'),expected,oracle,rowCount:rowData.ACTIVITY_LOG.length,staff,ownerEmail,ordinaryEmail,buNames,dataScope:'SYNTHETIC QA ONLY'};
+ return {summary:summary.data,report,demo:(f={},email=ownerEmail)=>req(email,'analytics.demo',{from:'2026-10-01',to:'2026-12-25',...f}),auth:email=>req(email,'auth.me'),expected,oracle,rowCount:rowData.ACTIVITY_LOG.length,staff,ownerEmail,ordinaryEmail,buNames,dataScope:'SYNTHETIC QA ONLY'};
 }
