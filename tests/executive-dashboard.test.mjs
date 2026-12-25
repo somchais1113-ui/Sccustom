@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executiveDashboard,executiveCsv,executiveXlsx,reportDates} from '../executive-dashboard.js';
+import {executiveDashboard,executiveCsv,executiveXlsx,reportDates,reportPeriod,reportPeriodSelection} from '../executive-dashboard.js';
 import {analyticsSnapshot} from '../analytics-client.js';
 test('dashboard does not invent numbers when central report is unavailable',()=>{
  const html=executiveDashboard(null,reportDates(),'error','<invalid>');
@@ -31,4 +31,37 @@ test('actual Excel download is OpenXML with separate summary, users, BU and job 
   assert.match(content.toString('utf8'),/xl\/worksheets\/sheet4.xml/);
   assert.match(content.toString('utf8'),/<c r="G2"><v>1500<\/v><\/c>/);
   assert.match(content.toString('utf8'),/t="inlineStr"><is><t xml:space="preserve">=TEST<\/t>/);
+});
+
+test('old broad cookie consent is not treated as informed operational analytics permission',async()=>{
+ const {analyticsAllowed}=await import('../privacy-consent.js');
+ let stored={version:1,analytics:true,preferences:true};
+ const previous=globalThis.localStorage;
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,writable:true,value:{getItem:()=>JSON.stringify(stored)}});
+ try{
+   assert.equal(analyticsAllowed(),false);
+   stored={...stored,operationalVersion:1};
+   assert.equal(analyticsAllowed(),true);
+   stored={...stored,analytics:false};
+   assert.equal(analyticsAllowed(),false);
+ }finally{
+   if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;
+ }
+});
+
+test('year / month presets include full ICT calendar range, leap year and manual dates',()=>{
+ assert.deepEqual(reportPeriod('2026','all'),{from:'2026-01-01',to:'2026-12-31'});
+ assert.deepEqual(reportPeriod('2024','2'),{from:'2024-02-01',to:'2024-02-29'});
+ assert.deepEqual(reportPeriod('2026','2'),{from:'2026-02-01',to:'2026-02-28'});
+ assert.equal(reportPeriod('2026','13'),null);
+ assert.equal(reportPeriod('2026','custom'),null);
+ assert.equal(reportPeriodSelection('2026-01-01','2026-12-31').month,'all');
+ assert.equal(reportPeriodSelection('2024-02-01','2024-02-29').month,'2');
+ assert.equal(reportPeriodSelection('2026-12-01','2026-12-25',new Date('2026-12-24T18:00:00Z')).month,'12');
+ assert.equal(reportPeriodSelection('2026-11-03','2026-12-25').month,'custom');
+ const html=executiveDashboard({enabled:true,availableYears:['2020'],totals:{}},{from:'2024-02-01',to:'2024-02-29'},'ready');
+ assert.match(html,/name="year".*value="2024" selected/);
+ assert.match(html,/name="month".*value="2" selected/);
+ assert.match(html,/value="2020"/);
+ assert.match(html,/2024-02-01 ถึง 2024-02-29/);
 });

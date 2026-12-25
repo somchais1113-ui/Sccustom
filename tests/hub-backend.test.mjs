@@ -27,7 +27,7 @@ const headers={
   SETTINGS:['key','value','description']
 };
 function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','Designer','active'],
-  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false,version=1,headerOverride,auditFail=false,lockBusy=false,analyticsEnabled=false,settings=[]}={}){
+  job,tokenStatus=200,failDrive=false,owner=ownerEmail,users,memberWrites=false,version=1,headerOverride,auditFail=false,lockBusy=false,analyticsEnabled=false,analyticsMode='company',analyticsStart=new Date(Date.now()-86400000).toISOString(),pilotEmails='',settings=[]}={}){
   const mockClaims={...claims,...claimOverrides};
   const rowData={USERS:(users??[user]).map(r=>[...r]),JOBS:job?[[...job]]:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:settings.map(r=>[...r])};
   const formats=[],writes=[];
@@ -62,7 +62,7 @@ function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','De
   const context={
     PropertiesService:{getScriptProperties:()=>({getProperty:name=>({
       GOOGLE_WEB_CLIENT_ID:clientId, SPREADSHEET_ID:'13OH6pmt-HdAOIzgrVa3IfB8dHttPaK7tfIwwDXzsC9g',
-      PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner,HUB_MEMBER_WRITES_ENABLED:memberWrites?'true':'false',HUB_ANALYTICS_ENABLED:analyticsEnabled?'true':'false'
+      PROJECTS_FOLDER_ID:folderId, HUB_OWNER_EMAIL:owner,HUB_MEMBER_WRITES_ENABLED:memberWrites?'true':'false',HUB_ANALYTICS_ENABLED:analyticsEnabled?'true':'false',HUB_ANALYTICS_MODE:analyticsMode,HUB_ANALYTICS_START_AT:analyticsStart,HUB_ANALYTICS_PILOT_EMAILS:pilotEmails
     })[name]||''})},
     UrlFetchApp:{fetch:()=>({getResponseCode:()=>tokenStatus,getContentText:()=>JSON.stringify(mockClaims)})},
     SpreadsheetApp:{openById:()=>ss,flush(){}},LockService:{getScriptLock:()=>({tryLock:()=>!lockBusy,releaseLock(){}})},
@@ -76,7 +76,7 @@ function makeContext({claimOverrides={},user=['designer@dhas.com','Designer','De
   context.testData={rowData,formats,writes};
   return context;
 }
-const request=(ctx,action='auth.me',payload={})=>ctx.hubRpc({action,idToken:'x'.repeat(150),payload});
+const request=(ctx,action='auth.me',payload={})=>ctx.hubRpc({action,idToken:'x'.repeat(150),payload:action==='analytics.record'?{consentVersion:1,...payload}:payload});
 
 test('approved user is resolved from USERS, never from client-supplied role',()=>{
   const ctx=makeContext();
@@ -474,8 +474,8 @@ test('ten distinct verified actors can report one job each without duplicate ref
  for(let i=1;i<=10;i++){
    const identity={email:'staff'+i+'@dhas.com',owner:false,sub:String(i)};
    const event=sampleEvent(i,'job.saved',{jobKey:'11111111-1111-4111-8111-'+String(i).padStart(12,'0'),quantity:50});
-   assert.equal(ctx.analyticsRecord_(ss,identity,{events:[event]}).accepted.length,1);
-   assert.equal(ctx.analyticsRecord_(ss,identity,{events:[event]}).duplicates.length,1);
+   assert.equal(ctx.analyticsRecord_(ss,identity,{consentVersion:1,events:[event]}).accepted.length,1);
+   assert.equal(ctx.analyticsRecord_(ss,identity,{consentVersion:1,events:[event]}).duplicates.length,1);
  }
  const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
  const report=request(ctx,'analytics.summary',{from:day,to:day}).data;
@@ -497,4 +497,45 @@ test('profile OAuth verification checks exact audience and verified hosted domai
  assert.equal(id.email,'test@dhas.com');
  ctx.UrlFetchApp.fetch=()=>reply({audience:'wrong-client',issued_to:client,expires_in:120});
  assert.throws(()=>ctx.analyticsProfileIdentity_(token,{ownerEmail:ownerEmail}),/verification failed/);
+});
+
+test('rollout fails closed if launch mode or start is missing or in the future',()=>{
+ for(const config of [{analyticsStart:''},{analyticsMode:''},{analyticsMode:'pilot',pilotEmails:''},{analyticsStart:'2099-01-01T00:00:00Z'}]){
+  const ctx=makeContext({analyticsEnabled:true,...config});
+  assert.equal(request(ctx,'analytics.record',{events:[sampleEvent(1,'job.saved')]}).error.code,'WRITES_DISABLED');
+  assert.equal(ctx.testData.writes.length,0);
+ }
+});
+test('only allowlisted verified pilot identity can record, and no consent means no write',()=>{
+ const blocked=makeContext({analyticsEnabled:true,analyticsMode:'pilot',pilotEmails:'different@dhas.com'});
+ assert.equal(request(blocked,'analytics.check').data.enabled,false);
+ assert.equal(request(blocked,'analytics.record',{events:[sampleEvent(1,'job.saved')]}).error.code,'FORBIDDEN');
+ assert.equal(blocked.testData.writes.length,0);
+ const allowed=makeContext({analyticsEnabled:true,analyticsMode:'pilot',pilotEmails:'designer@dhas.com'});
+ assert.equal(request(allowed,'analytics.check').data.enabled,true);
+ assert.equal(request(allowed,'analytics.record',{consentVersion:0,events:[sampleEvent(1,'job.saved')]}).error.code,'CONSENT_REQUIRED');
+ assert.equal(allowed.testData.writes.length,0);
+ assert.equal(request(allowed,'analytics.record',{events:[sampleEvent(1,'job.saved')]}).data.accepted.length,1);
+});
+test('rollout cutoff discards old saves and intervals that begin before launch',()=>{
+ const cutoff=Date.now()-120000;
+ const ctx=makeContext({analyticsEnabled:true,analyticsStart:new Date(cutoff).toISOString()});
+ const events=[sampleEvent(1,'job.saved',{at:new Date(cutoff-1000).toISOString()}),sampleEvent(2,'work.interval',{at:new Date(cutoff+30000).toISOString(),activeSeconds:60}),sampleEvent(3,'job.saved')];
+ const r=request(ctx,'analytics.record',{events});
+ assert.equal(r.ok,true);assert.equal(r.data.expired.length,2);assert.equal(r.data.accepted.length,1);
+ assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,1);
+ assert.equal(request(ctx,'analytics.record',{events}).data.duplicates.length,1);
+ assert.equal(ctx.testData.rowData.ACTIVITY_LOG.length,1);
+});
+test('read-only profile check validates provider identity but cannot read reports',()=>{
+ const ctx=makeContext({analyticsEnabled:false});
+ const props=ctx.PropertiesService.getScriptProperties();
+ const client='123456-profile.apps.googleusercontent.com';
+ ctx.PropertiesService.getScriptProperties=()=>({getProperty:name=>name==='PROFILE_GOOGLE_WEB_CLIENT_ID'?client:props.getProperty(name)});
+ ctx.UrlFetchApp.fetch=(url,opts)=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(url.includes('tokeninfo')?{audience:client,issued_to:client,expires_in:120,user_id:'123',email:'designer@dhas.com'}:{sub:'123',email:'designer@dhas.com',email_verified:true,hd:'dhas.com'})});
+ const token='synthetic_access_token_123456';
+ const r=ctx.hubRpc({action:'analytics.check',idToken:token,payload:{credentialType:'profile'}});
+ assert.equal(r.ok,true);assert.equal(r.data.verified,true);assert.equal(r.data.enabled,false);
+ assert.equal(ctx.hubRpc({action:'analytics.summary',idToken:token,payload:{credentialType:'profile'}}).error.code,'UNAUTHENTICATED');
+ assert.equal(ctx.testData.writes.length,0);
 });

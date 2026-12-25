@@ -36,7 +36,7 @@ export function buildRealisticFixture({enabled=true}={}){
  }
  const claims=()=>({aud:clientId,iss:'https://accounts.google.com',exp:String(Math.floor(tick/1000)+3600),email_verified:'true',email:current,hd:current.endsWith('@dhas.com')?'dhas.com':undefined,sub:'synthetic-'+current});
  const response=value=>({getResponseCode:()=>200,getContentText:()=>JSON.stringify(value)});
- const ctx={Date:MockDate,PropertiesService:{getScriptProperties:()=>({getProperty:n=>({GOOGLE_WEB_CLIENT_ID:clientId,PROFILE_GOOGLE_WEB_CLIENT_ID:profileClient,HUB_OWNER_EMAIL:ownerEmail,SPREADSHEET_ID:'synthetic_spreadsheet_1234567',PROJECTS_FOLDER_ID:'synthetic_folder_123456789',HUB_ANALYTICS_ENABLED:enabled?'true':'false',HUB_MEMBER_WRITES_ENABLED:'false'})[n]||''})},
+ const ctx={Date:MockDate,PropertiesService:{getScriptProperties:()=>({getProperty:n=>({GOOGLE_WEB_CLIENT_ID:clientId,PROFILE_GOOGLE_WEB_CLIENT_ID:profileClient,HUB_OWNER_EMAIL:ownerEmail,SPREADSHEET_ID:'synthetic_spreadsheet_1234567',PROJECTS_FOLDER_ID:'synthetic_folder_123456789',HUB_ANALYTICS_ENABLED:enabled?'true':'false',HUB_ANALYTICS_MODE:'company',HUB_ANALYTICS_START_AT:'2026-10-01T00:00:00Z',HUB_MEMBER_WRITES_ENABLED:'false'})[n]||''})},
   UrlFetchApp:{fetch:(url,opts)=>{if(url.includes('/oauth2/v2/tokeninfo')){assert.equal(opts.method,'post');return response({issued_to:profileClient,audience:profileClient,expires_in:1200,email:current,user_id:'synthetic-'+current});}
     if(url.includes('userinfo'))return response({email:current,email_verified:true,hd:current.endsWith('@dhas.com')?'dhas.com':undefined,sub:'synthetic-'+current});
     return response(claims());}},
@@ -45,7 +45,7 @@ export function buildRealisticFixture({enabled=true}={}){
   Utilities:{getUuid:()=>uuid()},DriveApp:{getFolderById:()=>({getId:()=> 'synthetic_folder_123456789'})},Date:MockDate,JSON,Math,Number,String,Object,Array,RegExp,Set,Error,encodeURIComponent};
  vm.createContext(ctx);vm.runInContext(source,ctx,{filename:'Actual-Code.gs'});
  const uuid=()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0');
- const req=(email,action,payload={},profile=false)=>{current=email;return JSON.parse(JSON.stringify(ctx.hubRpc({action,idToken:profile?'synthetic_oauth_access_token_123456789':'x'.repeat(150),payload:profile?{...payload,credentialType:'profile'}:payload})));};
+ const req=(email,action,payload={},profile=false)=>{current=email;return JSON.parse(JSON.stringify(ctx.hubRpc({action,idToken:profile?'synthetic_oauth_access_token_123456789':'x'.repeat(150),payload:{...(action==='analytics.record'?{consentVersion:1}:{}),...payload,...(profile?{credentialType:'profile'}:{})}})));};
  const event=(action,meta,extra={})=>({id:uuid(),action,at:date(tick),...meta,...extra});
  const send=(who,events,profile=true)=>{
    const r=req(who,'analytics.record',{events},profile);assert.equal(r.ok,true,JSON.stringify(r));return r.data;

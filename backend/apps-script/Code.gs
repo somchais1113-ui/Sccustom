@@ -10,7 +10,7 @@
  */
 var HUB_SCHEMA = ['JOBS','REVISIONS','ACTIVITY_LOG','EXPORT_LOG','USERS','SETTINGS'];
 var HUB_ROLES = ['Admin','Manager','Designer','Sales'];
-var HUB_ACTIONS = ['auth.me','system.health','jobs.list','jobs.get','revisions.list','members.list','members.save','analytics.record','analytics.summary','analytics.bu.save'];
+var HUB_ACTIONS = ['auth.me','system.health','jobs.list','jobs.get','revisions.list','members.list','members.save','analytics.record','analytics.check','analytics.summary','analytics.bu.save'];
 var HUB_MAX_ROWS = 10000;
 var HUB_USER_HEADERS_V1 = ['email','display_name','role','status','created_at','updated_at'];
 var HUB_USER_HEADERS_V2 = HUB_USER_HEADERS_V1.concat(['employee_id','department','my_jobs','inventory','reports','updated_by']);
@@ -436,7 +436,24 @@ function hubMemberSave_(ss, actor, config, payload) {
 // Operational analytics only: no artwork/customer contents, session credentials or
 // employee-supplied identifiers. Feature remains off until live QA and rollout.
 var HUB_ANALYTICS_ACTIONS=['workspace.open','job.saved','job.approved','job.reopened','artwork.export','work.interval'];
-function analyticsEnabled_(){return PropertiesService.getScriptProperties().getProperty('HUB_ANALYTICS_ENABLED')==='true';}
+// Fail closed on partially configured rollout; pilot allowlist is an operator-only script property.
+function analyticsRollout_(){
+  var p=PropertiesService.getScriptProperties(),mode=String(p.getProperty('HUB_ANALYTICS_MODE')||'').trim();
+  var raw=String(p.getProperty('HUB_ANALYTICS_START_AT')||'').trim(),start=Date.parse(raw);
+  var accounts=String(p.getProperty('HUB_ANALYTICS_PILOT_EMAILS')||'').toLowerCase().split(',').map(function(x){return x.trim();}).filter(Boolean);
+  var configured=['pilot','company'].indexOf(mode)!==-1&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(raw)&&Number.isFinite(start)&&(mode!=='pilot'||accounts.length>0);
+  return {enabled:p.getProperty('HUB_ANALYTICS_ENABLED')==='true'&&configured&&start<=Date.now(),mode:configured?mode:'off',start:configured?start:null,accounts:accounts};
+}
+function analyticsEnabled_(){return analyticsRollout_().enabled;}
+function analyticsPermitted_(identity,rollout){
+  return rollout.mode==='pilot'?rollout.accounts.indexOf(identity.email)!==-1:
+    rollout.mode==='company'&&(identity.owner===true||/@dhas\.com$/.test(identity.email));
+}
+function analyticsCheck_(ss,identity){
+  analyticsActor_(ss,identity); // verified active identity; no report read or write
+  var rollout=analyticsRollout_(),allowed=analyticsPermitted_(identity,rollout);
+  return {verified:true,enabled:rollout.enabled&&allowed,mode:rollout.mode,startAt:rollout.start==null?null:new Date(rollout.start).toISOString()};
+}
 function analyticsProfileIdentity_(token,config){
   // The current Google profile uses an OAuth access token (openid/email/profile).
   // This credential can write operational events only; it can NEVER authorize Admin reads.
@@ -544,11 +561,21 @@ function analyticsRows_(ss){
   }).filter(Boolean);
 }
 function analyticsRecord_(ss,identity,payload){
-  if(!analyticsEnabled_())throw hubError_('WRITES_DISABLED','Operational analytics is not enabled');
+  var rollout=analyticsRollout_();
+  if(!rollout.enabled)throw hubError_('WRITES_DISABLED','Operational analytics is not enabled');
+  if(!analyticsPermitted_(identity,rollout))throw hubError_('FORBIDDEN','Account is outside the approved analytics rollout');
+  if(payload.consentVersion!==1)throw hubError_('CONSENT_REQUIRED','Current operational analytics preference required');
   if(!Array.isArray(payload.events)||payload.events.length<1||payload.events.length>20)throw hubError_('BAD_REQUEST','Invalid analytics batch');
-  var now=Date.now(),events=payload.events.map(function(e){return analyticsNormalize_(e,now);});
+  var now=Date.now(),expired=[],events=[];
+  payload.events.forEach(function(e){
+    var normalized=analyticsNormalize_(e,now);
+    if(Date.parse(normalized.detail.observedAt)-(normalized.detail.activeSeconds||0)*1000<rollout.start){expired.push(normalized.id);return;}
+    events.push(normalized);
+  });
   var lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw hubError_('BUSY','Retry operational event batch');
   try{
+    var current=analyticsRollout_();
+    if(!current.enabled||current.start!==rollout.start||!analyticsPermitted_(identity,current))throw hubError_('WRITES_DISABLED','Operational analytics rollout changed');
     var actor=analyticsActor_(ss,identity),sheet=hubAuditSheet_(ss),prior=analyticsRows_(ss),ids={},exports={},intervals={},opens={};
     prior.forEach(function(r){
       ids[r.id]=r;
@@ -579,7 +606,7 @@ function analyticsRecord_(ss,identity,payload){
       if(row+rows.length-1>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),row+rows.length-1-sheet.getMaxRows());
       sheet.getRange(row,1,rows.length,HUB_AUDIT_HEADERS.length).setValues(rows);SpreadsheetApp.flush();
     }
-    return {accepted:accepted,duplicates:duplicates};
+    return {accepted:accepted,duplicates:duplicates,expired:expired};
   }finally{lock.releaseLock();}
 }
 function analyticsSummary_(ss,actor,payload){
@@ -619,7 +646,7 @@ function analyticsSummary_(ss,actor,payload){
   var explicitBu=analyticsBuMap_(ss),registered=hubUsers_(ss).rows.filter(function(u){return String(u.status).trim().toLowerCase()==='active';}).map(function(u){var email=String(u.email).trim().toLowerCase();return {email:email,name:u.display_name||email,department:u.department||'',bu:explicitBu[email]||''};});
   return {from:since,to:until,registered:registered,scope:'Operational events from verified company accounts and Owner; no legacy local drafts; requested/recorded quantity, not actual production; approvals recorded in selected period; time estimated from observed work intervals',enabled:analyticsEnabled_(),events:rows.length,
     totals:{users:Object.keys(distinct).length,jobs:Object.keys(jobs).length,artworks:Object.keys(ready).length,revisions:Object.keys(rev).length,approved:Object.keys(approvals).length,firstPass:Object.keys(first).length,exports:downloads,quantity:qty,activeSeconds:active,averageApprovalSeconds:elapsedCount?Math.round(elapsed/elapsedCount):null,approvalSample:elapsedCount},
-    users:summarize(users),bus:summarize(bus),months:summarize(months).sort(function(a,b){return a.key.localeCompare(b.key);}),availableBUs:Array.from(new Set(all.map(function(r){return r.detail.bu||'Unassigned';}))).sort(),availableBrands:Array.from(new Set(all.map(function(r){return r.detail.brand||'';}).filter(Boolean))).sort(),availableUsers:Array.from(new Set(all.map(function(r){return r.email;}))).sort().map(function(email){return {key:email,name:(all.find(function(r){return r.email===email;}).detail.displayName||email)};}),formats:exportFormats,methods:methods,products:products,revisionCauses:revisionCauses,details:jobDetails.slice(0,500),detailsTruncated:jobDetails.length>500};
+    users:summarize(users),bus:summarize(bus),months:summarize(months).sort(function(a,b){return a.key.localeCompare(b.key);}),availableYears:Array.from(new Set(all.map(function(r){return new Date(Date.parse(r.at)+7*3600000).toISOString().slice(0,4);}))).sort(),availableBUs:Array.from(new Set(all.map(function(r){return r.detail.bu||'Unassigned';}))).sort(),availableBrands:Array.from(new Set(all.map(function(r){return r.detail.brand||'';}).filter(Boolean))).sort(),availableUsers:Array.from(new Set(all.map(function(r){return r.email;}))).sort().map(function(email){return {key:email,name:(all.find(function(r){return r.email===email;}).detail.displayName||email)};}),formats:exportFormats,methods:methods,products:products,revisionCauses:revisionCauses,details:jobDetails.slice(0,500),detailsTruncated:jobDetails.length>500};
 }
 
 /** Called exclusively from Bridge.html; client-provided actor and role are ignored. */
@@ -635,10 +662,11 @@ function hubRpc(request) {
     var payload=request.payload == null ? {} : request.payload;
     if (typeof payload !== 'object' || Array.isArray(payload)) throw hubError_('BAD_REQUEST','Invalid payload');
     var config=hubConfig_();
-    var identity=action==='analytics.record'&&payload.credentialType==='profile'
+    var identity=(action==='analytics.record'||action==='analytics.check')&&payload.credentialType==='profile'
       ?analyticsProfileIdentity_(request.idToken,config):verifyIdentity_(request.idToken,config);
     var ss=SpreadsheetApp.openById(config.spreadsheetId);
     if(action==='analytics.record')return {ok:true,data:analyticsRecord_(ss,identity,payload)};
+    if(action==='analytics.check')return {ok:true,data:analyticsCheck_(ss,identity)};
     var actor=hubActor_(ss,identity);
     var result;
     switch(action) {

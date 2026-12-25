@@ -51,7 +51,23 @@ try{
   }
   await page.locator('#executive-filter button[type=submit]').click();
  }
+ // Actual UI selects whole-year and monthly calendar ranges, then manual dates.
+ await page.locator('#executive-filter [name="year"]').selectOption('2026');
+ await page.locator('#executive-filter [name="month"]').selectOption('all');
+ assert.equal(await page.locator('#executive-filter [name="from"]').inputValue(),'2026-01-01');
+ assert.equal(await page.locator('#executive-filter [name="to"]').inputValue(),'2026-12-31');
+ await page.locator('#executive-filter button[type=submit]').click();
+ await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ await page.locator('.exec-stat').filter({hasText:'Total jobs'}).filter({hasText:'84'}).waitFor();
+ await page.locator('#executive-filter [name="month"]').selectOption('11');
+ assert.equal(await page.locator('#executive-filter [name="from"]').inputValue(),'2026-11-01');
+ assert.equal(await page.locator('#executive-filter [name="to"]').inputValue(),'2026-11-30');
+ await page.locator('#executive-filter button[type=submit]').click();
+ await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ const november=fixture.report({from:'2026-11-01',to:'2026-11-30'}).data;
+ await page.locator('.exec-stat').filter({hasText:'Recorded QTY'}).filter({hasText:november.totals.quantity.toLocaleString('en-US')}).waitFor();
  await filters({from:'2026-10-01',to:'2026-12-25'});
+ assert.equal(await page.locator('#executive-filter [name="month"]').inputValue(),'custom');
  const qty=page.locator('.exec-stat').filter({hasText:'Recorded QTY'});
  await qty.filter({hasText:total}).waitFor();
  await page.locator('.exec-stat').filter({hasText:'Total jobs'}).filter({hasText:'84'}).waitFor();
@@ -82,6 +98,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'executive-qa/mobile.png',fullPage:true,animations:'disabled'});
  assert.equal(await page.locator('.exec-stat-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
+ assert.equal(await page.locator('#executive-filter').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
  const ordinary=await setup(false);
  await ordinary.locator('[data-design-tools]').waitFor();
  assert.equal(await ordinary.locator('.topnav [data-view="reports"]').count(),0);

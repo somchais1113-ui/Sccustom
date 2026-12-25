@@ -1,6 +1,6 @@
-import {executiveDashboard,reportDates,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-pilot-01';
-import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU} from './analytics-client.js?v=analytics-pilot-01';
-import {mountPrivacy} from './privacy-consent.js?v=20261225-entry-inline';
+import {executiveDashboard,reportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-period-03';
+import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-rollout-02';
+import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
@@ -1476,6 +1476,14 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='executive-check-identity'){
+      if(!adminAccess()||view!=='reports')return;
+      btn.disabled=true;
+      try{const result=await checkAnalyticsIdentity();if(view==='reports'&&adminAccess())notify(result.verified?'ยืนยันบัญชี Google สำเร็จ · '+(result.enabled?'พร้อมเก็บสถิติตามขอบเขต':'ยังปิดเก็บสถิติสำหรับบัญชีนี้'):'ไม่สามารถยืนยันบัญชีได้',!result.verified);}
+      catch(error){if(view==='reports'&&adminAccess())notify('ตรวจสอบบัญชีไม่สำเร็จ: '+error.message,true);}
+      finally{btn.disabled=false;}
+      return;
+    }
     if(action==='executive-refresh'){void refreshExecutiveReport();return;}
     if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
     if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
@@ -1750,6 +1758,20 @@ app.addEventListener('focusout',ev=>{
 app.addEventListener('load',ev=>{if(ev.target?.matches?.('[data-sticker-photo]')){syncPenPhotoFrames();refreshAutoArea();refreshPenQuality();refreshBirdGuide();}},true);
 app.addEventListener('toggle',ev=>{if(ev.target?.matches?.('[data-quality-scope="pen"]')&&ev.target.open)refreshPenQuality();},true);
 app.addEventListener('change',async ev=>{
+  const reportForm=ev.target.closest?.('#executive-filter');
+  if(reportForm){
+    const fields=reportForm.elements,name=ev.target.name;
+    if(name==='year'||name==='month'){
+      if(name==='year'&&fields.month.value==='custom')fields.month.value='all';
+      const range=reportPeriod(fields.year.value,fields.month.value);
+      if(range){fields.from.value=range.from;fields.to.value=range.to;}
+    }else if(name==='from'||name==='to'){
+      fields.month.value='custom';
+      const year=fields.from.value.slice(0,4);
+      if([...fields.year.options].some(o=>o.value===year))fields.year.value=year;
+    }
+    return;
+  }
   if(ev.target.matches?.('[data-quality-guide],[data-quality-squint]')&&ev.target.closest('[data-quality-scope="pen"]')){
     const canvas=document.querySelector('.studio-canvas');
     canvas?.classList.toggle(ev.target.matches('[data-quality-guide]')?'show-quality-guide':'show-quality-squint',ev.target.checked);return;
