@@ -39,6 +39,7 @@ jobs:
         run: |
           python -m pip install Pillow==12.1.1
           python scripts/sync_product_catalog.py
+          python scripts/verify_product_catalog.py
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

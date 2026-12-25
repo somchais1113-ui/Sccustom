@@ -20,6 +20,7 @@ jobs:
         run: |
           python -m pip install Pillow==12.1.1
           python scripts/sync_product_catalog.py
+          python scripts/verify_product_catalog.py
           python -m unittest discover -s scripts -p "test_*.py"
       - name: Setup Node
         uses: actions/setup-node@v5
@@ -36,6 +37,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and verify the product catalog for browser QA
+        run: |
+          python -m pip install Pillow==12.1.1
+          python scripts/sync_product_catalog.py
+          python scripts/verify_product_catalog.py
       - name: Install browser QA tooling
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
@@ -44,6 +54,7 @@ jobs:
         run: |
           python3 -m http.server 8765 > /tmp/folder-server.log 2>&1 &
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node scripts/catalog-browser-qa.mjs
           node scripts/folder-browser-qa.mjs
           node scripts/executive-browser-qa.mjs
       - uses: actions/upload-artifact@v4
