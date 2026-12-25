@@ -25,6 +25,7 @@ async function setup(owner){
    let result;
    if(action==='auth.me')result=who;
    else if(action==='analytics.summary')result=fixture.report(payload,email);
+   else if(action==='analytics.demo')result=fixture.demo(payload,email);
    else if(action==='analytics.record')result={ok:true,data:{accepted:payload.events.map(e=>e.id),duplicates:[]}}; // read-only browser exercise; writes tested on the same real server functions during fixture construction
    else result={ok:false,error:{message:'QA action unavailable'}};
    return route.fulfill({contentType:'application/json',body:JSON.stringify(result)});
@@ -95,6 +96,22 @@ try{
  await writeFile('executive-qa/SCCUSTOM-Executive-QA.csv',csv);
  await writeFile('executive-qa/verification.json',JSON.stringify({scope:fixture.dataScope,totals:sample.totals,eventRows:fixture.rowCount,months:sample.months,bus:sample.bus,filters:{bu:'BU DEMO A',brand:'Quantum',jobs:subset.totals.jobs,qty:subset.totals.quantity}},null,2));
  await page.screenshot({path:'executive-qa/desktop.png',fullPage:true,animations:'disabled'});
+ // Demo is distinct and must reset without any write or mutation to real report.
+ await page.getByRole('button',{name:'Demo 100 งาน'}).click();
+ await page.locator('.exec-demo-banner').waitFor();
+ await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ await page.locator('.exec-stat').filter({hasText:'Total jobs'}).filter({hasText:'100'}).waitFor();
+ assert.equal(await page.locator('#executive-bu').count(),0);
+ const demoDownloadWait=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Export CSV'}).click();
+ const demoDownload=await demoDownloadWait;
+ assert.match(demoDownload.suggestedFilename(),/SCCUSTOM-DEMO/);
+ assert.match(await readFile(await demoDownload.path(),'utf8'),/DEMO ONLY/);
+ await page.screenshot({path:'executive-qa/demo-100.png',fullPage:true,animations:'disabled'});
+ await page.getByRole('button',{name:'Reset Demo / กลับข้อมูลจริง'}).click();
+ await page.locator('[data-action=executive-xlsx]:enabled').waitFor();
+ await page.locator('.exec-stat').filter({hasText:'Total jobs'}).filter({hasText:'84'}).waitFor();
+ assert.equal(await page.locator('.exec-demo-banner').count(),0);
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'executive-qa/mobile.png',fullPage:true,animations:'disabled'});
  assert.equal(await page.locator('.exec-stat-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+2),true);
