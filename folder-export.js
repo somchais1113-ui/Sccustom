@@ -3,9 +3,18 @@ import {getFolderAsset,dataURL} from './folder-assets.js';
 import {zipFile} from './exporter.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export const boundsFor=(d,face)=>{if(face==='label')return {x:-d.label.bleed,y:-d.label.bleed,w:d.label.w+2*d.label.bleed,h:d.label.h+2*d.label.bleed};const g=folderGeometry(d,face);return{x:-g.margin,y:-g.margin,w:g.artWidth,h:g.artHeight};};
-export function folderSvg(d,face,assets={},mode='editor'){
+function technicalDimensions(g,label,width,height,b){
+ const pad=Math.max(12,Math.max(width,height)*.035),font=pad*.35;
+ const line=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="#526477" stroke-width=".45"/>`;
+ const h=(x,w,y,anchor,caption)=>line(x,anchor,x,y+2)+line(x+w,anchor,x+w,y+2)+line(x,y,x+w,y)+line(x-1.5,y+1.5,x+1.5,y-1.5)+line(x+w-1.5,y+1.5,x+w+1.5,y-1.5)+`<text x="${x+w/2}" y="${y-2}" text-anchor="middle">${caption}</text>`;
+ const v=(x,y,len,anchor)=>line(anchor,y,x-2,y)+line(anchor,y+len,x-2,y+len)+line(x,y,x,y+len)+line(x-1.5,y-1.5,x+1.5,y+1.5)+line(x-1.5,y+len-1.5,x+1.5,y+len+1.5)+`<text transform="translate(${x+font+1} ${y+len/2}) rotate(-90)" text-anchor="middle">${len} mm</text>`;
+ const top=b.y-pad;
+ return {frame:{x:b.x-pad,y:b.y-3*pad,w:b.w+3*pad,h:b.h+4*pad},markup:`<g data-folder-dimensions pointer-events="none" fill="#526477" font-family="Arial,sans-serif" font-size="${font}">${h(0,width,top-pad,0,width+' mm')}${label?'':g.panels.map(p=>h(p.x,p.w,top,0,p.w+' mm')).join('')}${v(b.x+b.w+pad,0,height,width)}${h(b.x,b.w,b.y+b.h+pad,b.y+b.h,'Artwork '+Number(b.w.toFixed(3))+' mm')}</g>`};
+}
+export function folderSvg(d,face,assets={},mode='editor',showDimensions=false){
  const g=folderGeometry(d,face),label=face==='label',width=label?d.label.w:g.width,height=label?d.label.h:g.height,b=boundsFor(d,face),proof=mode==='proof'||mode==='surface',surfaceOnly=mode==='surface',editor=mode==='editor',cut=mode==='cut',print=mode==='print';
- const frame=proof?{x:0,y:0,w:width,h:height}:b, mat=d.surfaces[face==='inside'?'inside':'outside'];
+ const dimensions=editor&&d.guides&&showDimensions?technicalDimensions(g,label,width,height,b):null;
+ const frame=dimensions?.frame||(proof?{x:0,y:0,w:width,h:height}:b), mat=d.surfaces[face==='inside'?'inside':'outside'];
  const art=d.art[face].filter(a=>!a.hidden);
  const artNodes=art.map(a=>assets[a.assetId]?`<image href="${e(assets[a.assetId])}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" preserveAspectRatio="none" transform="rotate(${a.rotation} ${a.x+a.w/2} ${a.y+a.h/2})" data-folder-object="${e(a.id)}"/>`:'').join('');
  const holes=label?[]:d.components.filter(c=>c.type==='hole').map(c=>({...c,...holePosition(g,c,face)}));
@@ -20,6 +29,7 @@ export function folderSvg(d,face,assets={},mode='editor'){
  ${!label&&!print&&!cut&&!surfaceOnly&&face==='inside'&&d.mechanism?`<rect x="${g.panels[1].x+g.spine*.25}" y="18" width="${g.spine*.5}" height="${height-36}" rx="2" fill="#a6a9ad"/>${[.25,.75].map(y=>`<ellipse cx="${g.panels[1].x+g.spine/2}" cy="${height*y}" rx="9" ry="5" fill="none" stroke="#dfe3e8" stroke-width="3"/>`).join('')}`:''}
  ${!label&&!print&&!cut&&face==='outside'&&d.label.enabled?`<rect x="${g.panels[1].x+(g.spine-d.label.w)/2}" y="${d.label.y}" width="${d.label.w}" height="${d.label.h}" fill="${d.label.color}" stroke="#aab2bd" stroke-width=".5"/>${d.art.label.filter(a=>!a.hidden).map(a=>assets[a.assetId]?`<image href="${e(assets[a.assetId])}" x="${g.panels[1].x+(g.spine-d.label.w)/2+a.x}" y="${d.label.y+a.y}" width="${a.w}" height="${a.h}" preserveAspectRatio="none"/>`:'').join('')}`:''}
  ${(editor&&d.guides)||cut?`<g fill="none" stroke-width=".35"><rect x="0" y="0" width="${width}" height="${height}" stroke="#253b52"/><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" stroke="#dc394c" stroke-dasharray="2 1"/>${!label?`<rect x="${-g.wrap}" y="${-g.wrap}" width="${width+2*g.wrap}" height="${height+2*g.wrap}" stroke="#dca231"/>${g.panels.slice(0,2).map(p=>`<path d="M${p.x+p.w} 0V${height} M${p.x+p.w+g.hinge} 0V${height}" stroke="#b8b8b8" stroke-dasharray="2 1"/>`).join('')}`:''}<rect x="3" y="3" width="${Math.max(0,width-6)}" height="${Math.max(0,height-6)}" stroke="#41ab7b" stroke-dasharray="2 1"/></g>`:''}
+ ${dimensions?.markup||''}
  </svg>`;
 }
 export async function folderPackage(d,job,lookup=getFolderAsset){
