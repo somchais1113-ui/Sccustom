@@ -1,5 +1,5 @@
-import {executiveDashboard,reportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-period-03';
-import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-rollout-02';
+import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=analytics-demo-100';
+import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-demo-100';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261224-heading-clean';
 import {utilityPage,bindUtility} from './utility-pages.js';
@@ -1085,17 +1085,18 @@ function auditTrailPanel(){
   </section>`;
 }
 function localReports(){const total=jobs.reduce((s,j)=>s+activeVariants(j).reduce((sum,v)=>sum+Number(j.variants[v.id].qty||0),0),0);return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">WORKFLOW ANALYTICS</div><h1>Artwork Reports</h1><p>สถิติจากงานที่บันทึกในเบราว์เซอร์เครื่องนี้เท่านั้น</p></div></div><div class="stat-grid stat-grid-colored"><div class="stat-card kpi-jobs"><small>งานทั้งหมด</small><strong>${jobs.length}</strong><span>บันทึกในเบราว์เซอร์นี้</span></div><div class="stat-card kpi-draft"><small>งานที่ยังไม่อนุมัติ</small><strong>${jobs.filter(j=>!j.customerApproved).length}</strong><span>Draft / ต้องดำเนินการต่อ</span></div><div class="stat-card kpi-approved"><small>บันทึกว่าอนุมัติแล้ว</small><strong>${jobs.filter(j=>j.customerApproved).length}</strong><span>สถานะจาก Sales เท่านั้น</span></div><div class="stat-card kpi-quantity"><small>จำนวนชิ้นโดยประมาณ</small><strong>${total.toLocaleString('en-US')}</strong><span>ไม่ใช่ยอดผลิตที่ยืนยัน</span></div></div><section class="panel report-panel"><h3>Approval Status</h3><div class="report-bars"><div class="bar-track"><div class="bar-fill" style="width:${jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0}%"></div></div><p>อนุมัติ ${jobs.filter(j=>j.customerApproved).length} จาก ${jobs.length} งาน (${Math.round(jobs.length?100*jobs.filter(j=>j.customerApproved).length/jobs.length:0)}%)</p></div><div class="editor-warn">${icon('info',17)} รายงานนี้ไม่เชื่อมต่อระบบ CRM, ฐานข้อมูล หรือข้อมูลพนักงานอื่น และไม่ใช่ยอดสั่งผลิตที่ยืนยันแล้ว</div></section>${auditTrailPanel()}</main>`;}
-let reportFilters=reportDates(),reportData=null,reportStatus='idle',reportError='',reportEpoch=0;
-function reports(){return executiveDashboard(reportData,reportFilters,reportStatus,reportError).replace('</main>','<details class="panel exec-report-table"><summary>ประวัติ Export ในเครื่องนี้ (ไม่ใช่รายงานองค์กร)</summary>'+auditTrailPanel()+'</details></main>');}
+let reportFilters=reportDates(),reportData=null,reportStatus='idle',reportError='',reportEpoch=0,reportDemo=false,liveReportFilters=null;
+function reports(){const html=executiveDashboard(reportData,reportFilters,reportStatus,reportError,reportDemo);return reportDemo?html:html.replace('</main>','<details class="panel exec-report-table"><summary>ประวัติ Export ในเครื่องนี้ (ไม่ใช่รายงานองค์กร)</summary>'+auditTrailPanel()+'</details></main>');}
 async function refreshExecutiveReport(){
   if(!adminAccess()||view!=='reports')return;
   const current=++reportEpoch;reportStatus='loading';reportError='';render();
-  try{const data=await loadAnalyticsReport(reportFilters);
+  try{const data=await loadAnalyticsReport(reportFilters,reportDemo);
     if(current!==reportEpoch||view!=='reports'||!adminAccess())return;
+    if(!!data?.demo!==reportDemo)throw Error('Report mode mismatch: no data displayed');
     reportData=data;reportStatus='ready';render();
   }catch(error){if(current===reportEpoch&&view==='reports'&&adminAccess()){reportData=null;reportStatus='error';reportError=error.message;render();}}
 }
-function clearExecutiveReport(){reportEpoch++;reportData=null;reportStatus='idle';reportError='';}
+function clearExecutiveReport(){reportEpoch++;reportData=null;reportStatus='idle';reportError='';if(reportDemo){reportFilters=liveReportFilters||reportDates();reportDemo=false;liveReportFilters=null;}}
 function help(){return `<main class="content-page"><div class="page-hero"><div><div class="eyebrow">USER GUIDE / SAFE PRODUCTION</div><h1>คู่มือและข้อกำหนดการใช้งาน</h1><p>สิ่งที่ Sales ต้องตรวจสอบทุกครั้งก่อนส่ง Artwork ให้ลูกค้าหรือโรงงาน</p></div></div><div class="panel help-panel"><h3>Artwork & Printing Notes</h3>${NOTICES.map((t,i)=>`<div class="help-row"><span>${i+1}</span><p>${e(t)}</p></div>`).join('')}<h3>Workflow ที่แนะนำ</h3><p>เลือกสินค้าและสีด้าม → อัปโหลดโลโก้ SVG / ข้อความ → จัดวางและปรับสีสกรีน → สรุปสีและจำนวน → Customer Proof → อนุมัติ Revision → Export SVG/Separation ZIP → ให้ Prepress ตรวจงาน</p><h3>ข้อจำกัดของ Pilot นี้</h3><p>ไม่มี Login, Cloud Database, การแชร์งานข้ามเครื่อง, การเชื่อมต่อ ERP, ลายเซ็นดิจิทัล หรือ Preflight ระดับโรงงาน การบันทึก Draft อยู่ใน LocalStorage ของเครื่องและเบราว์เซอร์ที่เปิดใช้งานเท่านั้น</p><p>ไฟล์ SVG จากระบบเป็นเวกเตอร์จริงหน่วยมิลลิเมตรสำหรับงานที่อัปโหลดเป็น SVG Path และผ่านเงื่อนไขในระบบ แต่การอ้างอิงชื่อ Spot Colour ยังคงอยู่ใน Manifest/สเปก ไม่ใช่ Spot Separation ใน PDF แบบ Native; โรงงานต้องตรวจและกำหนด Spot Colours ใหม่ก่อนผลิต</p><p>การสร้าง PDF ใช้คำสั่ง Print / Save as PDF ของเบราว์เซอร์ ตั้ง Scale = 100%, ปิด Fit to Page และตรวจวัดขนาดบนไฟล์ที่ได้</p><button class="outline-btn" data-action="go-view" data-view="editor">${icon('back',16)} กลับไป Artwork Studio</button></div></main>`;}
 function draftText(t){
   const txt=printableText(t),rows=printableRows(t);
@@ -1207,7 +1208,7 @@ async function resizeProductImage(file){
   return {data:cvs.toDataURL('image/webp',.82),sourceWidth:img.naturalWidth,sourceHeight:img.naturalHeight};
 }
 app.addEventListener('submit',async ev=>{
-  if(ev.target.id==='executive-bu'){ev.preventDefault();if(!adminAccess()||view!=='reports')return;
+  if(ev.target.id==='executive-bu'){ev.preventDefault();if(!adminAccess()||view!=='reports'||reportDemo)return;
     const values=Object.fromEntries(new FormData(ev.target));const b=ev.target.querySelector('button[type="submit"]');if(b)b.disabled=true;
     try{const result=await saveReportBU(values.email,values.bu);notify(result.auditLogged===false?'บันทึก BU แล้ว แต่ Audit Log ไม่สำเร็จ':'บันทึก BU เรียบร้อย');void refreshExecutiveReport();}
     catch(error){notify(error.message,true);}finally{if(b)b.disabled=false;}return;}
@@ -1476,6 +1477,12 @@ app.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-action]');if(!btn)return;
   ev.preventDefault();const action=btn.dataset.action,j=job();
   try{
+    if(action==='executive-toggle-demo'){
+      if(!adminAccess()||view!=='reports')return;
+      if(reportDemo){reportFilters=liveReportFilters||reportDates();reportDemo=false;liveReportFilters=null;}
+      else{liveReportFilters={...reportFilters};reportDemo=true;reportFilters=demoReportDates();}
+      reportData=null;void refreshExecutiveReport();return;
+    }
     if(action==='executive-check-identity'){
       if(!adminAccess()||view!=='reports')return;
       btn.disabled=true;
@@ -1485,8 +1492,8 @@ app.addEventListener('click',async ev=>{
       return;
     }
     if(action==='executive-refresh'){void refreshExecutiveReport();return;}
-    if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
-    if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),'SCCUSTOM-Executive-'+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
+    if(action==='executive-csv'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadText(executiveCsv(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.csv','text/csv;charset=utf-8');return;}
+    if(action==='executive-xlsx'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')downloadBlob(executiveXlsx(reportData),(reportDemo?'SCCUSTOM-DEMO-':'SCCUSTOM-Executive-')+reportFilters.from+'-'+reportFilters.to+'.xlsx');return;}
     if(action==='executive-print'){if(adminAccess()&&reportStatus==='ready'&&view==='reports')window.print();return;}
     if(action==='open-preview'){if(needsProductModel())return;artworkPreviewOpen=true;languageDialogOpen=false;render();document.querySelector('.artwork-preview-close')?.focus();return;}
     if(action==='close-preview'){artworkPreviewOpen=false;render();document.querySelector('[data-action="open-preview"]')?.focus();return;}

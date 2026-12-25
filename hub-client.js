@@ -1,7 +1,7 @@
 // SCCUSTOM Central Hub — cross-origin iframe transport.
 // Never write Google tokens to localStorage, URL, console, or logs.
 export const HUB_CHANNEL='sccustom.hub.v1';
-export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list','analytics.summary']);
+export const HUB_READ_ACTIONS=Object.freeze(['auth.me','system.health','jobs.list','jobs.get','revisions.list','analytics.summary','analytics.demo']);
 export const HUB_ADMIN_ACTIONS=Object.freeze(['members.list','members.save','analytics.bu.save']);
 export const HUB_EVENT_ACTIONS=Object.freeze(['analytics.record','analytics.check']);
 export function validBridgeUrl(url) {

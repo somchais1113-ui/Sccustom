@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executiveDashboard,executiveCsv,executiveXlsx,reportDates,reportPeriod,reportPeriodSelection} from '../executive-dashboard.js';
+import {executiveDashboard,executiveCsv,executiveXlsx,reportDates,demoReportDates,reportPeriod,reportPeriodSelection} from '../executive-dashboard.js';
 import {analyticsSnapshot} from '../analytics-client.js';
 test('dashboard does not invent numbers when central report is unavailable',()=>{
  const html=executiveDashboard(null,reportDates(),'error','<invalid>');
@@ -64,4 +64,14 @@ test('year / month presets include full ICT calendar range, leap year and manual
  assert.match(html,/name="month".*value="2" selected/);
  assert.match(html,/value="2020"/);
  assert.match(html,/2024-02-01 ถึง 2024-02-29/);
+});
+
+test('demo is unmistakable in report, CSV and XLSX and has no member edit UI',async()=>{
+ const d={demo:true,demoJobCount:100,enabled:false,scope:'DEMO ONLY',from:'2026-10-01',to:'2026-12-25',totals:{jobs:100},registered:[{email:'demo@example.invalid',name:'DEMO user'}],details:[{jobId:'DEMO-0001',user:'DEMO User 01'}]};
+ assert.deepEqual(demoReportDates(new Date('2026-12-25T05:00:00Z')),{from:'2026-10-01',to:'2026-12-25',bu:'',brand:'',user:''});
+ const html=executiveDashboard(d,demoReportDates(),'ready');
+ assert.match(html,/DEMO MODE/);assert.match(html,/Reset Demo/);assert.match(html,/100 งาน/);
+ assert.doesNotMatch(html,/id="executive-bu"/);assert.doesNotMatch(html,/ระบบบันทึกสถิติกลางยังไม่ได้เปิดใช้งาน/);
+ assert.match(executiveCsv(d),/DEMO ONLY/);
+ assert.match(Buffer.from(await executiveXlsx(d).arrayBuffer()).toString('utf8'),/DEMO ONLY/);
 });
