@@ -69,7 +69,7 @@ test('Chang•Bird stays beside Save Draft, preserves the menu, and moves speech
   assert.match(css,/\.ai-assist-trigger\{[^}]*width:86px;height:86px/);
   assert.match(css,/@media\(max-width:700px\)\{\.ai-assist-trigger\{width:54px;height:54px\}/);
   assert.match(html,/ai-assist\.css\?v=20261216-bird-30-inline/);
-  assert.match(html,/app\.js\?v=20261225-analytics-demo-100/);
+  assert.match(html,/app\.js\?v=20261225-executive-visual-04/);
 });
 
 test('Four approved Thai greetings are retained and never repeat consecutively',()=>{
