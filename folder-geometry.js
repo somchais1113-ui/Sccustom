@@ -6,7 +6,7 @@ export const FOLDER_MASTERS = [
 ];
 export const SURFACES=['outside','inside','label'];
 export const MATERIALS=['Duraplast','PP','PVC','Paper','Printed Paper','Custom'];
-export const COLORS=['#26345f','#171717','#a32338','#36634e','#73438d','#467eb4','#ded9ce','#ffffff','#777777','#a9c65c'];
+export const COLORS=['#26345f','#171717','#a32338','#36634e','#73438d','#467eb4','#ded9ce','#ffffff','#777777','#a9c65c','#234fa3','#77b8df','#b8d8e9','#279eaa','#20533e','#4c9654','#c72736','#e48fa9','#ed8934','#efcf45','#765443','#565b61','#bfc3c7'];
 export const num=(v,a,b,f)=>v!==''&&Number.isFinite(Number(v))?Math.min(b,Math.max(a,Number(v))):f;
 export const hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'#26345f';
 export const round=n=>Math.round(n*1000)/1000;
