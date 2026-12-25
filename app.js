@@ -64,7 +64,7 @@ function routeFromLocation(){
 }
 let renderedView=null,restoringHistory=false;
 function syncRoute(){
-  if(renderedView===view)return;
+  if(deferredAdminView||renderedView===view)return;
   const initial=renderedView===null;renderedView=view;
   if(restoringHistory||!window.history||!window.location?.href)return;
   const url=new URL(window.location.href);
@@ -72,6 +72,9 @@ function syncRoute(){
   if(url.href!==window.location.href)window.history[initial?'replaceState':'pushState']({view},'',url.href);
 }
 let jobs=[],jobIndex=0,view=routeFromLocation(),step=1,previewMode='all',zoom=100,toastTimer=0;
+// Restore protected deep links only after the server confirms the remembered credential.
+let deferredAdminView=['reports','library'].includes(view)&&rememberedEntry()==='google'&&googleProfile()&&restoreHubCredential()?view:'';
+if(deferredAdminView)view='home';
 let logoUploadPending=false,logoDragDepth=0;
 let studioMode='product',localSaveState='idle',languageDialogOpen=false,artworkPreviewOpen=false;
 const studioPanels=new Set();
@@ -189,11 +192,17 @@ function viewAllowed(target){
   return ROUTE_VIEWS.has(target);
 }
 function resetVerifiedRole(){clearExecutiveReport();roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';}
+function settleDeferredAdminView(){
+  if(!deferredAdminView)return false;
+  const requested=deferredAdminView;deferredAdminView='';
+  if(adminAccess())view=requested;
+  render();if(view==='reports')void refreshExecutiveReport();return true;
+}
 
 async function verifyHubRole(){
   const token=restoreHubCredential(), current=++roleCheckEpoch;
   const previous=verifiedHubRole;
-  if(!token){resetVerifiedRole();if(previous)render();return;}
+  if(!token){resetVerifiedRole();if(!settleDeferredAdminView()&&previous)render();return;}
   let client;try{
     const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
@@ -202,9 +211,9 @@ async function verifyHubRole(){
       if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
         verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;
       }else resetVerifiedRole();
-      if(previous!==verifiedHubRole||view==='profile')render();
+      if(!settleDeferredAdminView()&&(previous!==verifiedHubRole||view==='profile'))render();
     }
-  }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(previous||view==='profile')render();}}finally{client?.close();}
+  }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();}}finally{client?.close();}
 }
 function profileNav(){
   const account=googleProfile(), label=account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
@@ -1246,6 +1255,13 @@ async function enterWorkspace(){
  }finally{overlay.remove();document.body.style.overflow=previousOverflow;entryMotionBusy=false;}
 }
 function render(){
+  // Never render reports, inventory or metrics while an existing session is being verified.
+  if(deferredAdminView){
+    const dock=document.getElementById?.('workspace-dock');if(dock)dock.hidden=true;
+    document.documentElement?.classList?.remove?.('workspace-dock-ready');
+    app.innerHTML='<main class="content-page"><section class="panel" role="status"><h2>กำลังตรวจสอบสิทธิ์ Admin / Owner…</h2><p>กำลังยืนยันบัญชีกับ Central Hub</p></section></main>';
+    return;
+  }
   if(!viewAllowed(view)){if(view==='reports')clearExecutiveReport();view=rememberedEntry()?'home':'landing';}
   capabilityObserver?.disconnect();
   syncRoute();
