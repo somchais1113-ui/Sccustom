@@ -13,7 +13,7 @@ test('guest demo matches the authorized server demo for full and filtered data w
  const now=Date.parse('2026-12-25T08:00:00Z');
  for(const filters of [{from:'2026-10-01',to:'2026-12-25'},{from:'2026-11-01',to:'2026-11-30'},{from:'2026-10-01',to:'2026-12-25',bu:'DEMO BU • Writing'}]){
    const expected=JSON.parse(JSON.stringify(server.analyticsSummary_(null,{},filters,server.analyticsDemoSource_(now))));
-   assert.deepEqual(guestDemoReport(filters,now),expected);
+   assert.deepEqual(JSON.parse(JSON.stringify(guestDemoReport(filters,now))),expected);
  }
  assert.equal(guestDemoReport({from:'2026-10-01',to:'2026-12-25'},now).totals.jobs,100);
  assert.throws(()=>guestDemoReport({from:'2024-01-01',to:'2026-12-25'},now));

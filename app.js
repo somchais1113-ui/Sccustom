@@ -1536,7 +1536,7 @@ app.addEventListener('click',async ev=>{
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
-    if(action==='entry-home'){setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
+    if(action==='entry-home'){if(demoWorkspace)clearExecutiveReport();setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
     if(action==='entry-guest'||action==='entry-guest-demo'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();const next=action==='entry-guest-demo';setEntry(next?'guest-demo':'guest');switchDemoWorkspace(next);await enterWorkspace();return;}
     if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');switchDemoWorkspace(false);await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
