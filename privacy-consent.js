@@ -5,6 +5,8 @@ export const analyticsAllowed=()=>readConsent()?.analytics===true;
 export function mountPrivacy(language,landing=false){
  const th=language==='th',t=(a,b)=>th?a:b;
  let root=document.getElementById('dhas-privacy');if(!root){root=document.createElement('aside');root.id='dhas-privacy';document.body.append(root);}
+ const host=landing?document.querySelector('.dhas-entry'):null;
+ if(root.parentElement!==(host||document.body))(host||document.body).append(root);
  const saved=readConsent(),show=expanded||(!saved&&landing);
  root.classList.toggle('privacy-entry-popup',show&&landing);
  root.classList.toggle('privacy-entry-trigger',!show&&landing);
