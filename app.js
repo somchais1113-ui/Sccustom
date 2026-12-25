@@ -1982,7 +1982,7 @@ app.addEventListener('pointercancel',ev=>{
 });
 function onScaleViewport(){syncPenPhotoFrames();if(checkScale()&&view==='editor'&&step===3&&studioMode==='physical')render();}
 window.addEventListener?.('resize',onScaleViewport);
-window.addEventListener?.('popstate',()=>{const next=routeFromLocation();if(next===view)return;restoringHistory=true;try{artworkPreviewOpen=false;languageDialogOpen=false;view=next;render();}finally{restoringHistory=false;}});
+window.addEventListener?.('popstate',()=>{const next=routeFromLocation(),pending=!!deferredAdminView;deferredAdminView='';if(next===view&&!pending)return;restoringHistory=true;try{artworkPreviewOpen=false;languageDialogOpen=false;view=next;render();if(view==='reports'&&adminAccess())void refreshExecutiveReport();}finally{restoringHistory=false;}});
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
