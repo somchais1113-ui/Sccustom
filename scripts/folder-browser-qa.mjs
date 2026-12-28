@@ -24,6 +24,20 @@ try{
   assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),new RegExp('Board '+width+' ×'));
  }
  await wait3D();
+ // Closed, partly open and flat poses must render for all reference hinge widths.
+ await mkdir('folder-qa',{recursive:true});
+ for(const id of ['portfolio-19','binder-35','arch-96']){
+  await click('template',id);await wait3D();
+  const seen=new Set();
+  for(const open of [0,90,180]){
+   const field=page.locator('[data-folder-field="open"]');await reveal(field);await field.fill(String(open));await field.press('Tab');await wait3D();
+   const data=await page.locator('[data-folder-3d]').evaluate(c=>c.toDataURL('image/png'));seen.add(data);
+   await page.screenshot({path:'folder-qa/cover-'+id+'-'+open+'.png'});
+  }
+  assert.equal(seen.size,3,'Different opening angles must draw different poses');
+ }
+ const openField=page.locator('[data-folder-field="open"]');await reveal(openField);await openField.fill('0');await openField.press('Tab');await wait3D();
+ await page.locator('.folder-camera-details').evaluate(el=>el.open=false);
  const canvas=page.locator('[data-folder-3d]'),image0=await canvas.evaluate(c=>c.toDataURL('image/png'));
  const box=await canvas.boundingBox();assert.ok(box);
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);
@@ -50,6 +64,15 @@ try{
  assert.match(await readFile('folder-qa/step1-dieline.svg','utf8'),/width="686mm"/);
  await click('template','portfolio-19');
  await click('step','1');await click('template','custom');await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ const sync=page.locator('[data-folder-field="coverSync"]');await sync.uncheck();
+ await page.locator('[data-folder-field="back"]').fill('255');await page.locator('[data-folder-field="back"]').press('Tab');
+ assert.equal(await page.locator('[data-folder-field="front"]').inputValue(),'240');
+ assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),/Board 518 ×/);
+ await page.locator('[data-folder-field="hinge"]').fill('60');await page.locator('[data-folder-field="hinge"]').press('Tab');
+ assert.equal(await page.locator('[data-folder-field="hinge"]').inputValue(),'2');
+ await sync.check();assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),/Board 503 ×/);
+
  await click('step','2');await click('material-card','Duraplast');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
  await click('step','3');await click('tool','Pocket');await click('add-pocket');
  await page.locator('[data-folder-field="obj.w"]').fill('95');await page.locator('[data-folder-field="obj.w"]').press('Tab');

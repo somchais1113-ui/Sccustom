@@ -1,4 +1,4 @@
-import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES} from './folder-geometry.js';
+import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES} from './folder-geometry.js?v=folder-cover-geometry-v1';
 import {getFolderAsset,dataURL} from './folder-assets.js';
 import {zipFile} from './exporter.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));

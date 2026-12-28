@@ -1,8 +1,8 @@
-import {FOLDER_MASTERS,SURFACES,MATERIALS,COLORS,newFolder,cleanFolderDraft,folderGeometry,folderChecks,artworkBox,num,round} from './folder-geometry.js';
+import {FOLDER_MASTERS,SURFACES,MATERIALS,COLORS,newFolder,cleanFolderDraft,folderGeometry,folderChecks,artworkBox,num,round,FOLDER_DIMENSIONS,setFolderDimension,setFolderCoverSync,selectFolderMaster} from './folder-geometry.js?v=folder-cover-geometry-v1';
 import {importFolderAsset,getFolderAsset,dataURL} from './folder-assets.js';
-import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-reference-workspace-v2';
+import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-cover-geometry-v1';
 import {downloadBlob,downloadText} from './exporter.js';
-import {createFolder3D} from './folder-preview-3d.js?v=folder-reference-workspace-v2';
+import {createFolder3D} from './folder-preview-3d.js?v=folder-cover-geometry-v1';
 import {currentLanguage} from './i18n.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tr=(th,en)=>currentLanguage()==='th'?th:en;
@@ -62,7 +62,7 @@ export function initFolder(root,job,persist,icon){
   if(!active||token!==renderId)return;
   const thumb=content.querySelector('[data-folder-thumb]'),item=d.art[face()].find(x=>x.id===d.selected)||d.art[face()].at(-1);if(thumb&&item&&assets[item.assetId]){thumb.src=assets[item.assetId];thumb.hidden=false;}
   const stage=content.querySelector('[data-folder-canvas]');if(!stage)return;
-  if(d.face==='3d'){stage.innerHTML='<canvas data-folder-3d aria-label="Interactive 3D folder"></canvas><p>Loading 3D renderer…</p>';try{const instance=await createFolder3D(stage.querySelector('canvas'),d,assets,cameraView);if(!active||token!==renderId){instance.dispose();return;}three=instance;stage.querySelector('p').textContent='ลากเพื่อหมุน · Scroll เพื่อซูม · Reference geometry';}catch(err){if(active&&token===renderId)stage.querySelector('p').textContent='3D unavailable: '+err.message;}return;}
+  if(d.face==='3d'){stage.innerHTML='<canvas data-folder-3d aria-label="Interactive 3D folder"></canvas><p>Loading 3D renderer…</p>';try{const instance=await createFolder3D(stage.querySelector('canvas'),structuredClone(d),assets,cameraView);if(!active||token!==renderId){instance.dispose();return;}three=instance;stage.querySelector('p').textContent='ลากเพื่อหมุน · Scroll เพื่อซูม · Reference geometry';}catch(err){if(active&&token===renderId)stage.querySelector('p').textContent='3D unavailable: '+err.message;}return;}
   stage.innerHTML=folderSvg(d,face(),assets,d.step===4?'proof':'editor',true);
   const missing=d.art[face()].filter(a=>!assets[a.assetId]);if(missing.length)msg('Original asset missing — re-upload: '+missing.map(a=>a.name).join(', '));
   const svg=stage.querySelector('svg'),obj=selected();if(svg){svg.style.width=zoom+'%';svg.style.maxWidth='none';svg.style.flexShrink='0';}if(obj&&svg&&d.step===3&&obj.type!=='hole'&&Number.isFinite(obj.w)&&!obj.hidden){const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x:obj.x,y:obj.y,width:obj.w,height:obj.h,fill:'none',stroke:'#3285ed','stroke-width':1,'pointer-events':'none'}))rect.setAttribute(k,v);svg.append(rect);
@@ -92,11 +92,11 @@ export function initFolder(root,job,persist,icon){
  }
  const resetVerify=()=>{d.verified=false;};
  const update=()=>{save();render();};
- root.addEventListener('input',ev=>{const el=ev.target,k=el.dataset.folderField;if(el.type!=='number'||!['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed','label.w','label.h','label.bleed'].includes(k)||el.value===''||!el.validity.valid)return;const v=Number(el.value);if(k.startsWith('label.'))d.label[k.split('.')[1]]=v;else{d[k]=v;if(d.coverSync&&['front','back'].includes(k)){const other=k==='front'?'back':'front';d[other]=v;const peer=content.querySelector('[data-folder-field="'+other+'"]');if(peer)peer.value=String(v);}}const summary=content.querySelector('[data-folder-dimension-summary]');if(summary)summary.textContent=dimensionSummary();void paint();});
+ root.addEventListener('input',ev=>{const el=ev.target,k=el.dataset.folderField;if(el.type!=='number'||!['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed','label.w','label.h','label.bleed'].includes(k)||el.value===''||!el.validity.valid)return;const v=Number(el.value);if(k.startsWith('label.'))d.label[k.split('.')[1]]=v;else{setFolderDimension(d,k,v);if(d.coverSync&&['front','back'].includes(k)){const other=k==='front'?'back':'front';const peer=content.querySelector('[data-folder-field="'+other+'"]');if(peer)peer.value=String(v);}}const summary=content.querySelector('[data-folder-dimension-summary]');if(summary)summary.textContent=dimensionSummary();void paint();});
  root.addEventListener('change',ev=>{
   const el=ev.target,k=el.dataset.folderField;if(!k)return;let v=el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?num(el.value,Number(el.min),Number(el.max),0):el.value;
-  const a=selected();if(k==='master'){const m=FOLDER_MASTERS.find(x=>x.id===v);if(m){Object.assign(d,m);if(d.coverSync)d.back=d.front;}else{d.id='custom';d.name='Custom size';}resetVerify();}
-  else if(k==='coverSync'){d.coverSync=v;if(v&&d.back!==d.front){d.back=d.front;d.id='custom';resetVerify();}}
+  const a=selected();if(k==='master'){selectFolderMaster(d,v);}
+  else if(k==='coverSync'){setFolderCoverSync(d,v);}
   else if(k.startsWith('job.'))job[k.split('.')[1]]=v;
   else if(k==='materialSurface'){materialTarget=v;if(v!=='spine'&&d.step!==2)d.face=v;}
   else if(k.startsWith('surface.')){const key=k.split('.')[1];d.surfaces[surface()][key]=v;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}
@@ -105,7 +105,8 @@ export function initFolder(root,job,persist,icon){
   else if(k.startsWith('label.'))d.label[k.split('.')[1]]=v;
   else if(k.startsWith('obj.')&&a){const key=k.split('.')[1];if(key==='panel'&&a.type==='pocket'){const g=folderGeometry(d,face()),old=g.panels.find(p=>p.id===a.panel),next=g.panels.find(p=>p.id===v);a.x=next.x+Math.max(0,Math.min(next.w-a.w,a.x-old.x));}if(a.assetId&&a.locked&&key==='w')a.h=round(v*a.h/a.w);if(a.assetId&&a.locked&&key==='h')a.w=round(v*a.w/a.h);a[key]=v;}
   else if(k.startsWith('notch.')&&a?.notches){const [,i,key]=k.split('.');a.notches[i][key]=key==='pos'?v/100:v;}
-  else if(k in d){if(k==='angle'){cameraView=null;three?.dispose?.();three=null;}d[k]=v;if(d.coverSync&&['front','back'].includes(k))d[k==='front'?'back':'front']=v;if(['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed'].includes(k)){d.id='custom';resetVerify();}}
+  else if(k in FOLDER_DIMENSIONS){if(el.value!==''&&el.validity.valid)setFolderDimension(d,k,Number(el.value));}
+  else if(k in d){if(k==='angle'){cameraView=null;three?.dispose?.();three=null;}d[k]=v;}
   update();
  });
  async function upload(files){const f=face();if(!files.length)return;msg('Reading original artwork…');try{for(const file of files){const a=await importFolderAsset(file);if(!active)return;const box=artworkBox(a,boundsFor(d,f),'original');a.full=d.tool!=='Logo';d.art[f].push({...a,...box});d.selected=a.id;}msg('Original saved · '+files.length+' file(s)');update();}catch(err){msg(err.message);update();}}
@@ -116,7 +117,7 @@ export function initFolder(root,job,persist,icon){
   const b=ev.target.closest('[data-folder-action]');if(!b)return;const action=b.dataset.folderAction,a=selected(),f=face(),g=folderGeometry(d,f);
   try{
    if(action==='step'){const next=+b.dataset.value;if(next!==d.step){d.step=next;materialTarget=null;d.face=next===3?'outside':'3d';d.selected=next===3?(d.art.outside.at(-1)?.id||''):'';if(next===2)d.tool='Material';if(next===3)d.tool='Upload Artwork';}}
-   else if(action==='template'){const m=FOLDER_MASTERS.find(x=>x.id===b.dataset.value);if(m){Object.assign(d,m);if(d.coverSync)d.back=d.front;}else{d.id='custom';d.name='Custom size';}resetVerify();}
+   else if(action==='template'){selectFolderMaster(d,b.dataset.value);}
    else if(action==='face'){d.face=b.dataset.value;materialTarget=null;d.selected='';}
    else if(action==='tool'){d.tool=b.dataset.value;if(d.step!==2)d.step=3;if(d.step===2&&d.tool==='Pocket')d.face='inside';if(d.step===2&&d.tool==='Material')d.face='3d';if(d.tool==='Spine Label')d.face='label';else if(['Pocket','Hole & Eyelet','Mechanism'].includes(d.tool)&&!['outside','inside'].includes(d.face))d.face='outside';d.selected=['Upload Artwork','Logo'].includes(d.tool)?(d.art[face()].at(-1)?.id||''):'';}
    else if(action==='material-card'){const m=b.dataset.value;if(MATERIALS.includes(m)){d.surfaces[surface()].material=m;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}}

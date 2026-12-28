@@ -10,12 +10,52 @@ export const COLORS=['#26345f','#171717','#a32338','#36634e','#73438d','#467eb4'
 export const num=(v,a,b,f)=>v!==''&&Number.isFinite(Number(v))?Math.min(b,Math.max(a,Number(v))):f;
 export const hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'#26345f';
 export const round=n=>Math.round(n*1000)/1000;
+// One source of truth for persisted/editable dimensions and preview geometry.
+export const FOLDER_DIMENSIONS={front:[20,1500],back:[20,1500],height:[20,1500],spine:[1,400],hinge:[0,50],wrap:[0,100],bleed:[0,30],innerWrap:[0,100],innerBleed:[0,30]};
+export const BOARD_DIMENSIONS=['front','back','height','spine','hinge'];
+const isDimension=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
+export function setFolderDimension(d,key,value){
+ const bounds=FOLDER_DIMENSIONS[key];
+ if(!bounds||!isDimension(value)||Number(value)<bounds[0]||Number(value)>bounds[1])return false;
+ const v=round(Number(value)),peer=key==='front'?'back':key==='back'?'front':null;
+ if(d[key]===v&&(!peer||!d.coverSync||d[peer]===v))return false;
+ d[key]=v;if(peer&&d.coverSync)d[peer]=v;
+ if(BOARD_DIMENSIONS.includes(key)){d.id='custom';d.name='Custom size';}
+ d.verified=false;return true;
+}
+export function setFolderCoverSync(d,enabled){
+ d.coverSync=!!enabled;
+ if(d.coverSync&&d.back!==d.front)setFolderDimension(d,'front',d.front);
+}
+export function selectFolderMaster(d,id){
+ const m=FOLDER_MASTERS.find(x=>x.id===id);
+ if(m)Object.assign(d,m);else{d.id='custom';d.name='Custom size';}
+ d.verified=false;
+}
 export function folderGeometry(d,face='outside'){
- const g={front:num(d.front,20,1500,231),back:num(d.back,20,1500,231),height:num(d.height,20,1500,310),spine:num(d.spine,1,400,19),hinge:num(d.hinge,0,50,2)};
+ const g=Object.fromEntries(BOARD_DIMENSIONS.map(k=>[k,round(isDimension(d[k])?num(d[k],...FOLDER_DIMENSIONS[k],FOLDER_MASTERS[0][k]):FOLDER_MASTERS[0][k])]));
  const first=face==='inside'?g.front:g.back, second=face==='inside'?g.back:g.front;
  const width=round(first+second+g.spine+2*g.hinge);
  const wrap=num(face==='inside'?d.innerWrap:d.wrap,0,100,0),bleed=num(face==='inside'?d.innerBleed:d.bleed,0,30,3);
- return {...g,width,wrap,bleed,margin:wrap+bleed,artWidth:round(width+2*(wrap+bleed)),artHeight:round(g.height+2*(wrap+bleed)),panels:[{id:face==='inside'?'front':'back',x:0,w:first},{id:'spine',x:first+g.hinge,w:g.spine},{id:face==='inside'?'back':'front',x:first+2*g.hinge+g.spine,w:second}]};
+ const inside=face==='inside',spineX=round(first+g.hinge),secondX=round(spineX+g.spine+g.hinge);
+ return {...g,width,wrap,bleed,margin:wrap+bleed,artWidth:round(width+2*(wrap+bleed)),artHeight:round(g.height+2*(wrap+bleed)),panels:[{id:inside?'front':'back',x:0,w:first},{id:'spine',x:spineX,w:g.spine},{id:inside?'back':'front',x:secondX,w:second}],hinges:g.hinge>0?[{id:inside?'front-hinge':'back-hinge',x:first,w:g.hinge},{id:inside?'back-hinge':'front-hinge',x:round(spineX+g.spine),w:g.hinge}]:[]};
+}
+// Reference thickness for visualization only; factory board caliper is not known.
+export const REFERENCE_BOARD_THICKNESS=2.5;
+export const REFERENCE_HINGE_THICKNESS=.35;
+// Pose is in mm, with the spine centered at x=0 and the exterior surface at z=0.
+// Open 0 = closed, 180 = flat. A flexible hinge strip is approximated by its
+// bisector; the outer edges meet exactly and the flat pose equals the dieline.
+export function folderAssembly(d){
+ const g=folderGeometry(d),open=num(d.open,0,180,0),angle=(180-open)*Math.PI/360;
+ const parts=[{id:'spine',w:g.spine,x:0,z:0,rotationY:0,thickness:REFERENCE_BOARD_THICKNESS}];
+ for(const [id,sign] of [['back',-1],['front',1]]){
+  const root=sign*g.spine/2,hx=sign*g.hinge*Math.cos(angle/2),hz=-g.hinge*Math.sin(angle/2);
+  if(g.hinge>0)parts.push({id:id+'-hinge',w:g.hinge,x:root+hx/2,z:hz/2,rotationY:sign*angle/2,thickness:REFERENCE_HINGE_THICKNESS});
+  parts.push({id,w:g[id],x:root+hx+sign*g[id]*Math.cos(angle)/2,z:hz-g[id]*Math.sin(angle)/2,rotationY:sign*angle,thickness:REFERENCE_BOARD_THICKNESS});
+ }
+ return {height:g.height,width:g.width,open,parts,referenceThickness:true,
+  closedClearance:g.spine+2*g.hinge*Math.SQRT1_2-2*REFERENCE_BOARD_THICKNESS};
 }
 export function pocketPath({x=0,y=0,w,h,notches=[]}){
  // SVG arc, exact semicircle; resize never scales diameter.
@@ -38,6 +78,7 @@ export function artworkBox(asset,bounds,mode){
 export function folderChecks(d){
  const issues=[];const add=(text,level='block')=>issues.push({text,level});
  if(!d.verified)add('ยืนยัน Dimension Master และวัสดุจริงก่อนส่งผลิต');
+ if(folderAssembly(d).closedClearance<0)add('สันแคบกว่าความหนาปกจำลองเมื่อปิด — โปรดตรวจ Caliper และบานพับจริง','warn');
  for(const face of ['outside','inside']){
   const g=folderGeometry(d,face);
   for(const p of d.components.filter(p=>p.type==='pocket'&&p.face===face&&(face!=='inside'||d.innerPocketEnabled!==false))){
@@ -75,9 +116,9 @@ export function newFolder(){
 }
 export function cleanFolderDraft(input){
  const d=newFolder(),s=input||{};
- for(const k of ['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed'])d[k]=num(s[k],['front','back','height'].includes(k)?20:k==='spine'?1:0,['front','back','height'].includes(k)?1500:k==='spine'?400:k.includes('leed')?30:100,d[k]);
+ for(const [k,bounds] of Object.entries(FOLDER_DIMENSIONS))if(isDimension(s[k]))d[k]=round(num(s[k],...bounds,d[k]));
  d.coverSync=typeof s.coverSync==='boolean'?s.coverSync:d.front===d.back;if(d.coverSync&&d.front!==d.back)d.coverSync=false;
- d.id=String(s.id||d.id).slice(0,100);d.name=String(s.name||d.name).slice(0,150);d.verified=s.verified===true;d.step=num(s.step,1,4,1);d.face=[...SURFACES,'3d'].includes(s.face)?s.face:d.face;d.tool=String(s.tool||d.tool).slice(0,50);d.linked=s.linked!==false;d.guides=s.guides!==false;d.mechanism=s.mechanism===true;d.innerPocketEnabled=s.innerPocketEnabled!==false;d.metalEdge=s.metalEdge===true;d.selected=String(s.selected||'').slice(0,100);d.angle=num(s.angle,-180,180,35);d.open=num(s.open,0,180,0);
+ d.id=String(s.id||d.id).slice(0,100);d.name=String(s.name||d.name).slice(0,150);d.verified=s.verified===true&&!Object.keys(FOLDER_DIMENSIONS).some(k=>isDimension(s[k])&&Number(s[k])!==d[k]);const master=FOLDER_MASTERS.find(m=>m.id===d.id);if(!master||BOARD_DIMENSIONS.some(k=>master[k]!==d[k])){d.id='custom';d.name='Custom size';}else d.name=master.name;d.step=num(s.step,1,4,1);d.face=[...SURFACES,'3d'].includes(s.face)?s.face:d.face;d.tool=String(s.tool||d.tool).slice(0,50);d.linked=s.linked!==false;d.guides=s.guides!==false;d.mechanism=s.mechanism===true;d.innerPocketEnabled=s.innerPocketEnabled!==false;d.metalEdge=s.metalEdge===true;d.selected=String(s.selected||'').slice(0,100);d.angle=num(s.angle,-180,180,35);d.open=num(s.open,0,180,0);
  for(const k of ['outside','inside','spine']){const o=s.surfaces?.[k]||{};d.surfaces[k]={material:MATERIALS.includes(o.material)?o.material:d.surfaces[k].material,color:hex(o.color||d.surfaces[k].color),finish:o.finish==='Gloss'?'Gloss':'Matte',code:String(o.code||'').slice(0,100),process:['No Printing','Silkscreen','Stamp Foil','Offset','Digital'].includes(o.process)?o.process:d.surfaces[k].process};}
  for(const f of SURFACES){d.text[f]=String(s.text?.[f]||'').slice(0,200);d.art[f]=(Array.isArray(s.art?.[f])?s.art[f]:[]).slice(0,30).filter(a=>/^[a-f0-9-]{20,80}$/i.test(a.assetId||'')).map(a=>({id:String(a.id).slice(0,100),assetId:a.assetId,name:String(a.name).slice(0,255),format:['svg','png','jpg','jpeg','webp','pdf','ai','tif','tiff'].includes(a.format)?a.format:'unknown',width:num(a.width,.1,10000,100),height:num(a.height,.1,10000,100),x:num(a.x,-10000,10000,0),y:num(a.y,-10000,10000,0),w:num(a.w,.1,10000,100),h:num(a.h,.1,10000,100),rotation:num(a.rotation,-360,360,0),opacity:num(a.opacity,0,100,100),full:!!a.full,locked:a.locked!==false,hidden:!!a.hidden,pixels:Array.isArray(a.pixels)?a.pixels.slice(0,2).map(v=>num(v,1,100000,1)):null}));}
  const l=s.label||{};d.label={enabled:!!l.enabled,w:num(l.w,1,400,15),h:num(l.h,1,1500,150),y:num(l.y,0,1500,30),bleed:num(l.bleed,0,30,3),color:hex(l.color||'#ffffff')};

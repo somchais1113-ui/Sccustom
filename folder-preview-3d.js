@@ -1,5 +1,5 @@
-import {folderGeometry} from './folder-geometry.js';
-import {folderSvg} from './folder-export.js?v=folder-reference-workspace-v2';
+import {folderGeometry,folderAssembly} from './folder-geometry.js?v=folder-cover-geometry-v1';
+import {folderSvg} from './folder-export.js?v=folder-cover-geometry-v1';
 const url='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 async function texture(THREE,d,face,assets,panel){
  const g=folderGeometry(d,face),svg=folderSvg(d,face,assets,'surface').replace(/width="[^"]+mm" height="[^"]+mm" viewBox="[^"]+"/,`width="${Math.max(1,Math.round(panel.w*3))}" height="${Math.round(g.height*3)}" viewBox="${panel.x} 0 ${panel.w} ${g.height}"`);
@@ -17,17 +17,21 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   const card=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color().setScalar(intensity),side:THREE.DoubleSide}));card.position.set(x,y,z);card.lookAt(0,0,0);envScene.add(card);envCards.push(card);
  }
  const pmrem=new THREE.PMREMGenerator(renderer),env=pmrem.fromScene(envScene,.035);scene.environment=env.texture;pmrem.dispose();envCards.forEach(c=>{c.geometry.dispose();c.material.dispose();});
- const group=new THREE.Group();scene.add(group);const scale=1/Math.max(g.width,g.height),H=g.height*scale,sp=g.spine*scale,depth=2.5*scale;
+ const group=new THREE.Group();scene.add(group);const assembly=folderAssembly(d),scale=1/Math.max(g.width,g.height),H=g.height*scale;
  const innerG=folderGeometry(d,'inside');
  const grain=document.createElement('canvas');grain.width=grain.height=128;const ctx=grain.getContext('2d'),im=ctx.createImageData(128,128);let seed=193;for(let i=0;i<im.data.length;i+=4){seed=(seed*1664525+1013904223)>>>0;const x=100+(seed%56);im.data.set([x,x,x,255],i);}ctx.putImageData(im,0,0);
  const bump=new THREE.CanvasTexture(grain);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(18,18);
- const make=async id=>{
-  const p=g.panels.find(p=>p.id===id),q=innerG.panels.find(p=>p.id===id),w=p.w*scale;
+ const make=async part=>{
+  const {id}=part,p=[...g.panels,...g.hinges].find(p=>p.id===id),q=[...innerG.panels,...innerG.hinges].find(p=>p.id===id),w=p.w*scale,depth=part.thickness*scale,isHinge=id.endsWith('-hinge');
   const outside=await texture(THREE,d,'outside',assets,p),inside=await texture(THREE,d,'inside',assets,q);
   const surface=id==='spine'?d.surfaces.spine:d.surfaces.outside;
   const base=new THREE.MeshStandardMaterial({color:new THREE.Color(surface.color).lerp(new THREE.Color(0x333333),.18),roughness:.68}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:['Duraplast','PP','PVC'].includes(s.material)?bump:null,bumpScale:['Duraplast','PP'].includes(s.material)?.25*scale:s.material==='PVC'?.06*scale:0});
   const outer=mat(outside,surface),inner=mat(inside,d.surfaces.inside);outer.envMapIntensity=.65;inner.envMapIntensity=.5;
-  const shape=new THREE.Shape(),r=Math.min(.9*scale,w/8,H/8);shape.moveTo(-w/2+r,-H/2);shape.lineTo(w/2-r,-H/2);shape.quadraticCurveTo(w/2,-H/2,w/2,-H/2+r);shape.lineTo(w/2,H/2-r);shape.quadraticCurveTo(w/2,H/2,w/2-r,H/2);shape.lineTo(-w/2+r,H/2);shape.quadraticCurveTo(-w/2,H/2,-w/2,H/2-r);shape.lineTo(-w/2,-H/2+r);shape.quadraticCurveTo(-w/2,-H/2,-w/2+r,-H/2);shape.closePath();
+  // Only free cover corners are rounded; structural fold edges must meet.
+  const shape=new THREE.Shape(),r=Math.min(.9*scale,w/8,H/8),l=id==='back'?r:0,rr=id==='front'?r:0;
+  shape.moveTo(-w/2+l,-H/2);shape.lineTo(w/2-rr,-H/2);if(rr)shape.quadraticCurveTo(w/2,-H/2,w/2,-H/2+rr);
+  shape.lineTo(w/2,H/2-rr);if(rr)shape.quadraticCurveTo(w/2,H/2,w/2-rr,H/2);shape.lineTo(-w/2+l,H/2);
+  if(l)shape.quadraticCurveTo(-w/2,H/2,-w/2,H/2-l);shape.lineTo(-w/2,-H/2+l);if(l)shape.quadraticCurveTo(-w/2,-H/2,-w/2+l,-H/2);shape.closePath();
   const holes=d.components.filter(c=>c.type==='hole'&&c.panel===id&&c.x-c.d/2>=0&&c.x+c.d/2<=p.w&&c.y-c.d/2>=0&&c.y+c.d/2<=g.height);
   for(const h of holes){const path=new THREE.Path();path.absarc((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,h.d/2*scale,0,2*Math.PI,true);shape.holes.push(path);}
   const mesh=new THREE.Group();
@@ -40,7 +44,7 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
    const ring=new THREE.TorusGeometry((h.d/2+h.rim*.5)*scale,h.rim*.48*scale,12,64),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});
    for(const z of [-.0005,depth+.0005]){const item=new THREE.Mesh(ring,m);item.position.set((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,z);mesh.add(item);}
   }
-  if(d.metalEdge&&id!=='spine'){const metal=new THREE.MeshStandardMaterial({color:0xbfc5cc,metalness:.85,roughness:.3});const len=Math.min(15*scale,w/4,H/4),th=1.2*scale;for(const sy of [-1,1]){const sx=id==='front'?1:-1;for(const [ww,hh,xx,yy] of [[len,th,sx*(w-len)/2,sy*(H-th)/2],[th,len,sx*(w-th)/2,sy*(H-len)/2]]){const corner=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,depth+th),metal);corner.position.set(xx,yy,depth/2);mesh.add(corner);}}}
+  if(d.metalEdge&&!isHinge&&id!=='spine'){const metal=new THREE.MeshStandardMaterial({color:0xbfc5cc,metalness:.85,roughness:.3});const len=Math.min(15*scale,w/4,H/4),th=1.2*scale;for(const sy of [-1,1]){const sx=id==='front'?1:-1;for(const [ww,hh,xx,yy] of [[len,th,sx*(w-len)/2,sy*(H-th)/2],[th,len,sx*(w-th)/2,sy*(H-len)/2]]){const corner=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,depth+th),metal);corner.position.set(xx,yy,depth/2);mesh.add(corner);}}}
   // Transparent physical pocket plane with circular notch contour (unverified thickness).
   for(const c of d.components.filter(c=>c.type==='pocket'&&c.panel===id&&(c.face!=='inside'||d.innerPocketEnabled!==false))){
    const face=c.face,pg=face==='inside'?q:p,flip=face==='inside',x=(c.x-pg.x-pg.w/2)*scale,y=(g.height/2-c.y)*scale;
@@ -57,14 +61,11 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
    const pgm=new THREE.ShapeGeometry(sh,32);pgm.scale(flip?-scale:scale,scale,1);const pocket=new THREE.Mesh(pgm,new THREE.MeshPhysicalMaterial({color:0xe7f0ff,transparent:true,opacity:.24,roughness:.16,metalness:0,side:THREE.DoubleSide,depthWrite:false}));pocket.position.set(flip?-x:x,y,flip?-.0015:depth+.0015);mesh.add(pocket);
   }
   if(id==='spine'&&d.mechanism){const m=new THREE.MeshStandardMaterial({color:0xb8bcc3,metalness:.8,roughness:.24});const plate=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w*.7,.04),H*.82,.005),m);plate.position.z=-.004;mesh.add(plate);for(const sign of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(.014,.002,8,32),m);r.rotation.y=Math.PI/2;r.position.set(0,sign*H*.29,-.014);mesh.add(r);}}
-  return {mesh,w};
+  // Keep the outside plane at local z=0, including existing attached components.
+  const pivot=new THREE.Group();mesh.position.z=-depth;pivot.add(mesh);pivot.position.set(part.x*scale,0,part.z*scale);pivot.rotation.y=part.rotationY;return pivot;
  };
  try{
- const [back,spine,front]=await Promise.all(['back','spine','front'].map(make));group.add(spine.mesh);
- const angle=(180-d.open)/2*Math.PI/180;
- const left=new THREE.Group(),right=new THREE.Group();left.position.x=-sp/2;right.position.x=sp/2;group.add(left,right);
- left.add(back.mesh);back.mesh.position.x=-back.w/2;left.rotation.y=-angle;
- right.add(front.mesh);front.mesh.position.x=front.w/2;right.rotation.y=angle;
+ const pieces=await Promise.all(assembly.parts.map(make));group.add(...pieces);
  // The scene stays business-geometry driven. Adopt Cycle 02.3's demand-based
  // scheduling and preserve orbit when the surrounding panel is rebuilt.
  const initialAz=(d.angle+10)*Math.PI/180;
