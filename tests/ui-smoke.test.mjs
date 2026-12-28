@@ -16,6 +16,7 @@ test('initial UI renders and text-editor step is interactive with event bindings
   globalThis.alert=()=>{};
   globalThis.sessionStorage={getItem:k=>storage.get('session:'+k)||null,setItem:(k,v)=>storage.set('session:'+k,v),removeItem:k=>storage.delete('session:'+k)};
   installPrivacyDom(globalThis.document);
+  app.append=(...nodes)=>document.body.append(...nodes);
   await import('../app.js');
   assert.match(app.innerHTML,/class="dhas-entry"/);
   assert.match(app.innerHTML,/href="\.\/\?view=capabilities"/);
