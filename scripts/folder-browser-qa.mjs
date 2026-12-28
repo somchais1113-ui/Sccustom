@@ -140,6 +140,28 @@ try{
  await ref.locator('[data-folder-canvas] svg image').waitFor();
  await ref.screenshot({path:'folder-qa/reference-03-artwork.png'});
  await rc('step','4');await ready();await ref.screenshot({path:'folder-qa/reference-04-review.png'});
+ // Phase 02: all enabled accessories, true inside/outside proof, label and opened mesh.
+ await rc('step','2');await rc('inner-pocket');assert.equal(await act('inner-pocket').getAttribute('aria-pressed'),'true');
+ await rc('face','inside');await ref.locator('[data-folder-canvas] svg').waitFor();
+ const component=(name)=>ref.locator('[data-folder-canvas] [data-folder-component="'+name+'"]');
+ assert.equal(await component('metal-edge').count(),8);assert.equal(await component('mechanism').count(),1);
+ assert.equal(await component('pocket').count(),1);assert.equal(await component('eyelet').count(),1);
+ assert.equal(await ref.locator('[data-folder-canvas] [data-folder-weld]').count(),3);
+ await ref.screenshot({path:'folder-qa/component-inside-2d.png'});
+ await rc('step','3');await rc('tool','Spine Label');await ref.locator('[data-folder-field="label.enabled"]').check();
+ await ref.locator('[data-folder-field="labelText"]').fill('REFERENCE 2026');await ref.locator('[data-folder-field="labelText"]').press('Tab');
+ const labelFit=await ref.locator('[data-folder-canvas] svg').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return {h:a.height,bh:b.height,top:a.top,btop:b.top,bottom:a.bottom,bbottom:b.bottom};});
+ assert.ok(labelFit.h<=labelFit.bh+1&&labelFit.top>=labelFit.btop-1&&labelFit.bottom<=labelFit.bbottom+1,JSON.stringify(labelFit));
+ assert.match(await ref.locator('[data-folder-canvas] svg').innerHTML(),/rotate\(-90\)/);
+ await ref.screenshot({path:'folder-qa/component-label-2d.png'});
+ await rc('face','outside');await component('spine-label').waitFor();assert.match(await component('spine-label').textContent(),/REFERENCE 2026/);
+ await ref.screenshot({path:'folder-qa/component-outside-2d.png'});
+ await rc('face','3d');await ready();
+ const adjust=async(key,v)=>{let loc=ref.locator('[data-folder-field="'+key+'"]');await reveal(loc);await loc.fill(String(v));await loc.press('Tab');await ready();};
+ const snap=async name=>{await ref.locator('.folder-camera-details').evaluate(el=>el.open=false);await ref.screenshot({path:'folder-qa/'+name+'.png'});};
+ await adjust('open',180);await adjust('angle',145);await snap('component-open-inside-3d');
+ await adjust('open',90);await snap('component-half-open-3d');
+ await adjust('open',0);await adjust('angle',35);await snap('component-closed-outside-3d');
  assert.deepEqual(refErrors,[]);await ref.close();
  console.log('Folder browser smoke: four viewports, material, notch, hole, byte-identical download, ZIP, reload, sleeve and pen switch.');
 }finally{await browser.close();}
