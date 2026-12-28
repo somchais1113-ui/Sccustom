@@ -176,7 +176,7 @@ export function folderChecks(d){
 }
 export function newFolder(){
  const surface=()=>({material:'Duraplast',color:'#26345f',finish:'Matte',code:'',process:'Silkscreen'});
- return {...FOLDER_MASTERS[0],innerWrap:0,innerBleed:3,verified:false,step:1,face:'3d',tool:'Material',coverSync:true,linked:true,surfaces:{outside:surface(),inside:{...surface(),material:'Paper',color:'#ded9ce',process:'No Printing'},spine:surface()},art:{outside:[],inside:[],label:[]},text:{outside:'',inside:'',label:''},label:{enabled:false,w:15,h:150,y:30,bleed:3,color:'#ffffff'},components:[],innerPocketEnabled:true,metalEdge:false,mechanism:false,guides:true,selected:'',angle:35,open:0};
+ return {...FOLDER_MASTERS[0],innerWrap:0,innerBleed:3,verified:false,step:1,face:'outside',tool:'Material',coverSync:true,linked:true,surfaces:{outside:surface(),inside:{...surface(),material:'Paper',color:'#ded9ce',process:'No Printing'},spine:surface()},art:{outside:[],inside:[],label:[]},text:{outside:'',inside:'',label:''},label:{enabled:false,w:15,h:150,y:30,bleed:3,color:'#ffffff'},components:[],innerPocketEnabled:true,metalEdge:false,mechanism:false,guides:true,selected:'',angle:35,open:0};
 }
 export function cleanFolderDraft(input){
  const d=newFolder(),s=input||{};

@@ -101,22 +101,6 @@
 .folder-status{position:fixed;left:calc(var(--app-rail,0px) + 16px);bottom:10px;max-width:60%;font-size:11px;color:var(--folder-muted);z-index:4;margin:0;pointer-events:none;background:var(--folder-panel);border-radius:5px;padding:3px 7px}.folder-status:empty{display:none}
 /* Privacy is still reachable but never floats across canvas or footer. */
 body:has(.folder-workspace) #dhas-privacy{position:relative!important;inset:auto!important;transform:none!important;margin:12px 20px 24px;z-index:auto!important;max-width:calc(100% - 40px)}
-/* The shared app rail is restyled only inside Folder mode. */
-@media(min-width:1161px){
- body:has(.folder-workspace) #app{--app-rail:clamp(180px,12.5vw,256px)}
- body:has(.folder-workspace) #app>.topbar{background:linear-gradient(160deg,#851025,#a10d26 65%,#790f20);border:0;box-shadow:none;padding:18px clamp(10px,.82vw,18px) 12px}
- body:has(.folder-workspace) .topbar::before{display:none}
- body:has(.folder-workspace) .topbar .rail-brand{margin:0 0 26px;padding:0 8px 0}
- body:has(.folder-workspace) .topbar .rail-brand a.sc-custom-logo{align-items:flex-start;text-align:left;gap:0}
- body:has(.folder-workspace) .topbar .rail-brand .sc-custom-logo img{width:clamp(34px,2.3vw,47px);height:auto;margin:0 0 15px}
- body:has(.folder-workspace) .topbar .rail-studio-name{border-top:1px solid #ffffff28;padding-top:20px;font-size:clamp(18px,1.15vw,24px);text-align:left;letter-spacing:0;white-space:normal;width:100%;margin-top:0}
- body:has(.folder-workspace) .topbar .topnav{gap:9px}
- body:has(.folder-workspace) .topbar .topnav button{font-size:clamp(11px,.73vw,15px);padding:9px 8px;gap:8px;min-height:42px;color:#f5cbd1;font-weight:500}
- body:has(.folder-workspace) .topbar .topnav button[data-view="editor"] span{font-size:inherit}
- body:has(.folder-workspace) .topbar .topnav button.nav-active{background:linear-gradient(110deg,#ed1b35,#d0162b);border:0;color:white;box-shadow:none}
- body:has(.folder-workspace) .topbar .rail-footer{background:#560b1940;border:1px solid #ffffff26;padding:8px}
- body:has(.folder-workspace) .topbar .rail-footer .rail-utility{font-size:12px;padding:7px 3px}
-}
 html[data-theme=dark] .folder-workspace{color:#e7eaf1;--folder-panel:#242831;--folder-border:#48505d;--folder-muted:#b3bfce;--folder-stage:#151a22;--folder-active:#572c39;--folder-accent:#ca3a56}
 html[data-theme=dark] .folder-stage{background:radial-gradient(ellipse at center,#3a414c,#1d232c)}
 html[data-theme=dark] .folder-layout[data-preview="2d"] .folder-stage{background-color:#252d37;background-image:linear-gradient(#8391a320 1px,transparent 1px),linear-gradient(90deg,#8391a320 1px,transparent 1px)}
@@ -124,10 +108,6 @@ html[data-theme=dark] .folder-views button[aria-pressed=true]{color:#ffe1e7}html
 @media(max-width:1160px){.folder-layout{grid-template-columns:minmax(0,1fr) minmax(250px,31%)}.folder-layout[data-step="3"]{grid-template-columns:170px minmax(0,1fr) minmax(240px,30%)}.folder-properties,.folder-tools{padding:15px 12px}.folder-steps button:not(:last-child)::after{display:none}.folder-steps button{padding:6px;font-size:12px}.folder-stage-head{top:13%}}
 @media(max-width:900px){.folder-workspace{height:auto;min-height:100dvh;padding-bottom:84px}.folder-heading{height:auto;min-height:78px;flex-wrap:wrap;padding:12px}.folder-heading h1{font-size:20px}.folder-steps{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px}.folder-layout,.folder-layout[data-step="3"]{display:flex;flex-direction:column}.folder-stage{min-height:420px;height:clamp(420px,58vh,650px);flex:none}.folder-layout[data-step="3"] .folder-tools{order:2}.folder-product-panel{order:3;border-top:1px solid var(--folder-border);border-left:none}.folder-properties,.folder-tools{overflow:visible}.folder-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.folder-tools>h3,.folder-drop,.folder-extra-tools{grid-column:1/-1}.folder-tools>button{flex:none}.folder-stage-bottom{bottom:30px;left:8px;right:8px}.folder-stage-bottom button{font-size:11px;padding:6px}.folder-stage-dimensions-3d{bottom:8px}.folder-views button{padding:7px;font-size:11px}.folder-canvas>canvas{height:100%}.folder-layout[data-preview="2d"] .folder-canvas{padding:60px 12px 90px}.folder-status{position:static;max-width:none;margin:0 12px}.folder-panel-footer{padding:12px 16px}.folder-panel-footer button{scroll-margin-bottom:100px}.folder-template-library .folder-template-card,.folder-material-cards button{min-height:70px}.folder-stage-head{top:16%;left:12px}.folder-workspace .folder-stage-dimensions-3d{top:auto;left:0}}
 @media(max-width:480px){.folder-stage{height:395px;min-height:395px}.folder-views{gap:0;max-width:calc(100% - 12px)}.folder-views button{padding:6px;font-size:10px}.folder-steps button{font-size:11px;min-height:42px;gap:4px}.folder-step-number{width:23px;height:23px;flex-basis:23px;font-size:10px}.folder-heading .artwork-method-picker{width:100%}.folder-stage-bottom{grid-template-columns:1fr auto auto}.folder-spin button{font-size:10px}.folder-stage-utilities button{white-space:normal}.folder-stage-head span{font-size:10px}}
-@media(min-width:1161px){
- body:has(.folder-workspace) #app>.topbar{background:#8d1026!important;background-image:linear-gradient(145deg,#8d1026,#a30f28 70%,#8b0d22)!important}
- body:has(.folder-workspace) .topbar .rail-footer .rail-theme span:not(.theme-track):not(.theme-knob){white-space:nowrap;font-size:10px}
-}
 .folder-layout[data-step="1"] .folder-stage-dimensions-3d{top:76px;bottom:auto;font-size:11px}
 .folder-canvas>p{bottom:8px}
 .folder-stage-bottom{bottom:clamp(35px,6vh,72px)}
@@ -140,3 +120,19 @@ html[data-theme=dark] .folder-views button[aria-pressed=true]{color:#ffe1e7}html
 .folder-layout[data-step="2"] .folder-material-cards{gap:8px}
 .folder-layout[data-step="2"] .folder-material-cards button{min-height:clamp(68px,7.7vh,100px)}
 .folder-layout[data-preview="2d"] .folder-property-panel .folder-panel-section{gap:7px}
+
+/* Readable size controls — presentation only; never alter dieline or production units. */
+.folder-workspace .folder-template-library,.folder-workspace .folder-custom-size,.folder-workspace .folder-spec-summary{flex:none}
+.folder-template-copy small{font-size:clamp(14px,.95vw,18px);font-weight:700;color:inherit;font-variant-numeric:tabular-nums;line-height:1.45}
+.folder-workspace .folder-template-library .folder-custom-size-button{background:#a51228;color:#fff;border:2px solid #a51228;font-size:clamp(15px,1vw,18px);font-weight:750;min-height:48px}
+.folder-workspace .folder-template-library .folder-custom-size-button:hover{background:#890e21;border-color:#890e21}
+.folder-workspace .folder-template-library .folder-custom-size-button[aria-pressed=true]{background:var(--folder-active);color:#851025;border-color:#a51228;box-shadow:inset 0 0 0 1px #a51228}
+html[data-theme=dark] .folder-workspace .folder-template-library .folder-custom-size-button[aria-pressed=true]{color:#ffe1e7;border-color:#e96f88}
+.folder-workspace .folder-spec-summary p,.folder-workspace .folder-advanced p{font-size:15px;line-height:1.5}
+.folder-workspace .folder-spec-summary strong,.folder-workspace .folder-advanced strong{font-weight:750;font-variant-numeric:tabular-nums}
+.folder-workspace .folder-field input[type=number]{font-size:16px;font-weight:750;font-variant-numeric:tabular-nums;min-height:44px}
+.folder-workspace .folder-stage-head span{color:inherit;font-size:clamp(14px,1vw,18px);font-weight:750;line-height:1.4}
+.folder-workspace [data-folder-dimensions] text{fill:#253344;font-weight:750;font-size:1.22em}
+html[data-theme=dark] .folder-workspace [data-folder-dimensions] text{fill:#e7eaf1}
+html[data-theme=dark] .folder-workspace [data-folder-dimensions] path{stroke:#aab8ca}
+@media(max-width:480px){.folder-workspace .folder-stage-head span{font-size:14px}.folder-stage-head{right:12px}}

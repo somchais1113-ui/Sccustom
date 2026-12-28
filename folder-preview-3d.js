@@ -1,4 +1,4 @@
-import {folderGeometry,folderAssembly,folderComponents,pocketPoints,pocketWelds} from './folder-geometry.js?v=folder-component-engine-v1';
+import {folderGeometry,folderAssembly,folderComponents,pocketPoints,pocketWelds} from './folder-geometry.js?v=folder-accessible-size-v1';
 import {folderSvg} from './folder-export.js?v=folder-component-engine-v1';
 const url='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 async function texture(THREE,d,face,assets,panel){
