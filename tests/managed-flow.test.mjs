@@ -43,7 +43,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   await import(pathToFileURL(join(dir,'app.js')));
   const click=(action,dataset={})=>listeners.click({preventDefault(){},target:{closest:()=>({dataset:{action,...dataset}})}});
   const change=(selector,value)=>listeners.change({target:{matches:s=>s===selector,value}});
-  assert.match(app.innerHTML,/data-action="profile-sign-in"/);
+  assert.match(app.innerHTML,/data-google-identity/);
   assert.match(app.innerHTML,/data-action="entry-guest"/);
   await click('entry-guest');
   assert.match(app.innerHTML,/สินค้าสั่งทำ/);

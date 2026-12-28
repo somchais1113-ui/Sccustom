@@ -272,10 +272,16 @@ test('initial UI renders and text-editor step is interactive with event bindings
   assert.doesNotMatch(app.innerHTML,/Google Drive ส่วนบุคคล/);
   // A verified ordinary Google profile can sign in with any domain but
   // never gains administrative access from Google display claims.
-  globalThis.google={accounts:{oauth2:{initTokenClient(opts){return {requestAccessToken(){opts.callback({access_token:'synthetic'});}};}}}};
-  globalThis.fetch=async()=>({ok:true,json:async()=>({sub:'synthetic',name:'External Customer',email:'customer@example.test',email_verified:true,role:'Admin'})});
+  let googleCallback,googleOptions,googleButtonOptions,googleClicks=0;
+  const nativeSlot={isConnected:true,clientWidth:320,replaceChildren(){}};
+  app.querySelector=selector=>selector==='[data-google-identity]'&&app.innerHTML.includes('data-google-identity')?nativeSlot:null;
+  globalThis.google={accounts:{id:{initialize(opts){googleOptions=opts;googleCallback=opts.callback;},renderButton(_,opts){googleButtonOptions=opts;},disableAutoSelect(){}}}};
   await click('go-view',{view:'profile'});
-  await click('profile-sign-in');
+  assert.ok(googleButtonOptions?.state);
+  const credential='x.'+Buffer.from(JSON.stringify({sub:'synthetic',name:'External Customer',email:'customer@example.test',email_verified:true,role:'Admin',aud:googleOptions.client_id,iss:'https://accounts.google.com',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.x';
+  googleClicks++;googleButtonOptions.click_listener?.();googleCallback({credential,state:googleButtonOptions.state});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(googleClicks,1);
   assert.match(app.innerHTML,/External Customer/);
   assert.match(app.innerHTML,/data-view="dashboard"/);
   assert.doesNotMatch(app.innerHTML,/data-view="library"|data-view="reports"|class="rail-utility rail-admin"/);
