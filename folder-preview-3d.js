@@ -37,9 +37,27 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   const mesh=new THREE.Group();
   const edge=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:32});
   // Caps are covered by independent front/back surface meshes; physical cutouts pass through all meshes.
-  const invisible=new THREE.MeshBasicMaterial({visible:false});mesh.add(new THREE.Mesh(edge,[invisible,base]));
+  const invisible=new THREE.MeshBasicMaterial({visible:false});
+  // At a zero-width hinge, fold-facing side walls are internal to the joint.
+  // Keeping them at the same plane as the other board creates depth fighting
+  // when closed (visible as dotted light seams). Draw only exposed walls.
+  if(g.hinge===0&&!isHinge){
+   const foldEdges=id==='spine'?[-w/2,w/2]:[id==='front'?-w/2:w/2],positions=edge.attributes.position;
+   const groups=edge.groups.map(v=>({...v}));edge.clearGroups();
+   for(const group of groups){
+    if(group.materialIndex===0){edge.addGroup(group.start,group.count,0);continue;}
+    let start=group.start,last=-1;
+    for(let i=group.start;i<group.start+group.count;i+=3){
+     const isFold=foldEdges.some(x=>[0,1,2].every(j=>Math.abs(positions.getX(i+j)-x)<1e-7));
+     const material=isFold?0:1;
+     if(last!==-1&&material!==last){edge.addGroup(start,i-start,last);start=i;}last=material;
+    }
+    if(last!==-1)edge.addGroup(start,group.start+group.count-start,last);
+   }
+  }
+  mesh.add(new THREE.Mesh(edge,[invisible,base]));
   const og=new THREE.ShapeGeometry(shape,32),ig=new THREE.ShapeGeometry(shape,32);uvMap(THREE,og,w,H);uvMap(THREE,ig,w,H,true);
-  const om=new THREE.Mesh(og,outer),inn=new THREE.Mesh(ig,inner);om.position.z=depth+.00001;inn.position.z=-.00001;mesh.add(om,inn);
+  const om=new THREE.Mesh(og,outer),inn=new THREE.Mesh(ig,inner);om.position.z=depth;inn.position.z=0;mesh.add(om,inn);
   for(const h of holes.filter(h=>h.eyelet!=='plain'&&h.rim>0)){
    const ring=new THREE.TorusGeometry((h.d/2+h.rim*.5)*scale,h.rim*.48*scale,12,64),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});
    for(const z of [-.0005,depth+.0005]){const item=new THREE.Mesh(ring,m);item.position.set((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,z);mesh.add(item);}
