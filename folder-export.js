@@ -4,7 +4,7 @@ import {zipFile} from './exporter.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export const boundsFor=(d,face)=>{if(face==='label')return {x:-d.label.bleed,y:-d.label.bleed,w:d.label.w+2*d.label.bleed,h:d.label.h+2*d.label.bleed};const g=folderGeometry(d,face);return{x:-g.margin,y:-g.margin,w:g.artWidth,h:g.artHeight};};
 function technicalDimensions(g,label,width,height,b){
- const pad=Math.max(12,Math.max(width,height)*.035),font=pad*.35;
+ const pad=Math.max(12,Math.max(width,height)*.035),font=pad*.58;
  const line=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="#526477" stroke-width=".45"/>`;
  const h=(x,w,y,anchor,caption)=>line(x,anchor,x,y+2)+line(x+w,anchor,x+w,y+2)+line(x,y,x+w,y)+line(x-1.5,y+1.5,x+1.5,y-1.5)+line(x+w-1.5,y+1.5,x+w+1.5,y-1.5)+`<text x="${x+w/2}" y="${y-2}" text-anchor="middle">${caption}</text>`;
  const v=(x,y,len,anchor)=>line(anchor,y,x-2,y)+line(anchor,y+len,x-2,y+len)+line(x,y,x,y+len)+line(x-1.5,y-1.5,x+1.5,y+1.5)+line(x-1.5,y+len-1.5,x+1.5,y+len+1.5)+`<text transform="translate(${x+font+1} ${y+len/2}) rotate(-90)" text-anchor="middle">${len} mm</text>`;
@@ -22,7 +22,7 @@ export function folderSvg(d,face,assets={},mode='editor',showDimensions=false){
  const mask=`<mask id="folder-holes"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="white"/>${holes.map(h=>`<circle cx="${h.x}" cy="${h.y}" r="${h.d/2}" fill="black"/>`).join('')}</mask>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${frame.w}mm" height="${frame.h}mm" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.h}" role="img" aria-label="${face} folder artwork">
  <defs>${mask}<pattern id="folder-grain" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 1L1 0L2 2L3 1" stroke="#fff" stroke-opacity=".13" stroke-width=".25" fill="none"/></pattern></defs>
- ${!cut?`<g ${!print?'mask="url(#folder-holes)"':''}>${!print?`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${label?d.label.color:mat.color}"/>${!label&&mat.material==='Duraplast'? `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#folder-grain)"/>`:''}${!label&&face==='outside'?`<rect x="${g.panels[1].x}" width="${g.spine}" height="${height}" fill="${d.surfaces.spine.color}"/>`:''}`:''}
+ ${!cut?`<g ${!print?'mask="url(#folder-holes)"':''}>${!print?`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${label?d.label.color:mat.color}"/>${!label&&!surfaceOnly&&mat.material==='Duraplast'? `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="url(#folder-grain)"/>`:''}${!label&&face==='outside'?`<rect x="${g.panels[1].x}" width="${g.spine}" height="${height}" fill="${d.surfaces.spine.color}"/>`:''}`:''}
  ${artNodes}${d.text[face]?`<text x="${width*.76}" y="${height*.27}" fill="${label?'#111':'#c9ac6b'}" font-family="sans-serif" font-size="${label?3:8}" text-anchor="middle">${e(d.text[face])}</text>`:''}</g>`:''}
  ${!print&&!surfaceOnly?pockets.map(p=>`<path d="${pocketPath(p)}" data-folder-object="${e(p.id)}" fill="${cut?'none':'#ffffff'}" fill-opacity=".18" stroke="${cut?'#0055bb':'#9fa9b8'}" stroke-width=".4"/>`).join(''):''}
  ${!print&&!surfaceOnly?holes.map(h=>`<circle data-folder-object="${e(h.id)}" cx="${h.x}" cy="${h.y}" r="${h.d/2+(cut?0:h.rim)}" fill="none" stroke="${cut?'#d02c37':h.eyelet==='gold'?'#c3a363':h.eyelet==='black'?'#171717':'#adb3bc'}" stroke-width="${cut?.3:Math.max(.3,h.rim*1.5)}"/>`).join(''):''}

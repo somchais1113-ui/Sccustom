@@ -1,5 +1,5 @@
 import {folderGeometry} from './folder-geometry.js';
-import {folderSvg} from './folder-export.js';
+import {folderSvg} from './folder-export.js?v=folder-reference-workspace-v2';
 const url='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 async function texture(THREE,d,face,assets,panel){
  const g=folderGeometry(d,face),svg=folderSvg(d,face,assets,'surface').replace(/width="[^"]+mm" height="[^"]+mm" viewBox="[^"]+"/,`width="${Math.max(1,Math.round(panel.w*3))}" height="${Math.round(g.height*3)}" viewBox="${panel.x} 0 ${panel.w} ${g.height}"`);
@@ -8,8 +8,15 @@ async function texture(THREE,d,face,assets,panel){
 function uvMap(THREE,geo,w,h,mirror=false){const a=geo.attributes.position,uv=[];for(let i=0;i<a.count;i++){const u=a.getX(i)/w+.5;uv.push(mirror?1-u:u,a.getY(i)/h+.5);}geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));}
 export async function createFolder3D(canvas,d,assets,viewState=null){
  const THREE=await import(url),g=folderGeometry(d),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100);
- const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.setClearColor(0xe9ecf1,0);scene.add(new THREE.HemisphereLight(0xffffff,0x667080,2));
- const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(2,3,4);scene.add(light);const rim=new THREE.DirectionalLight(0xe3efff,1);rim.position.set(-3,2,-2);scene.add(rim);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMappingExposure=1.15;renderer.setClearColor(0xe9ecf1,0);scene.add(new THREE.HemisphereLight(0xffffff,0x9aa7b7,1.5));
+ const light=new THREE.DirectionalLight(0xffffff,2.6);light.position.set(2,3,4);scene.add(light);const rim=new THREE.DirectionalLight(0xe3efff,1.4);rim.position.set(-3,2,-2);scene.add(rim);
+ // Reflective studio cards make actual configured metal parts read as metal, not gray plastic.
+ const envScene=new THREE.Scene();envScene.background=new THREE.Color(0x969da9);
+ const envCards=[];
+ for(const [x,y,z,w,h,intensity] of [[3,4,2,4,5,4],[-3,2,1,2,4,2],[0,2,-4,5,2,3]]){
+  const card=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color().setScalar(intensity),side:THREE.DoubleSide}));card.position.set(x,y,z);card.lookAt(0,0,0);envScene.add(card);envCards.push(card);
+ }
+ const pmrem=new THREE.PMREMGenerator(renderer),env=pmrem.fromScene(envScene,.035);scene.environment=env.texture;pmrem.dispose();envCards.forEach(c=>{c.geometry.dispose();c.material.dispose();});
  const group=new THREE.Group();scene.add(group);const scale=1/Math.max(g.width,g.height),H=g.height*scale,sp=g.spine*scale,depth=2.5*scale;
  const innerG=folderGeometry(d,'inside');
  const grain=document.createElement('canvas');grain.width=grain.height=128;const ctx=grain.getContext('2d'),im=ctx.createImageData(128,128);let seed=193;for(let i=0;i<im.data.length;i+=4){seed=(seed*1664525+1013904223)>>>0;const x=100+(seed%56);im.data.set([x,x,x,255],i);}ctx.putImageData(im,0,0);
@@ -18,9 +25,9 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   const p=g.panels.find(p=>p.id===id),q=innerG.panels.find(p=>p.id===id),w=p.w*scale;
   const outside=await texture(THREE,d,'outside',assets,p),inside=await texture(THREE,d,'inside',assets,q);
   const surface=id==='spine'?d.surfaces.spine:d.surfaces.outside;
-  const base=new THREE.MeshStandardMaterial({color:0x777477,roughness:.8}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:s.material==='Duraplast'?bump:null,bumpScale:s.material==='Duraplast'?.18*scale:0});
-  const outer=mat(outside,surface),inner=mat(inside,d.surfaces.inside);
-  const shape=new THREE.Shape();shape.moveTo(-w/2,-H/2);shape.lineTo(w/2,-H/2);shape.lineTo(w/2,H/2);shape.lineTo(-w/2,H/2);shape.closePath();
+  const base=new THREE.MeshStandardMaterial({color:new THREE.Color(surface.color).lerp(new THREE.Color(0x333333),.18),roughness:.68}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:['Duraplast','PP','PVC'].includes(s.material)?bump:null,bumpScale:['Duraplast','PP'].includes(s.material)?.25*scale:s.material==='PVC'?.06*scale:0});
+  const outer=mat(outside,surface),inner=mat(inside,d.surfaces.inside);outer.envMapIntensity=.65;inner.envMapIntensity=.5;
+  const shape=new THREE.Shape(),r=Math.min(.9*scale,w/8,H/8);shape.moveTo(-w/2+r,-H/2);shape.lineTo(w/2-r,-H/2);shape.quadraticCurveTo(w/2,-H/2,w/2,-H/2+r);shape.lineTo(w/2,H/2-r);shape.quadraticCurveTo(w/2,H/2,w/2-r,H/2);shape.lineTo(-w/2+r,H/2);shape.quadraticCurveTo(-w/2,H/2,-w/2,H/2-r);shape.lineTo(-w/2,-H/2+r);shape.quadraticCurveTo(-w/2,-H/2,-w/2+r,-H/2);shape.closePath();
   const holes=d.components.filter(c=>c.type==='hole'&&c.panel===id&&c.x-c.d/2>=0&&c.x+c.d/2<=p.w&&c.y-c.d/2>=0&&c.y+c.d/2<=g.height);
   for(const h of holes){const path=new THREE.Path();path.absarc((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,h.d/2*scale,0,2*Math.PI,true);shape.holes.push(path);}
   const mesh=new THREE.Group();
@@ -30,7 +37,7 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   const og=new THREE.ShapeGeometry(shape,32),ig=new THREE.ShapeGeometry(shape,32);uvMap(THREE,og,w,H);uvMap(THREE,ig,w,H,true);
   const om=new THREE.Mesh(og,outer),inn=new THREE.Mesh(ig,inner);om.position.z=depth+.00001;inn.position.z=-.00001;mesh.add(om,inn);
   for(const h of holes.filter(h=>h.eyelet!=='plain'&&h.rim>0)){
-   const ring=new THREE.RingGeometry(h.d/2*scale,(h.d/2+h.rim)*scale,48),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});
+   const ring=new THREE.TorusGeometry((h.d/2+h.rim*.5)*scale,h.rim*.48*scale,12,64),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});
    for(const z of [-.0005,depth+.0005]){const item=new THREE.Mesh(ring,m);item.position.set((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,z);mesh.add(item);}
   }
   if(d.metalEdge&&id!=='spine'){const metal=new THREE.MeshStandardMaterial({color:0xbfc5cc,metalness:.85,roughness:.3});const len=Math.min(15*scale,w/4,H/4),th=1.2*scale;for(const sy of [-1,1]){const sx=id==='front'?1:-1;for(const [ww,hh,xx,yy] of [[len,th,sx*(w-len)/2,sy*(H-th)/2],[th,len,sx*(w-th)/2,sy*(H-len)/2]]){const corner=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,depth+th),metal);corner.position.set(xx,yy,depth/2);mesh.add(corner);}}}
@@ -60,32 +67,42 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
  right.add(front.mesh);front.mesh.position.x=front.w/2;right.rotation.y=angle;
  // The scene stays business-geometry driven. Adopt Cycle 02.3's demand-based
  // scheduling and preserve orbit when the surrounding panel is rebuilt.
- const initialAz=d.angle*Math.PI/180;
- let az=viewState?.az??initialAz,el=viewState?.el??.35,zoom=viewState?.zoom??1,down=null,frame=0,disposed=false;
+ const initialAz=(d.angle+10)*Math.PI/180;
+ let az=viewState?.az??initialAz,el=viewState?.el??.32,zoom=viewState?.zoom??1,down=null,frame=0,disposed=false,spinStart=0,spinAz=0;
  group.updateMatrixWorld(true);
- const sphere=new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
+ const bounds=new THREE.Box3().setFromObject(group),sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ // A real perspective grid and a soft contact shadow, independent of dieline dimensions.
+ const floorY=bounds.min.y-.0025,gridCanvas=document.createElement('canvas');gridCanvas.width=gridCanvas.height=1024;
+ const gc=gridCanvas.getContext('2d');gc.strokeStyle='rgba(113,132,155,.40)';gc.lineWidth=1.3;for(let i=0;i<=1024;i+=64){gc.beginPath();gc.moveTo(i,0);gc.lineTo(i,1024);gc.moveTo(0,i);gc.lineTo(1024,i);gc.stroke();}
+ gc.globalCompositeOperation='destination-in';const fade=gc.createRadialGradient(512,512,100,512,512,505);fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(.66,'rgba(0,0,0,.7)');fade.addColorStop(1,'rgba(0,0,0,0)');gc.fillStyle=fade;gc.fillRect(0,0,1024,1024);
+ const grid=new THREE.Mesh(new THREE.PlaneGeometry(3.2,3.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gridCanvas),transparent:true,depthWrite:false}));grid.rotation.x=-Math.PI/2;grid.position.set(sphere.center.x,floorY,sphere.center.z);scene.add(grid);
+ const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+ const shctx=shadowCanvas.getContext('2d'),gradient=shctx.createRadialGradient(64,64,4,64,64,64);gradient.addColorStop(0,'rgba(27,38,58,.34)');gradient.addColorStop(.43,'rgba(27,38,58,.17)');gradient.addColorStop(1,'rgba(27,38,58,0)');shctx.fillStyle=gradient;shctx.fillRect(0,0,128,128);
+ const shadowMap=new THREE.CanvasTexture(shadowCanvas),shadow=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.32,(bounds.max.x-bounds.min.x)*1.9),Math.max(.45,(bounds.max.z-bounds.min.z)*1.9)),new THREE.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false,opacity:.85}));shadow.rotation.x=-Math.PI/2;shadow.position.set(sphere.center.x,floorY+.001,sphere.center.z);scene.add(shadow);
+
  let lastW=0,lastH=0;
- const draw=()=>{frame=0;if(disposed||document.hidden||!canvas.isConnected)return;
+ const draw=(time=performance.now())=>{frame=0;if(disposed||document.hidden||!canvas.isConnected)return;
   const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
   if(w!==lastW||h!==lastH){lastW=w;lastH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   const vf=THREE.MathUtils.degToRad(camera.fov/2),hf=Math.atan(Math.tan(vf)*camera.aspect);
-  const distance=Math.max(.2,sphere.radius/Math.sin(Math.min(vf,hf)))*1.12*zoom;
-  camera.position.set(distance*Math.sin(az)*Math.cos(el),distance*Math.sin(el),distance*Math.cos(az)*Math.cos(el)).add(sphere.center);camera.lookAt(sphere.center);renderer.render(scene,camera);
+  if(spinStart){const t=Math.min(1,(time-spinStart)/3200);az=spinAz+t*Math.PI*2;if(t===1)spinStart=0;}
+  const distance=Math.max(.2,sphere.radius/Math.sin(Math.min(vf,hf)))*1.22*zoom;
+  const target=sphere.center.clone();target.y-=H*.055;camera.position.set(distance*Math.sin(az)*Math.cos(el),distance*Math.sin(el),distance*Math.cos(az)*Math.cos(el)).add(target);camera.lookAt(target);renderer.render(scene,camera);if(spinStart)requestDraw();
  };
  const requestDraw=()=>{if(!disposed&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);};
  const visibility=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;}else requestDraw();};
- const start=ev=>{down=[ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);};
+ const start=ev=>{spinStart=0;down=[ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);};
  const move=ev=>{if(!down)return;az+=(ev.clientX-down[0])*.012;el=Math.max(-1.2,Math.min(1.2,el+(ev.clientY-down[1])*.012));down=[ev.clientX,ev.clientY];requestDraw();};
  const stop=()=>down=null;
  const wheel=ev=>{ev.preventDefault();zoom=Math.max(.75,Math.min(2.5,zoom*Math.exp(ev.deltaY*.001)));requestDraw();};
  canvas.addEventListener('pointerdown',start);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('wheel',wheel,{passive:false});
  const resize=new ResizeObserver(requestDraw);resize.observe(canvas);document.addEventListener('visibilitychange',visibility);draw();
- return {getView:()=>({az,el,zoom}),resetView(){az=initialAz;el=.35;zoom=1;requestDraw();},dispose(){
+ return {getView:()=>({az,el,zoom}),resetView(){spinStart=0;az=initialAz;el=.32;zoom=1;requestDraw();},spin(){if(spinStart){spinStart=0;return;}spinAz=az;spinStart=performance.now();requestDraw();},dispose(){
   disposed=true;if(frame)cancelAnimationFrame(frame);resize.disconnect();document.removeEventListener('visibilitychange',visibility);
   canvas.removeEventListener('pointerdown',start);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',stop);canvas.removeEventListener('pointercancel',stop);canvas.removeEventListener('wheel',wheel);
   const geometries=new Set(),materials=new Set(),textures=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [].concat(o.material||[])){materials.add(m);if(m.map)textures.add(m.map);}});
-  for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();bump.dispose();renderer.dispose();
+  for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();bump.dispose();env.dispose();renderer.dispose();
  }};
 
- }catch(err){bump.dispose();renderer.dispose();throw err;}
+ }catch(err){bump.dispose();env.dispose();renderer.dispose();throw err;}
 }
