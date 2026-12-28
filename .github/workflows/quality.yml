@@ -58,6 +58,7 @@ jobs:
           node scripts/guest-demo-browser-qa.mjs
           node scripts/folder-browser-qa.mjs
           node scripts/executive-browser-qa.mjs
+          node scripts/single-login-browser-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

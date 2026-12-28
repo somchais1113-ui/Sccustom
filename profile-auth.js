@@ -77,3 +77,59 @@ export async function signInProfile(clientId){
   }finally{pending=false;}
 }
 
+
+/** Accept the credential from Google's Sign in with Google callback. Claims here
+ * are display-only. The existing Hub auth.me and every privileged API still
+ * verify the signature, audience, expiry, organization and active registry role
+ * server-side before authorizing access. No role is stored in localStorage. */
+export function acceptGoogleIdentityCredential(credential,clientId){
+  if(!tokenExpiry(credential))throw Error('บัญชี Google หมดอายุ กรุณาเข้าสู่ระบบใหม่');
+  let c;try{
+    const payload=credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    c=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload),x=>x.charCodeAt(0))));
+  }catch{throw Error('ข้อมูลบัญชี Google ไม่ถูกต้อง');}
+  if(!clientId||c.aud!==clientId||!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||
+     (c.email_verified!==true&&c.email_verified!=='true')||typeof c.sub!=='string'||!c.sub||
+     typeof c.email!=='string'||!c.email.includes('@'))throw Error('Google ไม่ได้ยืนยันบัญชีนี้');
+  epoch++;clearProfileCredential();clearHubCredential();
+  if(!rememberHubCredential(credential))throw Error('บันทึกเซสชัน Google ไม่สำเร็จ กรุณาเปิดใช้ Session Storage');
+  return rememberProfile({email:c.email.trim().toLowerCase(),name:typeof c.name==='string'?c.name:c.email});
+}
+
+// Google's native button delivers an ID credential (rather than a profile-only
+// access token). Initialize once per document; only the current visible button
+// may accept its response, even if the user changes view or switches to Guest.
+let identitySdk=null,identityMount=null,identityMountCounter=0;
+export async function mountGoogleIdentityButton(container,clientId,onCredential,locale='th'){
+  if(!container)return;
+  const state='sccustom-login-'+ ++identityMountCounter;
+  const mount={container,state,onCredential,clicked:false};
+  identityMount=mount;
+  const active=()=>identityMount===mount&&container.isConnected;
+  let sdk;
+  for(let i=0;i<80;i++){
+    if(!active())return;
+    sdk=globalThis.google?.accounts?.id;if(sdk?.renderButton&&sdk?.initialize)break;
+    await new Promise(r=>setTimeout(r,125));
+  }
+  if(!active())return;
+  if(!sdk?.renderButton||!sdk?.initialize){
+    container.textContent='Google ยังโหลดไม่พร้อม กรุณารีเฟรชหรือปิดตัวบล็อกเฉพาะเว็บนี้';
+    return;
+  }
+  try{
+    if(identitySdk!==sdk){
+      sdk.initialize({client_id:clientId,auto_select:false,ux_mode:'popup',callback:response=>{
+        const current=identityMount;
+        if(!current?.container.isConnected||response?.state!==current.state)return;
+        current.clicked=false;
+        void current.onCredential(response);
+      }});
+      identitySdk=sdk;
+    }
+    container.replaceChildren();
+    sdk.renderButton(container,{type:'standard',theme:'outline',size:'large',text:'signin_with',
+      shape:'rectangular',logo_alignment:'left',locale,width:Math.min(400,Math.max(200,Math.floor(container.clientWidth||320))),
+      state,click_listener:()=>{if(active())mount.clicked=true;}});
+  }catch{if(active())container.textContent='เปิด Google Login ไม่สำเร็จ กรุณารีเฟรชแล้วลองใหม่';}
+}

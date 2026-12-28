@@ -306,3 +306,7 @@ html[data-theme="dark"] .barcode-tools-page .page-hero{background:linear-gradien
 @media(prefers-reduced-motion:no-preference){.entry-motion-brand{animation:entry-brand-reveal .55s .2s cubic-bezier(.22,1,.36,1) both}@keyframes entry-brand-reveal{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}}
 
 .entry-motion-curtain{transform:none;opacity:0;z-index:2147483646!important;background:radial-gradient(ellipse at 48% 45%,#ff5055 0%,#e61931 54%,#bf0d26 100%)!important}
+
+/* Native Google identity button: keep the branded landing proportions and the rest of the UI unchanged. */
+.google-identity-slot{display:flex;justify-content:center;align-items:center;min-height:53px;margin-top:10px;width:100%;font-size:.85rem;color:inherit;text-align:center;overflow:hidden}
+.google-identity-slot>div{max-width:100%}
