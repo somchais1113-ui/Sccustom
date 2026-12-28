@@ -38,11 +38,26 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   const edge=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:32});
   // Caps are covered by independent front/back surface meshes; physical cutouts pass through all meshes.
   const invisible=new THREE.MeshBasicMaterial({visible:false});
+  // At a zero-width hinge, miter the inner board edges to the bisector of the
+  // fold, leaving the exterior/dieline edge unchanged. This prevents two solid
+  // boards overlapping through their full reference thickness.
+  const foldEdges=id==='spine'?[-w/2,w/2]:[id==='front'?-w/2:w/2];
+  const miter=assembly.miter*scale;
+  const miterInner=(geo,extruded=false)=>{
+   if(!miter)return;
+   const pos=geo.attributes.position;
+   for(let i=0;i<pos.count;i++){
+    if(extruded&&Math.abs(pos.getZ(i))>1e-7)continue;
+    const x=pos.getX(i),fold=foldEdges.find(v=>Math.abs(x-v)<1e-7);
+    if(fold!==undefined)pos.setX(i,x-Math.sign(fold)*miter);
+   }
+   pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+  };
   // At a zero-width hinge, fold-facing side walls are internal to the joint.
   // Keeping them at the same plane as the other board creates depth fighting
   // when closed (visible as dotted light seams). Draw only exposed walls.
   if(g.hinge===0&&!isHinge){
-   const foldEdges=id==='spine'?[-w/2,w/2]:[id==='front'?-w/2:w/2],positions=edge.attributes.position;
+   const positions=edge.attributes.position;
    const groups=edge.groups.map(v=>({...v}));edge.clearGroups();
    for(const group of groups){
     if(group.materialIndex===0){edge.addGroup(group.start,group.count,0);continue;}
@@ -55,8 +70,8 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
     if(last!==-1)edge.addGroup(start,group.start+group.count-start,last);
    }
   }
-  mesh.add(new THREE.Mesh(edge,[invisible,base]));
-  const og=new THREE.ShapeGeometry(shape,32),ig=new THREE.ShapeGeometry(shape,32);uvMap(THREE,og,w,H);uvMap(THREE,ig,w,H,true);
+  miterInner(edge,true);mesh.add(new THREE.Mesh(edge,[invisible,base]));
+  const og=new THREE.ShapeGeometry(shape,32),ig=new THREE.ShapeGeometry(shape,32);uvMap(THREE,og,w,H);uvMap(THREE,ig,w,H,true);miterInner(ig);outer.side=THREE.FrontSide;inner.side=THREE.BackSide;
   const om=new THREE.Mesh(og,outer),inn=new THREE.Mesh(ig,inner);om.position.z=depth;inn.position.z=0;mesh.add(om,inn);
   for(const h of holes.filter(h=>h.eyelet!=='plain'&&h.rim>0)){
    const ring=new THREE.TorusGeometry((h.d/2+h.rim*.5)*scale,h.rim*.48*scale,12,64),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});

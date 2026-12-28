@@ -54,7 +54,8 @@ export function folderAssembly(d){
   if(g.hinge>0)parts.push({id:id+'-hinge',w:g.hinge,x:root+hx/2,z:hz/2,rotationY:sign*angle/2,thickness:REFERENCE_HINGE_THICKNESS});
   parts.push({id,w:g[id],x:root+hx+sign*g[id]*Math.cos(angle)/2,z:hz-g[id]*Math.sin(angle)/2,rotationY:sign*angle,thickness:REFERENCE_BOARD_THICKNESS});
  }
- return {height:g.height,width:g.width,open,parts,referenceThickness:true,
+ const miter=g.hinge===0?Math.min(REFERENCE_BOARD_THICKNESS*Math.tan(angle/2),g.spine*.49,g.front*.49,g.back*.49):0;
+ return {height:g.height,width:g.width,open,parts,miter,referenceThickness:true,
   closedClearance:g.spine+2*g.hinge*Math.SQRT1_2-2*REFERENCE_BOARD_THICKNESS};
 }
 export function pocketPath({x=0,y=0,w,h,notches=[]}){

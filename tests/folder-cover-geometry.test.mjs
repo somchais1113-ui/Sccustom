@@ -56,3 +56,16 @@ test('reference thickness collision warning never certifies manufacturing calipe
  assert.ok(folderAssembly(d).closedClearance<0);assert.ok(folderChecks(d).some(x=>x.text.includes('Caliper')));
  assert.ok(folderAssembly(newFolder()).closedClearance>0);
 });
+
+test('zero-hinge reference miter joins inner surfaces without overlapping boards',()=>{
+ for(const open of [0,30,90,150,180]){
+  const a=folderAssembly({...newFolder(),spine:96,hinge:0,open}),sp=a.parts[0],t=sp.thickness;
+  for(const [id,s] of [['front',1],['back',-1]]){
+   const p=a.parts.find(x=>x.id===id),local=-s*(p.w/2-a.miter);
+   const x=p.x+local*Math.cos(p.rotationY)-t*Math.sin(p.rotationY);
+   const z=p.z-local*Math.sin(p.rotationY)-t*Math.cos(p.rotationY);
+   samePoint([x,z],[s*(sp.w/2-a.miter),-t]);
+  }
+ }
+ assert.equal(folderAssembly(newFolder()).miter,0);
+});
