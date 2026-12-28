@@ -1,0 +1,8 @@
+# Phase 02 — Component Engine
+Base: Cover Geometry f72aa70 (PR #121). Layout/CSS unchanged.
+- Canonical component layout uses millimetres, with holes/metal/label/mechanism in physical outside panel-local coordinates, mirrored for the inside. Pocket positions in existing drafts are preserved and reanchored when preceding panels change; no automatic scaling or deletion.
+- Hole defaults fit reference panels including narrow custom spines. Plain hole has no rim; eyelet annulus and through-hole share dimensions. Intersecting holes or out-of-bounds geometry are blocked in review and not triangulated. Invalid requested geometry remains visible on technical review with an explicit warning.
+- One semicircle contour supplies SVG arcs and 3D samples. Weld indicators omit the selected opening; overlap, excessive notch or weld widths are flagged. Disabled inner pockets are retained in the draft without rendering/exporting.
+- Reference metal corners and mechanism share the same mm layout in proof and 3D; they do not contaminate production artwork or die-cut paths. Lever Arch uses a back-panel plate, two loops and a reference lever; other presets use spine-mounted reference rings. Actual supplier profile, materials, thickness, ring action, clearances and mounting holes are not verified.
+- Spine label text, image transforms and opacity use one local renderer in the label editor and assembled outside texture; label is clipped to trim on the assembled spine and invalid oversized labels are excluded.
+- Reference fit warnings are 2D bounding-box/clearance checks, not a full physical collision solver. Invalid technical files are review only, not approved for printing. The 3D pocket, weld and hardware remain reference models pending real component specifications.
