@@ -195,6 +195,8 @@ function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=fa
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){if(isEngraving(job()))return 'Engraving';return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
 let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',verifiedHubOwner=false,roleCheckEpoch=0,roleStatus='idle',roleExpiryTimer=null;
+let roleFlight=null,roleBridge=null,roleBridgeToken='',roleVerifiedAt=0;
+const ROLE_RECENT_MS=15000;
 // The public Google profile is display-only; an Admin must have a valid
 // Central Hub credential and a matching server-confirmed account.
 function adminAccess(){
@@ -209,7 +211,7 @@ function viewAllowed(target){
 }
 const reportAccess=()=>guestDemo()||adminAccess();
 const localCatalogAccess=()=>guestDemo()||adminAccess();
-function resetVerifiedRole(){clearExecutiveReport();clearTimeout(roleExpiryTimer);roleExpiryTimer=null;roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';verifiedHubOwner=false;roleStatus='idle';}
+function resetVerifiedRole(){clearExecutiveReport();clearTimeout(roleExpiryTimer);roleExpiryTimer=null;roleCheckEpoch++;roleFlight=null;roleBridge?.close();roleBridge=null;roleBridgeToken='';roleVerifiedAt=0;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';verifiedHubOwner=false;roleStatus='idle';}
 function settleDeferredAdminView(){
   if(!deferredAdminView)return false;
   const requested=deferredAdminView;deferredAdminView='';
@@ -217,25 +219,44 @@ function settleDeferredAdminView(){
   render();if(view==='reports')void refreshExecutiveReport();return true;
 }
 
-async function verifyHubRole(){
-  const token=restoreHubCredential(), current=++roleCheckEpoch;
+function verifyHubRole({force=false}={}){
+  const token=restoreHubCredential();
   const previous=verifiedHubRole;
-  if(!token){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();return;}
+  if(!token){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();return Promise.resolve();}
+  if(roleFlight?.token===token)return roleFlight.promise;
+  // Opening Profile or refocusing the tab must not restart a fresh/in-flight
+  // verification. This is in-memory display state only, never an API grant.
+  if(!force&&roleStatus==='verified'&&verifiedHubToken===token&&verifiedHubEmail===googleProfile()?.email&&
+     Date.now()-roleVerifiedAt<ROLE_RECENT_MS){settleDeferredAdminView();return Promise.resolve();}
+  if(roleBridgeToken&&roleBridgeToken!==token)resetVerifiedRole();
+  const current=++roleCheckEpoch;
   roleStatus='checking';
-  let client;try{
-    const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
-    client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
-    const actor=await client.request('auth.me',token);
-    if(current===roleCheckEpoch){
-      if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
-        verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;verifiedHubOwner=actor.owner===true;roleStatus='verified';
-        clearTimeout(roleExpiryTimer);
-        const expiry=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;
-        roleExpiryTimer=setTimeout(()=>{if(verifiedHubToken===token){resetVerifiedRole();render();}},Math.max(0,expiry-Date.now()-5000));
-      }else resetVerifiedRole();
-      if(!settleDeferredAdminView()&&(previous!==verifiedHubRole||view==='profile'))render();
-    }
-  }catch(error){if(current===roleCheckEpoch){resetVerifiedRole();roleStatus=['FORBIDDEN','UNAUTHENTICATED'].includes(error?.code)?'denied':'unavailable';if(!settleDeferredAdminView()&&(previous||view==='profile'||view==='home'))render();}}finally{client?.close();}
+  const flight={token,promise:null};
+  roleFlight=flight;
+  flight.promise=(async()=>{
+    try{
+      if(!roleBridge){
+        const {createHubClient}=await import('./hub-client.js?v=20261211-isolated01');
+        if(current!==roleCheckEpoch||token!==restoreHubCredential())return;
+        roleBridge=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});roleBridgeToken=token;
+      }
+      const actor=await roleBridge.request('auth.me',token);
+      if(current===roleCheckEpoch){
+        if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
+          verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;verifiedHubOwner=actor.owner===true;roleStatus='verified';
+          roleVerifiedAt=Date.now();
+          clearTimeout(roleExpiryTimer);
+          const expiry=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;
+          roleExpiryTimer=setTimeout(()=>{if(verifiedHubToken===token){resetVerifiedRole();render();}},Math.max(0,expiry-Date.now()-5000));
+        }else resetVerifiedRole();
+        // A successful early check must not remount Google's landing button
+        // mid-animation. The workspace's first render uses the verified role.
+        if(!settleDeferredAdminView()&&view!=='landing'&&(previous!==verifiedHubRole||view==='profile'))render();
+      }
+    }catch(error){if(current===roleCheckEpoch){resetVerifiedRole();roleStatus=['FORBIDDEN','UNAUTHENTICATED'].includes(error?.code)?'denied':'unavailable';if(!settleDeferredAdminView()&&(previous||view==='profile'||view==='home'))render();}}
+    finally{if(roleFlight===flight)roleFlight=null;}
+  })();
+  return flight.promise;
 }
 function identityButtonMarkup(){return '<div class="google-identity-slot" data-google-identity role="group" aria-label="Google Login"><span role="status">กำลังโหลด Google Login…</span></div>';}
 function currentRoleLabel(){
@@ -252,8 +273,10 @@ async function onGoogleIdentity(response){
     resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);
     queueAnalytics('workspace.open');
     // Role validation always runs for the same credential that opened the workspace.
+    // Overlap Central Hub verification with the existing branded transition.
+    void verifyHubRole();
     if(view==='landing'){await enterWorkspace();notify('เข้าสู่ระบบ Google แล้ว');}else{render();notify('เข้าสู่ระบบ Google แล้ว');}
-    void verifyHubRole();void flushAnalytics();
+    void flushAnalytics();
   }catch(error){notify(error.message,true);}
 }
 function bindIdentityLogin(){
@@ -1564,8 +1587,8 @@ app.addEventListener('click',async ev=>{
     if(action==='entry-home'){if(demoWorkspace)clearExecutiveReport();setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
     if(action==='entry-guest'||action==='entry-guest-demo'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();const next=action==='entry-guest-demo';setEntry(next?'guest-demo':'guest');switchDemoWorkspace(next);await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile()||!restoreHubCredential())return;setEntry('google');switchDemoWorkspace(false);await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
-    if(action==='retry-role'){void verifyHubRole();return;}
+    if(action==='entry-continue'){if(!googleProfile()||!restoreHubCredential())return;setEntry('google');switchDemoWorkspace(false);void verifyHubRole();await enterWorkspace();queueAnalytics('workspace.open');return;}
+    if(action==='retry-role'){void verifyHubRole({force:true});render();return;}
     if(action==='profile-sign-out'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){if(!adminAccess())return;window.location.assign('./admin.html');return;}
     if(action==='go-view'){if(!viewAllowed(btn.dataset.view)){notify('เมนูนี้ไม่อยู่ในสิทธิ์การใช้งาน',true);return;}artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();if(view==='reports')void refreshExecutiveReport();return;}
@@ -2088,7 +2111,7 @@ window.addEventListener?.('sccustom:export-audit',event=>{
   if(!target.analyticsJobKey){getAnalyticsJobKey(target);if(!persist())return;}
   flushWork();recordOperational(target,'artwork.export',{format:audit.format,exportId:audit.auditId});
 });
-window.addEventListener?.('focus',()=>{if(googleProfile()&&restoreHubCredential())void verifyHubRole();else if(verifiedHubRole){resetVerifiedRole();render();}});
+window.addEventListener?.('focus',()=>{if(googleProfile()&&restoreHubCredential()&&rememberedEntry()==='google')void verifyHubRole();else if(verifiedHubRole&&!restoreHubCredential()){resetVerifiedRole();render();}});
 void restoreArtworkFonts().then(()=>{
   if(view==='roster'||(view==='editor'&&step===3&&artworkMode(job())!=='logo'))render();
 }).catch(()=>{});
