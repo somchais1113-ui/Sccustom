@@ -14,18 +14,18 @@ const headers={
  SETTINGS:['key','value','description']
 };
 const clientId='123456-test.apps.googleusercontent.com',profileClient='234567-testprofile.apps.googleusercontent.com';
-const ownerEmail='qa.owner@gmail.com',ordinaryEmail='qa.staff01@dhas.com';
+const ownerEmail='qa.owner@gmail.com',ordinaryEmail='qa.staff01@dhas.com',adminEmail='qa.admin@dhas.com';
 const buNames=['BU DEMO A','BU DEMO B','BU DEMO C','BU DEMO D'];
 const staff=Array.from({length:10},(_,i)=>({email:'qa.staff'+String(i+1).padStart(2,'0')+'@dhas.com',name:'QA User '+String(i+1).padStart(2,'0'),bu:buNames[i<3?0:i<6?1:i<8?2:3],role:i<3?'Sales':'Designer'}));
 const registration=(email,name,role,status='active',dept='')=>[email,name,role,status,'2026-10-01T00:00:00Z','','',dept,'Default','Default','Default',''];
 const brands=['Quantum','Master Art','Elephant','Kioku','Elfen'];
 const allProducts=['DEMO-QTM-001','DEMO-MA-002','DEMO-EL-003','DEMO-KI-004','DEMO-EF-005'];
 
-export function buildRealisticFixture({enabled=true}={}){
+export function buildRealisticFixture({enabled=true,includeAdmin=false}={}){
  let tick=Date.UTC(2026,9,1,2),current=ownerEmail,sequence=0,locked=false,lockBusy=false;
  const date=(v)=>new Date(v).toISOString();
  class MockDate extends Date{constructor(...a){super(...(a.length?a:[tick]));}static now(){return tick;}}
- const rowData={USERS:[registration(ownerEmail,'QA Owner','Admin'),...staff.map(s=>registration(s.email,s.name,s.role,'active','DEMO Design and Sales')),registration('qa.disabled@dhas.com','QA Disabled','Designer','disabled')],JOBS:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[['analytics_bu_by_email',JSON.stringify(Object.fromEntries(staff.map(s=>[s.email,s.bu]))),'Synthetic only']]};
+ const rowData={USERS:[registration(ownerEmail,'QA Owner','Admin'),...(includeAdmin?[registration(adminEmail,'QA Admin','Admin')]:[]),...staff.map(s=>registration(s.email,s.name,s.role,'active','DEMO Design and Sales')),registration('qa.disabled@dhas.com','QA Disabled','Designer','disabled')],JOBS:[],REVISIONS:[],ACTIVITY_LOG:[],EXPORT_LOG:[],SETTINGS:[['analytics_bu_by_email',JSON.stringify(Object.fromEntries(staff.map(s=>[s.email,s.bu]))),'Synthetic only']]};
  const sheets={};
  for(const [name,head] of Object.entries(headers)){
   let maxRows=1000;
@@ -105,5 +105,5 @@ export function buildRealisticFixture({enabled=true}={}){
    }
    for(const brand of brands)assert.equal(report({brand}).data.totals.jobs,oracle.filter(j=>j.brand===brand).length);
  }
- return {summary:summary.data,report,demo:(f={},email=ownerEmail)=>req(email,'analytics.demo',{from:'2026-10-01',to:'2026-12-25',...f}),auth:email=>req(email,'auth.me'),expected,oracle,rowCount:rowData.ACTIVITY_LOG.length,staff,ownerEmail,ordinaryEmail,buNames,dataScope:'SYNTHETIC QA ONLY'};
+ return {summary:summary.data,report,demo:(f={},email=ownerEmail)=>req(email,'analytics.demo',{from:'2026-10-01',to:'2026-12-25',...f}),auth:email=>req(email,'auth.me'),expected,oracle,rowCount:rowData.ACTIVITY_LOG.length,staff,ownerEmail,ordinaryEmail,adminEmail,buNames,dataScope:'SYNTHETIC QA ONLY'};
 }

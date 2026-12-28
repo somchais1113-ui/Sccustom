@@ -1,6 +1,6 @@
 import {guestDemoReport, demoMembersPage, updateDemoMember} from './guest-admin-demo.js?v=20261225-demo01';
 import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv,executiveXlsx} from './executive-dashboard.js?v=guest-admin-demo01';
-import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=analytics-demo-100';
+import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=20261228-single-login01';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261225-guest-admin-demo01';
 import {utilityPage,bindUtility} from './utility-pages.js';
@@ -12,8 +12,8 @@ import {submitTrackerDraft, trackerEndpoint, trackerRecord} from './team-tracker
 import {TEAM_TRACKER_ENDPOINT} from './config/team-tracker.js';
 import {studioStatus} from './studio-status.js';
 import {currentLanguage,changeLanguage,languageDialog,applyUiLanguage} from './i18n.js?v=20261224-dhas-entry';
-import {PROFILE_GOOGLE_CLIENT_ID} from './config/profile-config.js';
-import {googleProfile,signInProfile,signOutProfile,restoreHubCredential,clearHubCredential} from './profile-auth.js?v=analytics-pilot-01';
+import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
+import {googleProfile,signOutProfile,restoreHubCredential,acceptGoogleIdentityCredential,mountGoogleIdentityButton} from './profile-auth.js?v=20261228-single-login01';
 import {CSS_PX_PER_MM,CALIBRATION_MM,calibratePxPerMm,mmToPx,validLength,rulerTicks,displaySignature} from './scale-tools.js';
 import {artworkMode,fontLineSize,layoutFingerprint,printableRows,printableText,profilesFor,roundMm,sizeTextRows,textLineCount,textRows,validPrintArea,penOverlayFrame} from './print-layout.js';
 import {frameSummary, compositionControls, designReviewControls} from './compose-ui.js';
@@ -194,7 +194,7 @@ function notify(message,bad=false){
 function invalidate(){const j=job();if(j.customerApproved){j.customerApproved=false;j.approvedAt=null;j.ackNotes=false;j.approvalLayoutKey=null;j.revision++;j.status='Draft';recordOperational(j,'job.reopened');notify('Artwork เปลี่ยนแปลง: ยกเลิกการอนุมัติและเพิ่ม Revision แล้ว');}}
 function changed(critical=true){if(critical)invalidate();job().modifiedAt=new Date().toISOString();persist();}
 function currentInkNames(v){if(isEngraving(job()))return 'Engraving';return variantInks(job(),v.id).map(id=>ink(id).short).join(' + ');}
-let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',roleCheckEpoch=0;
+let verifiedHubRole='',verifiedHubEmail='',verifiedHubToken='',verifiedHubOwner=false,roleCheckEpoch=0,roleStatus='idle',roleExpiryTimer=null;
 // The public Google profile is display-only; an Admin must have a valid
 // Central Hub credential and a matching server-confirmed account.
 function adminAccess(){
@@ -209,7 +209,7 @@ function viewAllowed(target){
 }
 const reportAccess=()=>guestDemo()||adminAccess();
 const localCatalogAccess=()=>guestDemo()||adminAccess();
-function resetVerifiedRole(){clearExecutiveReport();roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';}
+function resetVerifiedRole(){clearExecutiveReport();clearTimeout(roleExpiryTimer);roleExpiryTimer=null;roleCheckEpoch++;verifiedHubRole='';verifiedHubEmail='';verifiedHubToken='';verifiedHubOwner=false;roleStatus='idle';}
 function settleDeferredAdminView(){
   if(!deferredAdminView)return false;
   const requested=deferredAdminView;deferredAdminView='';
@@ -220,39 +220,65 @@ function settleDeferredAdminView(){
 async function verifyHubRole(){
   const token=restoreHubCredential(), current=++roleCheckEpoch;
   const previous=verifiedHubRole;
-  if(!token){resetVerifiedRole();if(!settleDeferredAdminView()&&previous)render();return;}
+  if(!token){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();return;}
+  roleStatus='checking';
   let client;try{
     const [{HUB_CONFIG},{createHubClient}]=await Promise.all([import('./config/hub-config.js?v=20261211-session01'),import('./hub-client.js?v=20261211-isolated01')]);
     client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl});
     const actor=await client.request('auth.me',token);
     if(current===roleCheckEpoch){
       if(actor?.email===googleProfile()?.email && token===restoreHubCredential()){
-        verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;
+        verifiedHubRole=actor.role;verifiedHubEmail=actor.email;verifiedHubToken=token;verifiedHubOwner=actor.owner===true;roleStatus='verified';
+        clearTimeout(roleExpiryTimer);
+        const expiry=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;
+        roleExpiryTimer=setTimeout(()=>{if(verifiedHubToken===token){resetVerifiedRole();render();}},Math.max(0,expiry-Date.now()-5000));
       }else resetVerifiedRole();
       if(!settleDeferredAdminView()&&(previous!==verifiedHubRole||view==='profile'))render();
     }
-  }catch{if(current===roleCheckEpoch){resetVerifiedRole();if(!settleDeferredAdminView()&&(previous||view==='profile'))render();}}finally{client?.close();}
+  }catch(error){if(current===roleCheckEpoch){resetVerifiedRole();roleStatus=['FORBIDDEN','UNAUTHENTICATED'].includes(error?.code)?'denied':'unavailable';if(!settleDeferredAdminView()&&(previous||view==='profile'||view==='home'))render();}}finally{client?.close();}
+}
+function identityButtonMarkup(){return '<div class="google-identity-slot" data-google-identity role="group" aria-label="Google Login"><span role="status">กำลังโหลด Google Login…</span></div>';}
+function currentRoleLabel(){
+  if(verifiedHubRole&&verifiedHubToken===restoreHubCredential())return verifiedHubOwner?'Owner / Admin':verifiedHubRole;
+  if(roleStatus==='checking')return 'กำลังตรวจสอบสิทธิ์';
+  if(!restoreHubCredential())return 'เข้าสู่ระบบ Google ใหม่';
+  return roleStatus==='denied'?'ผู้ใช้ทั่วไป':roleStatus==='unavailable'?'ตรวจสอบสิทธิ์ไม่ได้':'บัญชี Google';
+}
+async function onGoogleIdentity(response){
+  if(!['landing','profile'].includes(view)||entryMotionBusy)return;
+  try{
+    const account=acceptGoogleIdentityCredential(response?.credential,HUB_CONFIG.googleWebClientId);
+    if(!account)return;
+    resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);
+    queueAnalytics('workspace.open');
+    // Role validation always runs for the same credential that opened the workspace.
+    if(view==='landing'){await enterWorkspace();notify('เข้าสู่ระบบ Google แล้ว');}else{render();notify('เข้าสู่ระบบ Google แล้ว');}
+    void verifyHubRole();void flushAnalytics();
+  }catch(error){notify(error.message,true);}
+}
+function bindIdentityLogin(){
+  const container=app.querySelector?.('[data-google-identity]');
+  if(container)void mountGoogleIdentityButton(container,HUB_CONFIG.googleWebClientId,onGoogleIdentity,currentLanguage());
 }
 function profileNav(){
   const account=guestDemo()?null:googleProfile(), label=guestDemo()?'Guest (Admin-Demo)':account?.name||'โปรไฟล์ / เข้าสู่ระบบ';
   return `<button type="button" class="rail-profile" data-action="go-view" data-view="profile" aria-label="${e(label)}" title="${e(label)}"${view==='profile'?' aria-current="page"':''}>
     <span class="profile-avatar" aria-hidden="true">${account?e(Array.from(account.name)[0]?.toUpperCase()||'G'):icon('user',20)}</span>
-    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?(verifiedHubRole||'บัญชี Google'):(guestDemo()?'Demo only':'ใช้งานแบบ Guest')}</small></span>
+    <span class="profile-nav-text"><b>${e(label)}</b><small>${account?e(currentRoleLabel()):(guestDemo()?'Demo only':'ใช้งานแบบ Guest')}</small></span>
   </button>`;
 }
 function accountPage(){
-  const account=guestDemo()?null:googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
-  if(guestDemo())return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">DEMO ACCOUNT</div><h1>Guest (Admin-Demo)</h1><p>ตัวอย่างหน้าผู้ดูแลระบบ ไม่ใช่สิทธิ์ Admin จริง</p></div><button class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div><section class="panel profile-card"><h2>Demo workspace</h2><p>ข้อมูลจำลองและงานทดลองแยกจากบัญชีจริง ไม่เชื่อม Central Hub หรือ Google Drive</p><button class="primary-btn" data-action="go-view" data-view="admin-demo">เปิด Admin-Demo / สมาชิกตัวอย่าง</button><button class="outline-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบ Google จริง</button></section></main>`;
+  const account=guestDemo()?null:googleProfile();
+  if(guestDemo())return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">DEMO ACCOUNT</div><h1>Guest (Admin-Demo)</h1><p>ตัวอย่างหน้าผู้ดูแลระบบ ไม่ใช่สิทธิ์ Admin จริง</p></div><button class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div><section class="panel profile-card"><h2>Demo workspace</h2><p>ข้อมูลจำลองและงานทดลองแยกจากบัญชีจริง ไม่เชื่อม Central Hub หรือ Google Drive</p><button class="primary-btn" data-action="go-view" data-view="admin-demo">เปิด Admin-Demo / สมาชิกตัวอย่าง</button>${identityButtonMarkup()}</section></main>`;
   return `<main class="content-page profile-page"><div class="page-hero"><div><div class="eyebrow">SCCUSTOM / ACCOUNT</div><h1>โปรไฟล์</h1><p>เลือกเข้าสู่ระบบด้วย Google หรือกลับไปจัดแบบโดยไม่ต้องล็อกอิน</p></div><button type="button" class="outline-btn" data-action="entry-home">กลับหน้าเข้าสู่ระบบ</button></div>
   <section class="panel profile-card" aria-labelledby="profile-account-title"><h2 id="profile-account-title">บัญชี Google</h2>
-  ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`
-  :`<p>ตอนนี้ใช้งานแบบ Guest</p><button type="button" class="primary-btn" data-action="profile-sign-in" ${configured?'':'disabled'}>เข้าสู่ระบบด้วย Google</button>
-  ${configured?'':`<details open><summary>ตั้งค่า Google OAuth Client ID</summary><p>ต้องใช้ Web Client ID ที่อนุญาตให้ใช้กับโดเมน SCCUSTOM</p><label>Google OAuth Client ID <input id="profile-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button type="button" class="outline-btn" data-action="profile-save-client">บันทึก Client ID</button></details>`}`}
-  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${verifiedHubRole?e(verifiedHubRole)+' · ยืนยันจาก Central Hub':'ตรวจสอบบทบาทและจัดการสมาชิกจากทะเบียน Central Hub'}</p>${account?`<button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} ${adminAccess()?'เปิด Admin / จัดการสิทธิ์':'ยืนยันสิทธิ์ผู้ดูแลระบบ (Admin / Owner)'}</button>`:''}</div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบผ่าน Central Hub</p></section></main>`;
+  ${account?`<p class="profile-account"><strong>${e(account.name)}</strong><span>${e(account.email)}</span></p><button type="button" class="outline-btn" data-action="profile-sign-out">ออกจากโปรไฟล์</button>`:`<p>ตอนนี้ใช้งานแบบ Guest</p>`}
+  ${!account||!restoreHubCredential()?identityButtonMarkup():''}
+  <div class="profile-hub"><h3>สิทธิ์การใช้งาน</h3><p>${account?e(currentRoleLabel()):'เข้าสู่ระบบเพื่อให้ Central Hub ตรวจสอบบทบาทอัตโนมัติ'}</p>${adminAccess()?`<button type="button" class="primary-btn" data-action="admin-portal">${icon('shield',18)} เปิด Admin / จัดการสิทธิ์</button>`:account&&restoreHubCredential()&&roleStatus==='unavailable'?'<button type="button" class="outline-btn" data-action="retry-role">ตรวจสอบสิทธิ์อีกครั้ง</button>':''}</div><p class="profile-note">จำบัญชีบนเบราว์เซอร์นี้ · สิทธิ์จริงตรวจสอบอัตโนมัติจาก Central Hub</p></section></main>`;
 }
 function entryPage(){
   const th=currentLanguage()==='th', t=(thai,en)=>th?thai:en;
-  const account=googleProfile(), configured=PROFILE_GOOGLE_CLIENT_ID||getClientId();
+  const account=googleProfile();
   return `<main class="dhas-entry" aria-label="Smart Artwork Studio">
     <header class="dhas-entry-header"><div class="dhas-entry-brand"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720"><div><strong>Smart Artwork Studio</strong><small>DHAS · Creative &amp; Print Production</small></div></div>
       <div class="dhas-entry-preferences"><button type="button" data-action="language-open" aria-haspopup="dialog" aria-expanded="${languageDialogOpen}">${icon('globe',18)} ${e(currentLanguage().toUpperCase())}</button><button type="button" data-action="toggle-theme" aria-label="Switch theme">${icon(visualTheme==='dark'?'sun':'moon',20)}</button></div>
@@ -262,13 +288,12 @@ function entryPage(){
       <h2>Smart Artwork Studio</h2><div class="entry-accent" aria-hidden="true"></div>
       <h1>${t('ยินดีต้อนรับ','Welcome back.')}</h1>
       <p>${t('เข้าสู่ระบบด้วย Google หรือเริ่มใช้งานแบบ Guest','Sign in with Google or continue as a guest.')}</p>
-      ${account?`<div class="entry-account">${icon('user',20)}<div><small>${t('บัญชี Google ที่จดจำ','Remembered Google profile')}</small><b>${e(account.email)}</b></div></div><button type="button" class="entry-google" data-action="entry-continue">${t('เข้าใช้งานต่อ','Continue to workspace')} ${icon('arrow',18)}</button>`:''}
-      <button type="button" class="entry-google" data-action="profile-sign-in" ${configured?'':'disabled'}><span class="entry-google-mark" aria-hidden="true">G</span>${account?t('เลือกบัญชี Google ใหม่','Choose another Google account'):t('เข้าสู่ระบบด้วย Google','Sign in with Google')}</button>
+      ${account?`<div class="entry-account">${icon('user',20)}<div><small>${t('บัญชี Google ที่จดจำ','Remembered Google profile')}</small><b>${e(account.email)}</b></div></div>${restoreHubCredential()?`<button type="button" class="entry-google" data-action="entry-continue">${t('เข้าใช้งานต่อ','Continue to workspace')} ${icon('arrow',18)}</button>`:''}`:''}
+      ${identityButtonMarkup()}
       <button type="button" class="entry-guest" data-action="entry-guest-demo">${icon('user',19)} Guest (Admin-Demo) ${icon('arrow',17)}</button>
       <button type="button" class="entry-capabilities-link" data-action="entry-guest">${t('Guest ปกติ · จัด Artwork','Regular Guest · Artwork tools')}</button>
       <a class="entry-capabilities-link" href="./?view=capabilities" data-action="go-view" data-view="capabilities">${icon('eye',18)} ${t('บริการของเรา','Our services')} ${icon('arrow',17)}</a>
       <small class="entry-note">${t('Admin-Demo แสดงเมนูผู้ดูแลระบบด้วยข้อมูลทดลอง ไม่เปลี่ยนข้อมูลหรือสิทธิ์จริง · Guest ปกติยังใช้ Draft เดิมได้','Admin-Demo previews management using isolated demo data. Regular Guest preserves existing drafts.')}</small>
-      ${configured?'':`<small class="entry-note">${t('ยังไม่ได้ตั้งค่า Google OAuth','Google OAuth is not configured.')}</small>`}
     </div></section>
     <footer class="dhas-entry-footer">DHAS · Smart Artwork Studio</footer>
   </main>`;
@@ -1308,11 +1333,11 @@ function render(){
     if(dock) dock.hidden=true;
     document.documentElement?.classList?.remove?.('workspace-dock-ready');
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
-    applyUiLanguage(app);mountPrivacy(currentLanguage(),view==='landing');if(view==='capabilities')bindCapabilityMotion();return;
+    applyUiLanguage(app);mountPrivacy(currentLanguage(),view==='landing');if(view==='landing')bindIdentityLogin();if(view==='capabilities')bindCapabilityMotion();return;
   }
   app.innerHTML=`${header()}${guestDemo()?'<div class="exec-demo-banner guest-demo-indicator" role="status"><strong>Guest (Admin-Demo)</strong><span>แสดงข้อมูลจำลอง · งานทดลองจัดเก็บแยก · ไม่มีสิทธิ์แก้ไขระบบจริง</span></div>':''}${view==='home'?designToolsPage(currentLanguage(),icon,guestDemo()?'Admin-Demo':googleProfile()?'Google':'Guest'):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='admin-demo'?demoMembersPage():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
-  mountPrivacy(currentLanguage(),false);
+  mountPrivacy(currentLanguage(),false);if(view==='profile')bindIdentityLogin();
   const dock=document.getElementById?.('workspace-dock');
   if(dock&&(folderEditorActive()||['home','qr','image','reports','admin-demo'].includes(view))){dock.hidden=true;document.documentElement?.classList?.remove?.('workspace-dock-ready');}
   else if(dock){
@@ -1539,14 +1564,10 @@ app.addEventListener('click',async ev=>{
     if(action==='entry-home'){if(demoWorkspace)clearExecutiveReport();setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
     if(action==='entry-guest'||action==='entry-guest-demo'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();const next=action==='entry-guest-demo';setEntry(next?'guest-demo':'guest');switchDemoWorkspace(next);await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile())return;setEntry('google');switchDemoWorkspace(false);await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
-    if(action==='profile-sign-in'){
-      btn.disabled=true;
-      try{const account=await signInProfile(PROFILE_GOOGLE_CLIENT_ID||getClientId());if(!account)return;resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);queueAnalytics('workspace.open');if(view==='landing'){await enterWorkspace();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;}}finally{btn.disabled=false;}
-      render();notify('เข้าสู่โปรไฟล์ Google แล้ว');return;
-    }
+    if(action==='entry-continue'){if(!googleProfile()||!restoreHubCredential())return;setEntry('google');switchDemoWorkspace(false);await enterWorkspace();queueAnalytics('workspace.open');void verifyHubRole();return;}
+    if(action==='retry-role'){void verifyHubRole();return;}
     if(action==='profile-sign-out'){resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
-    if(action==='admin-portal'){if(guestDemo()||!googleProfile())return;window.location.assign('./admin.html');return;}
+    if(action==='admin-portal'){if(!adminAccess())return;window.location.assign('./admin.html');return;}
     if(action==='go-view'){if(!viewAllowed(btn.dataset.view)){notify('เมนูนี้ไม่อยู่ในสิทธิ์การใช้งาน',true);return;}artworkPreviewOpen=false;view=btn.dataset.view;render();window.scrollTo?.(0,0);if(view==='profile')void verifyHubRole();if(view==='reports')void refreshExecutiveReport();return;}
     if(action==='open-roster'){
       if(!isEngraving(j))return;

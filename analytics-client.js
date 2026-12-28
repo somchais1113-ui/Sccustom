@@ -2,7 +2,7 @@
 // No customer identity, artwork bytes, text content, keystrokes or tracking cookie.
 import {createHubClient} from './hub-client.js?v=analytics-demo-100';
 import {HUB_CONFIG} from './config/hub-config.js?v=20261211-session01';
-import {googleProfile,restoreHubCredential,restoreProfileCredential} from './profile-auth.js?v=analytics-pilot-01';
+import {googleProfile,restoreHubCredential,restoreProfileCredential} from './profile-auth.js?v=20261228-single-login01';
 import {analyticsAllowed} from './privacy-consent.js?v=analytics-rollout-02';
 const pending=new Map();
 let running=false,timer=null,stopped=false;
@@ -72,9 +72,9 @@ export async function saveReportBU(email,bu){
 
 /** Explicit read-only check of the actual Google profile credential; no token or event returned. */
 export async function checkAnalyticsIdentity(){
-  const profile=googleProfile(),token=restoreProfileCredential();
+  const profile=googleProfile(),hub=restoreHubCredential(),token=hub||restoreProfileCredential();
   if(!profile||!token)throw Error('กรุณาเข้าสู่โปรไฟล์ Google ใหม่ก่อนตรวจสอบ');
   const client=createHubClient({bridgeUrl:HUB_CONFIG.bridgeUrl,timeoutMs:18000});
-  try{return await client.request('analytics.check',token,{credentialType:'profile'});}
+  try{return await client.request('analytics.check',token,{credentialType:hub?'hub':'profile'});}
   finally{client.close();}
 }
