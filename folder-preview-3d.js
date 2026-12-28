@@ -18,7 +18,7 @@ export async function createFolder3D(canvas,d,assets){
   const p=g.panels.find(p=>p.id===id),q=innerG.panels.find(p=>p.id===id),w=p.w*scale;
   const outside=await texture(THREE,d,'outside',assets,p),inside=await texture(THREE,d,'inside',assets,q);
   const surface=id==='spine'?d.surfaces.spine:d.surfaces.outside;
-  const base=new THREE.MeshStandardMaterial({color:0x777477,roughness:.8}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:s.material==='Duraplast'?bump:null,bumpScale:.0006});
+  const base=new THREE.MeshStandardMaterial({color:0x777477,roughness:.8}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:s.material==='Duraplast'?bump:null,bumpScale:s.material==='Duraplast'?.18*scale:0});
   const outer=mat(outside,surface),inner=mat(inside,d.surfaces.inside);
   const shape=new THREE.Shape();shape.moveTo(-w/2,-H/2);shape.lineTo(w/2,-H/2);shape.lineTo(w/2,H/2);shape.lineTo(-w/2,H/2);shape.closePath();
   const holes=d.components.filter(c=>c.type==='hole'&&c.panel===id&&c.x-c.d/2>=0&&c.x+c.d/2<=p.w&&c.y-c.d/2>=0&&c.y+c.d/2<=g.height);
@@ -33,8 +33,9 @@ export async function createFolder3D(canvas,d,assets){
    const ring=new THREE.RingGeometry(h.d/2*scale,(h.d/2+h.rim)*scale,48),m=new THREE.MeshStandardMaterial({color:h.eyelet==='gold'?0xc2a35d:h.eyelet==='black'?0x202020:0xc8cbd0,metalness:.8,roughness:.28,side:THREE.DoubleSide});
    for(const z of [-.0005,depth+.0005]){const item=new THREE.Mesh(ring,m);item.position.set((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,z);mesh.add(item);}
   }
+  if(d.metalEdge&&id!=='spine'){const metal=new THREE.MeshStandardMaterial({color:0xbfc5cc,metalness:.85,roughness:.3});const len=Math.min(15*scale,w/4,H/4),th=1.2*scale;for(const sy of [-1,1]){const sx=id==='front'?1:-1;for(const [ww,hh,xx,yy] of [[len,th,sx*(w-len)/2,sy*(H-th)/2],[th,len,sx*(w-th)/2,sy*(H-len)/2]]){const corner=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,depth+th),metal);corner.position.set(xx,yy,depth/2);mesh.add(corner);}}}
   // Transparent physical pocket plane with circular notch contour (unverified thickness).
-  for(const c of d.components.filter(c=>c.type==='pocket'&&c.panel===id)){
+  for(const c of d.components.filter(c=>c.type==='pocket'&&c.panel===id&&(c.face!=='inside'||d.innerPocketEnabled!==false))){
    const face=c.face,pg=face==='inside'?q:p,flip=face==='inside',x=(c.x-pg.x-pg.w/2)*scale,y=(g.height/2-c.y)*scale;
    const sh=new THREE.Shape(),edges=[['top',c.w,t=>[t,0]],['right',c.h,t=>[c.w,-t]],['bottom',c.w,t=>[c.w-t,-c.h]],['left',c.h,t=>[0,-c.h+t]]];
    sh.moveTo(0,0);
@@ -58,7 +59,7 @@ export async function createFolder3D(canvas,d,assets){
  left.add(back.mesh);back.mesh.position.x=-back.w/2;left.rotation.y=-angle;
  right.add(front.mesh);front.mesh.position.x=front.w/2;right.rotation.y=angle;
  let az=d.angle*Math.PI/180,el=.35,down=null;
- const draw=()=>{const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.set(2.1*Math.sin(az)*Math.cos(el),2.1*Math.sin(el),2.1*Math.cos(az)*Math.cos(el));camera.lookAt(0,0,0);renderer.render(scene,camera);};
+ const draw=()=>{const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();group.updateMatrixWorld(true);const sphere=new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());const vf=THREE.MathUtils.degToRad(camera.fov/2),hf=Math.atan(Math.tan(vf)*camera.aspect),distance=Math.max(.2,sphere.radius/Math.sin(Math.min(vf,hf)))*1.12;camera.position.set(distance*Math.sin(az)*Math.cos(el),distance*Math.sin(el),distance*Math.cos(az)*Math.cos(el)).add(sphere.center);camera.lookAt(sphere.center);renderer.render(scene,camera);};
  const start=ev=>{down=[ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);};const move=ev=>{if(!down)return;az+=(ev.clientX-down[0])*.012;el=Math.max(-1.2,Math.min(1.2,el+(ev.clientY-down[1])*.012));down=[ev.clientX,ev.clientY];draw();};const stop=()=>down=null;
  canvas.addEventListener('pointerdown',start);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);const resize=new ResizeObserver(draw);resize.observe(canvas);draw();
  return {dispose(){resize.disconnect();canvas.removeEventListener('pointerdown',start);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',stop);canvas.removeEventListener('pointercancel',stop);scene.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){m.map?.dispose();m.dispose();}});bump.dispose();renderer.dispose();}};

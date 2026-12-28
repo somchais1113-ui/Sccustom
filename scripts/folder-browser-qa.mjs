@@ -14,6 +14,8 @@ try{
  await page.locator('#production-method').selectOption('Folder');
  await page.locator('[data-folder-workspace]').waitFor();
  const action=(k,v)=>page.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();
+ await action('step','1').click();await action('template','custom').click();await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ await action('step','2').click();await action('material-card','Duraplast').click();await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
  await action('step','3').click();await action('tool','Pocket').click();await action('add-pocket').click();
  await page.locator('[data-folder-field="obj.w"]').fill('95');await page.locator('[data-folder-field="obj.w"]').press('Tab');
  assert.equal(await page.locator('[data-folder-field="notch.0.d"]').inputValue(),'25');
@@ -22,7 +24,8 @@ try{
  await action('tool','Upload Artwork').click();
  const original=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="485mm" height="310mm" viewBox="0 0 485 310"><rect width="485" height="310" fill="#134d88"/><path d="M1 2L400 300" stroke="#ed9" stroke-width="3"/></svg>');
  await page.locator('[data-folder-file]').setInputFiles({name:'test.svg',mimeType:'image/svg+xml',buffer:original});
- await page.getByText('Original saved').waitFor();
+ await page.getByText('Original saved',{exact:false}).waitFor();
+ await page.locator('[data-folder-field="obj.opacity"]').fill('75');await page.locator('[data-folder-field="obj.opacity"]').press('Tab');await action('zoom','25').click();await action('zoom-reset').click();
  await action('placement','fill').click();await page.locator('[data-folder-canvas] svg image').waitFor();
  const [orig]=await Promise.all([page.waitForEvent('download'),action('original').click()]);
  await mkdir('folder-qa',{recursive:true});await orig.saveAs('folder-qa/original.svg');assert.deepEqual(await readFile('folder-qa/original.svg'),original);
@@ -33,6 +36,8 @@ try{
   assert.ok(sizes.scroll<=sizes.viewport+2,JSON.stringify(sizes));assert.ok(sizes.canvas>100,JSON.stringify(sizes));
   await page.screenshot({path:'folder-qa/viewport-'+width+'.png',fullPage:true});
  }
+ await page.setViewportSize({width:1440,height:950});await action('tool','Upload Artwork').click();await page.screenshot({path:'folder-qa/artwork-properties.png',fullPage:true});
+ for(const step of ['1','2','4']){await action('step',step).click();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
  await action('step','4').click();const [zip]=await Promise.all([page.waitForEvent('download'),action('package').click()]);await zip.saveAs('folder-qa/prepress.zip');
  const zipBytes=await readFile('folder-qa/prepress.zip');assert.ok(zipBytes.includes(original));assert.ok(zipBytes.includes(Buffer.from('NOT PRESS READY')));
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-folder-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
