@@ -1,4 +1,4 @@
-import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES,folderComponents,componentFaceRect,pocketWelds} from './folder-geometry.js?v=folder-component-engine-v1';
+import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES,folderComponents,componentFaceRect,pocketWelds,spineLabelTextLayout} from './folder-geometry.js?v=folder-component-engine-v1';
 import {getFolderAsset,dataURL} from './folder-assets.js';
 import {zipFile} from './exporter.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -17,7 +17,8 @@ export function folderSvg(d,face,assets={},mode='editor',showDimensions=false){
  const frame=dimensions?.frame||(proof?{x:0,y:0,w:width,h:height}:b), mat=d.surfaces[face==='inside'?'inside':'outside'];
  const model=folderComponents(d);
  const artwork=f=>d.art[f].filter(a=>!a.hidden).map(a=>assets[a.assetId]?`<image href="${e(assets[a.assetId])}" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" preserveAspectRatio="none" opacity="${(a.opacity??100)/100}" transform="rotate(${a.rotation} ${a.x+a.w/2} ${a.y+a.h/2})" data-folder-object="${e(a.id)}"/>`:'').join('');
- const labelArt=()=>artwork('label')+(d.text.label?`<text x="${d.label.w/2}" y="${d.label.h*.27}" fill="#111" font-family="sans-serif" font-size="${Math.min(8,d.label.w*.2)}" text-anchor="middle">${e(d.text.label)}</text>`:'');
+ const lt=spineLabelTextLayout(d.label,d.text.label);
+ const labelArt=()=>artwork('label')+(d.text.label?`<text x="0" y="0" transform="translate(${lt.x} ${lt.y}) rotate(${lt.rotation})" fill="#111" font-family="sans-serif" font-size="${lt.fontSize}" dominant-baseline="central" text-anchor="middle">${e(d.text.label)}</text>`:'');
  const artNodes=label?labelArt():artwork(face);
  const holes=label?[]:model.holes.map(c=>({...c,...holePosition(g,c,face)}));
  const pockets=label?[]:model.pockets.filter(c=>c.face===face);

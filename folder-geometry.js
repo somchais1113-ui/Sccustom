@@ -145,6 +145,12 @@ export function folderComponents(d){
  if(label.enabled&&holes.some(h=>h.panel==='spine'&&boxOverlap({x:h.x-h.r,y:h.y-h.r,w:h.r*2,h:h.r*2},label)))issue('ป้ายสันอาจทับรูเจาะ','warn');
  return {holes,pockets,edges,mechanism,label,issues};
 }
+// Portrait spine labels read along their long axis; keep the same text layout
+// in editor, proof and assembled surface. Dimensions remain mm.
+export function spineLabelTextLayout(label,text){
+ const vertical=label.h>label.w*2,advance=vertical?label.h:label.w,cross=vertical?label.w:label.h;
+ return {x:label.w/2,y:label.h/2,rotation:vertical?-90:0,fontSize:round(Math.min(8,cross*.65,advance*.86/Math.max(1,Array.from(String(text||'')).length)))};
+}
 export function componentFaceRect(g,part,face){const p=g.panels.find(p=>p.id===part.panel);return {...part,x:p.x+(face==='inside'?p.w-part.x-part.w:part.x)};}
 export function artworkBox(asset,bounds,mode){
  const ratio=asset.width/asset.height,s=mode==='fill'?Math.max(bounds.w/asset.width,bounds.h/asset.height):Math.min(bounds.w/asset.width,bounds.h/asset.height);

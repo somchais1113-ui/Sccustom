@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FOLDER_MASTERS,newFolder,cleanFolderDraft,folderGeometry,folderComponents,folderChecks,folderAssembly,newFolderHole,newFolderPocket,moveFolderComponentPanel,setFolderDimension,selectFolderMaster,pocketContour,pocketPath,pocketPoints,pocketWelds,holeOuterRadius,holePosition,componentFaceRect} from '../folder-geometry.js';
+import {FOLDER_MASTERS,newFolder,cleanFolderDraft,folderGeometry,folderComponents,folderChecks,folderAssembly,newFolderHole,newFolderPocket,moveFolderComponentPanel,setFolderDimension,selectFolderMaster,pocketContour,pocketPath,pocketPoints,pocketWelds,holeOuterRadius,holePosition,componentFaceRect,spineLabelTextLayout} from '../folder-geometry.js';
 import {folderSvg} from '../folder-export.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.001,`${a} != ${b}`);
 test('all three reference masters get valid holes, pockets and dimension-driven hardware',()=>{
@@ -52,4 +52,9 @@ test('spine label text, artwork rotation, opacity and clipping appear identicall
 test('legacy draft components survive sanitization and hardware switches',()=>{
  const d=newFolder();d.components.push(newFolderHole(d,'h'),newFolderPocket(d,'inside','p'));d.mechanism=true;d.metalEdge=true;d.innerPocketEnabled=false;d.label.enabled=true;
  const clean=cleanFolderDraft(JSON.parse(JSON.stringify(d)));assert.equal(clean.components.length,2);assert.equal(clean.innerPocketEnabled,false);assert.equal(folderComponents(clean).pockets.length,0);assert.ok(clean.mechanism&&clean.metalEdge&&clean.label.enabled);
+});
+
+test('portrait spine text runs along long axis and wide label text fits horizontally',()=>{
+ const long='REFERENCE 2026',portrait=spineLabelTextLayout({w:15,h:150},long),wide=spineLabelTextLayout({w:100,h:20},long);
+ assert.equal(portrait.rotation,-90);assert.equal(wide.rotation,0);assert.ok(portrait.fontSize*long.length<=150);assert.ok(wide.fontSize*long.length<=100);
 });

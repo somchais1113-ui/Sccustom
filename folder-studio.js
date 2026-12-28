@@ -22,8 +22,8 @@ export function initFolder(root,job,persist,icon){
  if(!root)return;
  const d=job.folderArtwork=cleanFolderDraft(job.folderArtwork||newFolder());
  const content=root.querySelector('[data-folder-content]'),status=root.querySelector('[data-folder-status]');
- let active=true,renderId=0,three=null,drag=null,materialTarget=null,zoom=100,cameraView=null,advancedOpen=false,cameraDetailsOpen=false,materialDetailsOpen=false,moreMaterialsOpen=false;
- cleanup=()=>{active=false;three?.dispose?.();};
+ let active=true,renderId=0,three=null,drag=null,materialTarget=null,zoom=100,cameraView=null,advancedOpen=false,cameraDetailsOpen=false,materialDetailsOpen=false,moreMaterialsOpen=false,labelFit=null;
+ cleanup=()=>{active=false;labelFit?.disconnect();three?.dispose?.();};
  const save=(critical=true)=>{if(critical){job.customerApproved=false;job.ackNotes=false;job.modifiedAt=new Date().toISOString();}if(!persist())status.textContent=tr('บันทึกไม่สำเร็จ กรุณาสำรอง ZIP','Save failed; export a ZIP backup');};
  const face=()=>d.face==='3d'?'outside':d.face;
  const surface=()=>materialTarget||(d.face==='label'?'spine':d.face==='inside'?'inside':'outside');
@@ -57,7 +57,7 @@ export function initFolder(root,job,persist,icon){
   return `<h3>Dimension & Bleed</h3>${check('Show guides','guides',d.guides)}${field('Outside bleed mm','bleed',d.bleed,{max:30})}${field('Outside wrap mm','wrap',d.wrap,{max:100})}${field('Inside bleed mm','innerBleed',d.innerBleed,{max:30})}${field('Inside wrap mm','innerWrap',d.innerWrap,{max:100})}<p>Artwork: ${g.artWidth} × ${g.artHeight} mm</p>`;
  }
  async function paint(){
-  const token=++renderId;if(three?.getView)cameraView=three.getView();three?.dispose?.();three=null;
+  const token=++renderId;labelFit?.disconnect();labelFit=null;if(three?.getView)cameraView=three.getView();three?.dispose?.();three=null;
   const assets={};for(const f of SURFACES)for(const a of d.art[f]){try{if(!cache.has(a.assetId)){const v=await getFolderAsset(a.assetId);if(v?.preview)cache.set(a.assetId,await dataURL(v.preview));}if(cache.has(a.assetId))assets[a.assetId]=cache.get(a.assetId);}catch{}}
   if(!active||token!==renderId)return;
   const thumb=content.querySelector('[data-folder-thumb]'),item=d.art[face()].find(x=>x.id===d.selected)||d.art[face()].at(-1);if(thumb&&item&&assets[item.assetId]){thumb.src=assets[item.assetId];thumb.hidden=false;}
@@ -65,7 +65,15 @@ export function initFolder(root,job,persist,icon){
   if(d.face==='3d'){stage.innerHTML='<canvas data-folder-3d aria-label="Interactive 3D folder"></canvas><p>Loading 3D renderer…</p>';try{const instance=await createFolder3D(stage.querySelector('canvas'),structuredClone(d),assets,cameraView);if(!active||token!==renderId){instance.dispose();return;}three=instance;stage.querySelector('p').textContent='ลากเพื่อหมุน · Scroll เพื่อซูม · Reference geometry';}catch(err){if(active&&token===renderId)stage.querySelector('p').textContent='3D unavailable: '+err.message;}return;}
   stage.innerHTML=folderSvg(d,face(),assets,d.step===4?'proof':'editor',true);
   const missing=d.art[face()].filter(a=>!assets[a.assetId]);if(missing.length)msg('Original asset missing — re-upload: '+missing.map(a=>a.name).join(', '));
-  const svg=stage.querySelector('svg'),obj=selected();if(svg){svg.style.width=zoom+'%';svg.style.maxWidth='none';svg.style.flexShrink='0';}if(obj&&svg&&d.step===3&&obj.type!=='hole'&&Number.isFinite(obj.w)&&!obj.hidden){const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x:obj.x,y:obj.y,width:obj.w,height:obj.h,fill:'none',stroke:'#3285ed','stroke-width':1,'pointer-events':'none'}))rect.setAttribute(k,v);svg.append(rect);
+  const svg=stage.querySelector('svg'),obj=selected();if(svg){
+   svg.style.maxWidth='none';svg.style.flexShrink='0';
+   if(face()==='label'){
+    const fit=()=>{if(!active||!svg.isConnected)return;const style=getComputedStyle(stage),view=svg.viewBox.baseVal;
+     const w=Math.max(1,stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)),h=Math.max(1,stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom));
+     svg.style.width=Math.min(w,h*view.width/view.height)*zoom/100+'px';};
+    fit();labelFit=new ResizeObserver(fit);labelFit.observe(stage);
+   }else svg.style.width=zoom+'%';
+  }if(obj&&svg&&d.step===3&&obj.type!=='hole'&&Number.isFinite(obj.w)&&!obj.hidden){const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x:obj.x,y:obj.y,width:obj.w,height:obj.h,fill:'none',stroke:'#3285ed','stroke-width':1,'pointer-events':'none'}))rect.setAttribute(k,v);svg.append(rect);
    const handle=(x,y,kind,index)=>{const h=document.createElementNS('http://www.w3.org/2000/svg','circle');for(const [k,v] of Object.entries({cx:x,cy:y,r:2.4,fill:kind==='resize'?'#28b2e7':'#ffb348',stroke:'#fff','stroke-width':.5,'data-folder-handle':kind,'data-index':index,'data-folder-object':obj.id}))h.setAttribute(k,v);svg.append(h);};
 
    for(const [x,y,edge] of [[obj.x,obj.y,'nw'],[obj.x+obj.w,obj.y,'ne'],[obj.x,obj.y+obj.h,'sw'],[obj.x+obj.w,obj.y+obj.h,'se'],[obj.x+obj.w/2,obj.y,'n'],[obj.x+obj.w/2,obj.y+obj.h,'s'],[obj.x,obj.y+obj.h/2,'w'],[obj.x+obj.w,obj.y+obj.h/2,'e']]){const h=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [k,v] of Object.entries({x:x-2.4,y:y-2.4,width:4.8,height:4.8,fill:'#fff',stroke:'#3285ed','stroke-width':.6,'data-folder-handle':'resize-'+edge,'data-folder-object':obj.id,style:'cursor:'+edge+'-resize'}))h.setAttribute(k,v);svg.append(h);}

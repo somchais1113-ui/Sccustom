@@ -150,6 +150,9 @@ try{
  await ref.screenshot({path:'folder-qa/component-inside-2d.png'});
  await rc('step','3');await rc('tool','Spine Label');await ref.locator('[data-folder-field="label.enabled"]').check();
  await ref.locator('[data-folder-field="labelText"]').fill('REFERENCE 2026');await ref.locator('[data-folder-field="labelText"]').press('Tab');
+ const labelFit=await ref.locator('[data-folder-canvas] svg').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return {h:a.height,bh:b.height,top:a.top,btop:b.top,bottom:a.bottom,bbottom:b.bottom};});
+ assert.ok(labelFit.h<=labelFit.bh+1&&labelFit.top>=labelFit.btop-1&&labelFit.bottom<=labelFit.bbottom+1,JSON.stringify(labelFit));
+ assert.match(await ref.locator('[data-folder-canvas] svg').innerHTML(),/rotate\(-90\)/);
  await ref.screenshot({path:'folder-qa/component-label-2d.png'});
  await rc('face','outside');await component('spine-label').waitFor();assert.match(await component('spine-label').textContent(),/REFERENCE 2026/);
  await ref.screenshot({path:'folder-qa/component-outside-2d.png'});
