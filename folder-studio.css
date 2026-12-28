@@ -53,3 +53,49 @@ html[data-theme=dark] .folder-workspace{color:#e7eaf1;--folder-panel:#242831;--f
 body:has(.folder-workspace) #dhas-privacy{position:relative!important;inset:auto!important;transform:none!important;margin:12px 20px 24px;z-index:auto!important;max-width:calc(100% - 40px)}
 .folder-workspace .folder-footer{padding-right:10px}.folder-layout:not([data-step="3"]) .folder-canvas>canvas{height:clamp(300px,48vh,560px)}
 @media(max-width:480px){.folder-layout:not([data-step="3"]) .folder-canvas>canvas{height:260px}.folder-workspace{padding-bottom:24px}.folder-layout[data-step="3"] .folder-tools{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Cycle 02.3 integration — dedicated Product & Size workspace, existing app rail unchanged. */
+.folder-workspace[data-folder-step="1"]{padding:0;max-width:none;margin:0;background:var(--folder-panel);min-height:100dvh;display:flex;flex-direction:column}
+.folder-workspace[data-folder-step="1"]>[data-folder-content]{display:flex;flex-direction:column;flex:1;min-height:0}
+.folder-workspace[data-folder-step="1"]>.folder-status:empty{display:none}
+.folder-workspace[data-folder-step="1"] .folder-heading{min-height:76px;margin:0;padding:12px 22px;border-bottom:1px solid var(--folder-border)}
+.folder-workspace[data-folder-step="1"] .folder-heading h1{font-size:23px}
+.folder-workspace .folder-steps button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+.folder-step-number{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;background:var(--folder-stage);color:var(--folder-muted);font-size:11px;font-weight:700}
+.folder-steps button[aria-current="step"] .folder-step-number{background:var(--folder-accent);color:#fff}
+.folder-workspace[data-folder-step="1"] .folder-steps{height:54px;flex:none;margin:0;padding:0 18px;gap:0;border-bottom:1px solid var(--folder-border)}
+.folder-workspace[data-folder-step="1"] .folder-steps button{border:0;border-radius:0;background:transparent;color:var(--folder-muted);font-size:13px;font-weight:600;padding:6px}
+.folder-workspace[data-folder-step="1"] .folder-steps button[aria-current="step"]{border-bottom:3px solid var(--folder-accent);color:inherit}
+.folder-workspace .folder-product-layout[data-step="1"]{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,26%,350px);gap:0;align-items:stretch;min-height:0;flex:1}
+.folder-product-layout .folder-product-stage{display:flex;flex-direction:column;min-height:0;min-width:0;border:0;border-radius:0;padding:16px 20px;background:linear-gradient(150deg,var(--folder-panel),var(--folder-stage))}
+.folder-product-layout .folder-product-stage>.folder-views{display:flex;align-self:center;flex-wrap:wrap;justify-content:center;width:max-content;max-width:100%;margin:0 auto 8px;background:var(--folder-panel);border-color:var(--folder-border);z-index:1}
+.folder-product-layout .folder-product-stage>.folder-views button{border:0;padding:8px 13px;min-height:34px;white-space:nowrap}
+.folder-product-dimensions{font-size:11px;text-align:center;color:var(--folder-muted);font-variant-numeric:tabular-nums;padding:4px}
+.folder-product-layout .folder-product-canvas{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:360px;aspect-ratio:auto;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden;touch-action:auto}
+.folder-product-layout[data-step="1"] .folder-product-canvas>canvas{width:100%;height:clamp(360px,calc(100dvh - 320px),720px);display:block;touch-action:none}
+.folder-product-layout .folder-product-canvas>svg{width:100%;max-height:clamp(350px,60vh,650px)}
+.folder-product-canvas>p{font-size:11px;color:var(--folder-muted);margin:0 0 8px;text-align:center}
+.folder-product-layout .folder-product-actions{margin-top:auto;padding:8px 0 0;gap:8px;align-items:center;justify-content:space-between}
+.folder-product-actions button{background:var(--folder-panel);font-size:12px}
+.folder-camera-actions{display:flex;gap:6px;flex-wrap:wrap}
+.folder-camera-details{font-size:11px;color:var(--folder-muted);padding:8px 0 0}
+.folder-camera-details summary{cursor:pointer;text-align:right}
+.folder-camera-details .folder-fields{max-width:260px;margin:8px 0 0 auto}
+.folder-product-panel{min-width:0;display:flex;flex-direction:column;align-self:stretch;min-height:0;border-left:1px solid var(--folder-border);background:var(--folder-panel)}
+.folder-product-panel>.folder-properties{flex:1;display:flex;flex-direction:column;gap:12px;border:0;border-radius:0;padding:22px 18px 16px;max-height:calc(100dvh - 210px);overflow:auto}
+.folder-product-panel .folder-template-library{gap:10px}
+.folder-product-panel .folder-template-library .folder-template-card{position:relative;min-height:87px;padding:10px;gap:10px}
+.folder-product-panel .folder-template-card svg{width:64px;height:64px;flex-basis:64px}
+.folder-product-panel .folder-template-copy{flex:1}
+.folder-card-check{flex:0 0 18px;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font-size:12px}
+.folder-template-card[aria-pressed=true] .folder-card-check{background:var(--folder-accent);color:#fff}
+.folder-product-panel .folder-spec-summary,.folder-product-panel .folder-custom-size,.folder-product-panel .folder-advanced{margin:0;border-color:var(--folder-border)}
+.folder-product-panel .folder-advanced[open]{display:grid;gap:8px}
+.folder-product-next{display:flex;justify-content:flex-end;align-items:center;min-height:72px;padding:12px 18px;border-top:1px solid var(--folder-border);background:var(--folder-panel)}
+.folder-product-next button{background:var(--folder-accent);color:#fff;border-color:var(--folder-accent);font-weight:650;min-width:140px}
+html[data-theme=dark] .folder-product-panel .folder-template-card[aria-pressed=true],html[data-theme=dark] .folder-product-layout .folder-views button[aria-pressed=true]{color:#f9dbe0;background:#502632}
+@media(max-width:1050px){.folder-workspace .folder-product-layout[data-step="1"]{grid-template-columns:minmax(0,1fr) minmax(250px,32%)}.folder-product-layout .folder-product-stage{padding:12px}.folder-product-panel>.folder-properties{padding:16px 12px}}
+@media(max-width:780px){.folder-workspace[data-folder-step="1"] .folder-heading{min-height:76px;padding:12px;gap:8px}.folder-workspace[data-folder-step="1"] .folder-heading h1{font-size:20px}.folder-workspace[data-folder-step="1"] .folder-steps{height:auto;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px}.folder-workspace .folder-product-layout[data-step="1"]{grid-template-columns:minmax(0,1fr);min-height:0}.folder-product-panel{border-left:0;border-top:1px solid var(--folder-border)}.folder-product-panel>.folder-properties{max-height:none;overflow:visible}.folder-product-layout .folder-product-canvas{min-height:270px}.folder-product-layout[data-step="1"] .folder-product-canvas>canvas{height:clamp(270px,52vh,450px)}.folder-product-layout .folder-product-stage>.folder-views button{font-size:11px;padding:6px 8px}.folder-product-next{min-height:62px}.folder-product-actions{justify-content:flex-start}}
+/* The app's existing fixed mobile navigation occupies the bottom 64px.
+   Keep product controls above the fold on phone widths instead of under it. */
+@media(max-width:480px){.folder-product-layout[data-step="1"] .folder-product-canvas>canvas{height:clamp(240px,30vh,315px)}.folder-product-layout .folder-product-canvas{min-height:250px}.folder-product-stage button,.folder-product-panel button,.folder-product-panel input{scroll-margin-bottom:88px}}

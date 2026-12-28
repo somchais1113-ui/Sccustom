@@ -36,3 +36,10 @@ test('import sanitizes malicious and invalid state; app uses isolated folder mod
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');assert.match(app,/value:'Folder'/);assert.match(app,/if\(folderEditorActive\(\)\)return folderWorkspace/);
  assert.match(folderWorkspace({},()=>'', '<select></select>'),/data-folder-workspace/);
 });
+
+test('V09 production presets and recovered fields survive cleaning and export',()=>{
+ const d=cleanFolderDraft({...newFolder(),innerPocketEnabled:false,metalEdge:true,art:{outside:[{id:'a',assetId:'a'.repeat(64),name:'art.svg',format:'svg',width:10,height:10,w:10,h:10,opacity:75}]}});
+ assert.equal(d.innerPocketEnabled,false);assert.equal(d.metalEdge,true);assert.equal(d.art.outside[0].opacity,75);
+ assert.match(folderSvg(d,'outside',{['a'.repeat(64)]:'data:image/svg+xml;base64,PHN2Zy8+'},'proof'),/opacity="0.75"/);
+ assert.equal(folderGeometry({...d,front:277,back:277,spine:96,hinge:0}).width,650);
+});
