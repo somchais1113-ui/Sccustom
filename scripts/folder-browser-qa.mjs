@@ -14,11 +14,13 @@ try{
  await page.locator('#production-method').selectOption('Folder');
  await page.locator('[data-folder-workspace]').waitFor();
  const action=(k,v)=>page.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();
+ const reveal=async loc=>{await loc.evaluate(el=>{for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});return loc;};
+ const click=async(k,v)=>{const loc=action(k,v);await reveal(loc);await loc.click();};
  const wait3D=()=>page.locator('[data-folder-canvas] p').filter({hasText:'Reference geometry'}).waitFor({timeout:45000});
  await mkdir('folder-qa',{recursive:true});
  await wait3D();
  for(const [id,width] of [['portfolio-19',485],['binder-35',540],['arch-96',650]]){
-  await action('template',id).click();
+  await click('template',id);
   assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),new RegExp('Board '+width+' ×'));
  }
  await wait3D();
@@ -27,8 +29,9 @@ try{
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);
  await page.mouse.down();await page.mouse.move(box.x+box.width*.5+70,box.y+box.height*.5+35,{steps:12});await page.mouse.up();
  await page.waitForFunction(before=>document.querySelector('[data-folder-3d]').toDataURL('image/png')!==before,image0);
- await action('camera-reset').click();
+ await click('camera-reset');
  await page.waitForFunction(before=>document.querySelector('[data-folder-3d]').toDataURL('image/png')===before,image0);
+ await page.locator('.folder-camera-details').evaluate(el=>el.open=false);
  await page.screenshot({path:'folder-qa/product-step1-lever.png',fullPage:true});
  for(const width of [1440,1024,768,375]){
   await page.setViewportSize({width,height:950});
@@ -41,39 +44,79 @@ try{
   await page.screenshot({path:'folder-qa/product-step1-'+width+'.png',fullPage:true});
  }
  await page.setViewportSize({width:1440,height:950});
- await action('face','outside').click();await page.locator('[data-folder-canvas] svg').waitFor();
- const [cut]=await Promise.all([page.waitForEvent('download'),action('cut').click()]);
+ await click('face','outside');await page.locator('[data-folder-canvas] svg').waitFor();
+ const [cut]=await Promise.all([page.waitForEvent('download'),click('cut')]);
  await cut.saveAs('folder-qa/step1-dieline.svg');
  assert.match(await readFile('folder-qa/step1-dieline.svg','utf8'),/width="686mm"/);
- await action('template','portfolio-19').click();
- await action('step','1').click();await action('template','custom').click();await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
- await action('step','2').click();await action('material-card','Duraplast').click();await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await action('inner-pocket').click();assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
- await action('step','3').click();await action('tool','Pocket').click();await action('add-pocket').click();
+ await click('template','portfolio-19');
+ await click('step','1');await click('template','custom');await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ await click('step','2');await click('material-card','Duraplast');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
+ await click('step','3');await click('tool','Pocket');await click('add-pocket');
  await page.locator('[data-folder-field="obj.w"]').fill('95');await page.locator('[data-folder-field="obj.w"]').press('Tab');
  assert.equal(await page.locator('[data-folder-field="notch.0.d"]').inputValue(),'25');
- await action('tool','Hole & Eyelet').click();await action('add-hole').click();await action('tool','Material').click();await action('colour','#a32338').click();
- await action('face','inside').click();await action('colour','#ded9ce').click();await action('face','outside').click();
- await action('tool','Upload Artwork').click();
+ await click('tool','Hole & Eyelet');await click('add-hole');await click('tool','Material');await click('colour','#a32338');
+ await click('face','inside');await click('colour','#ded9ce');await click('face','outside');
+ await click('tool','Upload Artwork');
  const original=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="485mm" height="310mm" viewBox="0 0 485 310"><rect width="485" height="310" fill="#134d88"/><path d="M1 2L400 300" stroke="#ed9" stroke-width="3"/></svg>');
  await page.locator('[data-folder-file]').setInputFiles({name:'test.svg',mimeType:'image/svg+xml',buffer:original});
  await page.getByText('Original saved',{exact:false}).waitFor();
- await page.locator('[data-folder-field="obj.opacity"]').fill('75');await page.locator('[data-folder-field="obj.opacity"]').press('Tab');await action('zoom','25').click();await action('zoom-reset').click();
- await action('placement','fill').click();await page.locator('[data-folder-canvas] svg image').waitFor();
- const [orig]=await Promise.all([page.waitForEvent('download'),action('original').click()]);
+ await page.locator('input[type=number][data-folder-field="obj.opacity"]').fill('75');await page.locator('input[type=number][data-folder-field="obj.opacity"]').press('Tab');await click('zoom','25');await click('zoom-reset');
+ await click('placement','fill');await page.locator('[data-folder-canvas] svg image').waitFor();
+ const [orig]=await Promise.all([page.waitForEvent('download'),click('original')]);
  await mkdir('folder-qa',{recursive:true});await orig.saveAs('folder-qa/original.svg');assert.deepEqual(await readFile('folder-qa/original.svg'),original);
- await action('tool','Material').click();
+ await click('tool','Material');
  for(const width of [1440,1024,768,375]){
   await page.setViewportSize({width,height:950});
   const sizes=await page.evaluate(()=>({viewport:innerWidth,scroll:document.documentElement.scrollWidth,canvas:document.querySelector('.folder-canvas').getBoundingClientRect().width}));
   assert.ok(sizes.scroll<=sizes.viewport+2,JSON.stringify(sizes));assert.ok(sizes.canvas>100,JSON.stringify(sizes));
   await page.screenshot({path:'folder-qa/viewport-'+width+'.png',fullPage:true});
  }
- await page.setViewportSize({width:1440,height:950});await action('tool','Upload Artwork').click();await page.screenshot({path:'folder-qa/artwork-properties.png',fullPage:true});
- for(const step of ['1','2','4']){await action('step',step).click();await wait3D();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
- await action('step','4').click();const [zip]=await Promise.all([page.waitForEvent('download'),action('package').click()]);await zip.saveAs('folder-qa/prepress.zip');
+ await page.setViewportSize({width:1440,height:950});await click('tool','Upload Artwork');await click('select');await page.screenshot({path:'folder-qa/artwork-properties.png',fullPage:true});
+ for(const step of ['1','2','4']){await click('step',step);await wait3D();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
+ await click('step','4');for(const step of ['2','3','4']){
+  await click('step',step);
+  for(const width of [2048,1440,1024,768,375]){
+   await page.setViewportSize({width,height:width===2048?1152:950});
+   const layout=await page.evaluate(()=>{const main=document.querySelector('.folder-workspace').getBoundingClientRect(),stage=document.querySelector('.folder-stage').getBoundingClientRect(),panel=document.querySelector('.folder-product-panel').getBoundingClientRect(),foot=document.querySelector('.folder-panel-footer').getBoundingClientRect();return {w:innerWidth,scroll:document.documentElement.scrollWidth,main:main.bottom,stageWidth:stage.width,panelRight:panel.right,footerBottom:foot.bottom,stageRight:stage.right,panelLeft:panel.left};});
+   assert.ok(layout.scroll<=layout.w+2&&layout.stageWidth>100&&layout.panelRight<=layout.w+2,JSON.stringify(layout));
+   if(width>=1024){assert.ok(Math.abs(layout.stageRight-layout.panelLeft)<2&&layout.footerBottom<=950+(width===2048?202:0)+2,JSON.stringify(layout));}
+  }
+ }
+ await page.setViewportSize({width:1440,height:950});
+ const [zip]=await Promise.all([page.waitForEvent('download'),click('package')]);await zip.saveAs('folder-qa/prepress.zip');
  const zipBytes=await readFile('folder-qa/prepress.zip');assert.ok(zipBytes.includes(original));assert.ok(zipBytes.includes(Buffer.from('NOT PRESS READY')));
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-folder-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
  await page.locator('#production-method').selectOption('Sleeve');await page.locator('[data-sleeve-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
  assert.deepEqual(errors,[]);
+ // Separate fresh, reference-sized specimen. Screenshots use real interactive controls,
+ // without putting demonstration copy or hardware into the production defaults.
+ const ref=await browser.newPage({viewport:{width:2048,height:1152},acceptDownloads:true});
+ const refErrors=[];ref.on('pageerror',e=>refErrors.push(e.message));
+ await ref.goto(process.env.FOLDER_QA_URL||'http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+ await ref.locator('[data-choice=essential]').click();
+ await ref.locator('[data-action=entry-guest]').click();
+ await ref.getByRole('link',{name:'Customize Studio',exact:true}).click();
+ await ref.locator('#production-method').selectOption('Folder');
+ const act=(k,v)=>ref.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();
+ const rc=async(k,v)=>{const loc=act(k,v);await reveal(loc);await loc.click();};
+ const ready=()=>ref.locator('[data-folder-canvas] p').filter({hasText:'Reference geometry'}).waitFor({timeout:45000});
+ await rc('template','arch-96');await ready();
+ await ref.screenshot({path:'folder-qa/reference-01-product.png'});
+ await rc('step','2');await rc('material-card','PP');
+ await ref.locator('[data-folder-field="metalEdge"]').check();
+ await ref.locator('[data-folder-field="mechanism"]').check();
+ await rc('tool','Hole & Eyelet');await rc('add-hole');await rc('tool','Material');
+ await ready();await ref.locator('.folder-material-details').evaluate(el=>el.open=false);
+ await ref.screenshot({path:'folder-qa/reference-02-material.png'});
+ await rc('step','3');
+ const sample=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="100mm" viewBox="0 0 140 100"><text x="70" y="40" fill="white" font-family="Arial" font-weight="bold" font-size="15" text-anchor="middle">ANNUAL</text><text x="70" y="57" fill="white" font-family="Arial" font-weight="bold" font-size="15" text-anchor="middle">REPORT 2026</text></svg>');
+ await ref.locator('[data-folder-file]').setInputFiles({name:'QA-sample.svg',mimeType:'image/svg+xml',buffer:sample});
+ await ref.getByText('Original saved',{exact:false}).waitFor();
+ await ref.locator('[data-folder-field="obj.x"]').fill('420');await ref.locator('[data-folder-field="obj.x"]').press('Tab');
+ await ref.locator('[data-folder-field="obj.y"]').fill('100');await ref.locator('[data-folder-field="obj.y"]').press('Tab');
+ await ref.locator('[data-folder-canvas] svg image').waitFor();
+ await ref.screenshot({path:'folder-qa/reference-03-artwork.png'});
+ await rc('step','4');await ready();await ref.screenshot({path:'folder-qa/reference-04-review.png'});
+ assert.deepEqual(refErrors,[]);await ref.close();
  console.log('Folder browser smoke: four viewports, material, notch, hole, byte-identical download, ZIP, reload, sleeve and pen switch.');
 }finally{await browser.close();}
