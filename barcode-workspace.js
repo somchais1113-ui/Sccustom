@@ -10,7 +10,7 @@ function send(action,mode){if(validPeer()&&nonce)peer.postMessage({type:"SCB_HUB
 function handshakeStart(){clearInterval(handshake);let attempts=0;send("hello");handshake=setInterval(()=>{if(!validPeer()||connected||++attempts>40){clearInterval(handshake);handshake=null;return;}send("hello");},250);}
 export function warmBarcodezy(){if(typeof document==="undefined"||document.querySelector("[data-scb-preconnect]"))return;const l=document.createElement?.("link");if(!l?.setAttribute||!document.head?.append)return;l.rel="preconnect";l.href=ORIGIN;l.setAttribute("data-scb-preconnect","");document.head.append(l);}
 export function openCompanyBarcode(action="master",mode="single"){
- if(typeof window==="undefined"||!["master","barcode"].includes(action))return false;
+ if(typeof window==="undefined"||typeof window.open!=="function"||!["master","barcode"].includes(action))return false;
  mode=mode==="batch"?"batch":"single";pending={action,mode};
  if(!validPeer()){
   nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");connected=false;ready=false;
