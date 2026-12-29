@@ -10,7 +10,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   const dir=await mkdtemp(join(tmpdir(),'sccustom-managed-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const root=fileURLToPath(new URL('../',import.meta.url));
-  for(const n of ['package.json','app.js','guest-admin-demo.js','analytics-client.js','executive-dashboard.js','hub-client.js','privacy-consent.js','design-tools.js','utility-pages.js','workspace-dock.js','chang-bird.js','converter-ui.js','folder-studio.js','folder-geometry.js','folder-assets.js','folder-export.js','folder-preview-3d.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','quality-check.js','pen-area.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
+  for(const n of ['package.json','app.js','guest-admin-demo.js','analytics-client.js','executive-dashboard.js','hub-client.js','privacy-consent.js','design-tools.js','barcode-workspace.js','utility-pages.js','workspace-dock.js','chang-bird.js','converter-ui.js','folder-studio.js','folder-geometry.js','folder-assets.js','folder-export.js','folder-preview-3d.js','sleeve-studio.js','sleeve-preview-3d.js','sleeve-proof.js','file-drop.js','quality-check.js','pen-area.js','engraving-roster.js','artwork-fonts.js','file-converter.js','data.js','generated-product-catalog.js','brand-logos.js','config','vector.js','exporter.js','text-outline.js','drive-sync.js','print-layout.js','compose-ui.js','studio-status.js','scale-tools.js','profile-auth.js','team-tracker.js','i18n.js','draft-proof.js','artwork-sheet.js','export-audit.js','sticker-photo.js']){
     await cp(join(root,n),join(dir,n),{recursive:true});
   }
   const config=join(dir,'config','brand-logos.js');
@@ -48,7 +48,7 @@ test('Product Master supplies the logo for both A4 documents without affecting t
   await click('entry-guest');
   assert.match(app.innerHTML,/สินค้าสั่งทำ/);
   await click('go-view',{view:'barcode'});
-  for(const path of ['barcode.html','barcode.html?mode=batch','studio.html','carton.html','sticker.html']){
+  for(const path of ['barcode.html?workspace=guest','barcode.html?workspace=guest&mode=batch','studio.html','carton.html','sticker.html']){
     assert.ok(app.innerHTML.includes('https://barcodezyofficial.vercel.app/'+path));
   }
   await click('go-view',{view:'editor'});
