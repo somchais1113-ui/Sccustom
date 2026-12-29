@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "bash scripts/build-catalog.sh",
+  "buildCommand": "bash scripts/build-catalog.sh && node scripts/configure-company-sso-qa.cjs",
   "outputDirectory": "."
 }

@@ -3,7 +3,7 @@ import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv
 import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=20261228-single-login01';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261229-barcode-master01';
-import {barcodezyReady,guestBarcodeUrl,openCompanyBarcode,disconnectBarcodezy,warmBarcodezy} from './barcode-workspace.js?v=20261229-master01';
+import {barcodezyReady,guestBarcodeUrl,openCompanyBarcode,disconnectBarcodezy,warmBarcodezy,companySsoEnabled as isCompanySsoEnabled,prepareCompanySsoIdentity,barcodezyCanManage,barcodezySsoState,beginCompanySso} from './barcode-workspace.js?v=20261229-sso-prod01';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
 import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
@@ -200,9 +200,12 @@ let roleFlight=null,roleBridge=null,roleBridgeToken='',roleVerifiedAt=0;
 const ROLE_RECENT_MS=15000;
 // The public Google profile is display-only; an Admin must have a valid
 // Central Hub credential and a matching server-confirmed account.
-function companyBarcodeEligible(){return !guestDemo()&&rememberedEntry()==='google'&&!!restoreHubCredential()&&(String(googleProfile()?.email||'').toLowerCase().endsWith('@dhas.com')||adminAccess());}
-function barcodeMasterControl(){return companyBarcodeEligible()?'<button type="button" class="rail-utility" data-action="barcode-master" title="Barcodezy Master · ข้อมูลภายในบริษัท">'+icon('barcode',19)+' <span>Barcodezy Master <small data-barcode-ready style="display:block;font-size:10px;opacity:.9">'+(barcodezyReady()?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท')+'</small></span></button>':'';}
-window.addEventListener?.('scbarcodezy:status',e=>{document.querySelectorAll('[data-barcode-ready]').forEach(n=>n.textContent=e.detail.ready?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท');document.querySelectorAll('[data-barcode-entry-connect]').forEach(n=>n.style.display=e.detail.ready?'none':'flex');});
+const companySsoEnabled=()=>isCompanySsoEnabled(googleProfile()?.email);
+function companyBarcodeEligible(){const signed=!guestDemo()&&rememberedEntry()==='google'&&!!restoreHubCredential();const company=String(googleProfile()?.email||'').toLowerCase().endsWith('@dhas.com');return signed&&(company||(companySsoEnabled()?false:adminAccess()));}
+function barcodeUpdateNav(){return companySsoEnabled()&&companyBarcodeEligible()?'<button type="button" class="rail-utility" data-action="barcode-master" data-sso-master '+(barcodezyCanManage()?'':'style="display:none"')+' title="อัปเดตข้อมูลสินค้า · สิทธิ์จัดการ Master">'+railIcon('barcode',19)+'<span>อัปเดตข้อมูลสินค้า</span></button>':'';}
+function beginBarcodeAfterLogin(){if(!companyBarcodeEligible())return;if(companySsoEnabled())beginCompanySso(()=>restoreHubCredential(),googleProfile()?.email);else if(!barcodezyReady())openCompanyBarcode('master');}
+function barcodeMasterControl(){return !companySsoEnabled()&&companyBarcodeEligible()?'<button type="button" class="rail-utility" data-action="barcode-master" title="Barcodezy Master · ข้อมูลภายในบริษัท">'+icon('barcode',19)+' <span>Barcodezy Master <small data-barcode-ready style="display:block;font-size:10px;opacity:.9">'+(barcodezyReady()?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท')+'</small></span></button>':'';}
+window.addEventListener?.('scbarcodezy:status',e=>{document.querySelectorAll('[data-barcode-ready]').forEach(n=>n.textContent=e.detail.ready?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท');document.querySelectorAll('[data-barcode-entry-connect]').forEach(n=>n.style.display=e.detail.ready?'none':'flex');document.querySelectorAll('[data-sso-master]').forEach(n=>n.style.display=e.detail.canManage?'':'none');});
 function adminAccess(){
   return !guestDemo() && verifiedHubRole==='Admin' && !!verifiedHubEmail &&
     verifiedHubEmail===googleProfile()?.email && !!verifiedHubToken && verifiedHubToken===restoreHubCredential();
@@ -277,7 +280,7 @@ async function onGoogleIdentity(response){
     if(!account)return;
     if(priorBarcodeEmail!==account.email)disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);warmBarcodezy();
     // Best-effort entry-time company authorization; if Chrome blocks a popup the home Master CTA remains available.
-    if(companyBarcodeEligible()&&!barcodezyReady())openCompanyBarcode('master');
+    await prepareCompanySsoIdentity(account.email);beginBarcodeAfterLogin();
     queueAnalytics('workspace.open');
     // Role validation always runs for the same credential that opened the workspace.
     // Overlap Central Hub verification with the existing branded transition.
@@ -411,7 +414,7 @@ function header(){
   const links=[['home','home',currentLanguage()==='th'?'หน้าแรก':'Home'],['editor','pen',currentLanguage()==='th'?'สินค้าสั่งทำ Customize':'Customize'],['barcode','barcode','สร้าง Barcode / Carton'],['dashboard','file','งานของฉัน'],['library','bag','คลังสินค้า'],['converter','convert','แปลงไฟล์'],['reports','chart','รายงาน'],['capabilities','eye',currentLanguage()==='th'?'บริการของเรา':'Our services']];
   return `<header class="topbar" aria-label="SCCUSTOM navigation">
     <div class="rail-brand"><a class="app-logo sc-custom-logo" href="#" data-action="go-view" data-view="home" title="DHAS DESIGNPRO · Smart Artwork Studio"><img src="./assets/dhas-designpro-logo.webp" alt="DHAS DESIGNPRO" width="528" height="720" decoding="async"><span class="rail-studio-name">Smart Artwork<br>Studio</span></a></div>
-    <nav class="topnav" aria-label="Primary">${links.filter(([id])=>viewAllowed(id)).map(([id,ico,label])=>`<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
+    <nav class="topnav" aria-label="Primary">${links.filter(([id])=>viewAllowed(id)).map(([id,ico,label])=>`${id==='converter'?barcodeUpdateNav():''}<button data-action="go-view" data-view="${id}" class="${view===id?'nav-active':''}"${view===id?' aria-current="page"':''} title="${label}">${railIcon(ico,19)}<span>${label}</span></button>`).join('')}</nav>
     <div class="rail-spacer"></div>
     <div class="rail-footer" aria-label="Workspace preferences">
       <div class="rail-footer-heading">PREFERENCES</div>
@@ -1366,7 +1369,7 @@ function render(){
     app.innerHTML=`${view==='capabilities'?capabilitiesPage():entryPage()}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}`;
     applyUiLanguage(app);mountPrivacy(currentLanguage(),view==='landing');if(view==='landing')bindIdentityLogin();if(view==='capabilities')bindCapabilityMotion();return;
   }
-  app.innerHTML=`${header()}${guestDemo()?'<div class="exec-demo-banner guest-demo-indicator" role="status"><strong>Guest (Admin-Demo)</strong><span>แสดงข้อมูลจำลอง · งานทดลองจัดเก็บแยก · ไม่มีสิทธิ์แก้ไขระบบจริง</span></div>':''}${view==='home'?designToolsPage(currentLanguage(),icon,guestDemo()?'Admin-Demo':googleProfile()?'Google':'Guest',{companyBarcode:companyBarcodeEligible(),barcodeReady:barcodezyReady()}):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='admin-demo'?demoMembersPage():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
+  app.innerHTML=`${header()}${guestDemo()?'<div class="exec-demo-banner guest-demo-indicator" role="status"><strong>Guest (Admin-Demo)</strong><span>แสดงข้อมูลจำลอง · งานทดลองจัดเก็บแยก · ไม่มีสิทธิ์แก้ไขระบบจริง</span></div>':''}${view==='home'?designToolsPage(currentLanguage(),icon,guestDemo()?'Admin-Demo':googleProfile()?'Google':'Guest',{companyBarcode:!companySsoEnabled()&&companyBarcodeEligible(),barcodeReady:barcodezyReady()}):['qr','image'].includes(view)?utilityPage(view,currentLanguage(),icon):view==='editor'?editor():view==='dashboard'?dashboard():view==='library'?library():view==='converter'?converterPage():view==='barcode'?barcodePage():view==='capabilities'?capabilitiesPage(true):view==='roster'?renderRoster(job()):view==='reports'?reports():view==='admin-demo'?demoMembersPage():view==='profile'?accountPage():help()}${artworkPreviewOpen&&view==='editor'?artworkPreviewDialog():''}<div id="toast" role="status" aria-live="polite" class="toast"></div>${languageDialogOpen?languageDialog():''}${view==='editor'&&step===3&&!otherEditorActive()&&artworkMode(job())!=='text'?logoDropOverlay():''}`;
   applyUiLanguage(app);
   mountPrivacy(currentLanguage(),false);if(view==='profile')bindIdentityLogin();
   const dock=document.getElementById?.('workspace-dock');
@@ -1593,12 +1596,22 @@ app.addEventListener('click',async ev=>{
     if(action==='language-close'){languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='language-select'){if(!changeLanguage(btn.dataset.code))return;languageDialogOpen=false;render();document.querySelector('[data-action="language-open"]')?.focus();return;}
     if(action==='profile-save-client'){setClientId(document.querySelector('#profile-client-id')?.value);render();notify('บันทึก Google OAuth Client ID แล้ว');return;}
-    if(action==='barcode-open'){const mode=btn.dataset.barcodeMode==='batch'?'batch':'single';if(companyBarcodeEligible()){if(!openCompanyBarcode('barcode',mode))window.location.assign('https://barcodezyofficial.vercel.app/?workspace=direct-company-pilot&open=barcode&mode='+mode);return;}window.location.assign(guestBarcodeUrl(mode));return;}
-    if(action==='barcode-master'){if(!companyBarcodeEligible()){notify('เข้าสู่ระบบด้วยบัญชีบริษัทก่อน',true);return;}if(!openCompanyBarcode('master'))window.location.assign('https://barcodezyofficial.vercel.app/?workspace=direct-company-pilot');return;}
+    if(action==='barcode-open'){const mode=btn.dataset.barcodeMode==='batch'?'batch':'single';
+      if(googleProfile()&&await prepareCompanySsoIdentity(googleProfile()?.email)&&companyBarcodeEligible()&&!barcodezyReady())beginBarcodeAfterLogin();
+      if(companyBarcodeEligible()){
+        if(companySsoEnabled()){
+          if(barcodezySsoState()==='public'){notify('บัญชีนี้ยังไม่ได้รับสิทธิ์ Master · ใช้ฐาน Guest');window.location.assign(guestBarcodeUrl(mode));return;}
+          if(!openCompanyBarcode('barcode',mode))notify('โปรดอนุญาตหน้าต่าง Barcodezy เฉพาะเว็บไซต์นี้ แล้วกดอีกครั้ง',true);return;
+        }
+        if(!openCompanyBarcode('barcode',mode))window.location.assign('https://barcodezyofficial.vercel.app/?workspace=direct-company-pilot&open=barcode&mode='+mode);return;
+      }
+      window.location.assign(guestBarcodeUrl(mode));return;
+    }
+    if(action==='barcode-master'){if(!companyBarcodeEligible()||(companySsoEnabled()&&!barcodezyCanManage())){notify('ไม่อยู่ในสิทธิ์อัปเดตข้อมูลสินค้า',true);return;}if(!openCompanyBarcode('master')){if(companySsoEnabled())notify('โปรดอนุญาตหน้าต่าง Barcodezy แล้วกดอีกครั้ง',true);else window.location.assign('https://barcodezyofficial.vercel.app/?workspace=direct-company-pilot');}return;}
     if(action==='entry-home'){if(demoWorkspace)clearExecutiveReport();setEntry('');view='landing';artworkPreviewOpen=false;render();window.scrollTo?.(0,0);return;}
     if(entryMotionBusy)return;
     if(action==='entry-guest'||action==='entry-guest-demo'){disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();signOutProfile();const next=action==='entry-guest-demo';setEntry(next?'guest-demo':'guest');switchDemoWorkspace(next);await enterWorkspace();return;}
-    if(action==='entry-continue'){if(!googleProfile()||!restoreHubCredential())return;setEntry('google');switchDemoWorkspace(false);warmBarcodezy();if(companyBarcodeEligible())openCompanyBarcode('master');void verifyHubRole();await enterWorkspace();queueAnalytics('workspace.open');return;}
+    if(action==='entry-continue'){if(!googleProfile()||!restoreHubCredential())return;setEntry('google');switchDemoWorkspace(false);warmBarcodezy();await prepareCompanySsoIdentity(googleProfile()?.email);beginBarcodeAfterLogin();void verifyHubRole();await enterWorkspace();queueAnalytics('workspace.open');return;}
     if(action==='retry-role'){void verifyHubRole({force:true});render();return;}
     if(action==='profile-sign-out'){disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();signOutProfile();setEntry('');view='landing';render();notify('ออกจากโปรไฟล์แล้ว');return;}
     if(action==='admin-portal'){if(!adminAccess())return;window.location.assign('./admin.html');return;}
@@ -2108,7 +2121,7 @@ window.addEventListener?.('popstate',()=>{const next=routeFromLocation(),pending
 window.visualViewport?.addEventListener?.('resize',onScaleViewport);
 // Show the functional workspace immediately; optional brand-logo checks cannot hold the splash.
 render();
-warmBarcodezy();if(googleProfile()&&rememberedEntry()==='google'){queueAnalytics('workspace.open');void verifyHubRole();void flushAnalytics();}
+warmBarcodezy();if(googleProfile()&&rememberedEntry()==='google'){const signedEmail=googleProfile()?.email;void prepareCompanySsoIdentity(signedEmail).then(()=>{if(googleProfile()?.email===signedEmail&&companySsoEnabled()&&companyBarcodeEligible()){render();beginBarcodeAfterLogin();}});queueAnalytics('workspace.open');void verifyHubRole();void flushAnalytics();}
 if(guestDemo()&&view==='reports')void refreshExecutiveReport();
 if(typeof window.setInterval==='function'){
   window.setInterval(analyticsTick,30000);
