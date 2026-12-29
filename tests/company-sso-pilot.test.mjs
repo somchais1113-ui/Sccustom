@@ -14,8 +14,8 @@ test('gateway URLs stay pinned to verified Apps Script endpoint shape',()=>{
  assert.equal(isGoogleBridgeOrigin('https://script.googleusercontent.com.evil.example'),false);
 });
 test('Single Login pilot uses the existing identity only at company gateway; child receives one-time ticket',async()=>{
- const prior=globalThis.window, priorGateway=globalThis.__syntheticGateway, sent=[],calls=[],opened=[];let closed=false;
- const peer={closed:false,focus(){},postMessage(value,origin){sent.push({value,origin});}};
+ const prior=globalThis.window, priorGateway=globalThis.__syntheticGateway, sent=[],calls=[],opened=[];let closed=false,focuses=0;
+ const peer={closed:false,focus(){focuses++;},postMessage(value,origin){sent.push({value,origin});}};
  const fake=new EventTarget();fake.location={search:'?barcodeSso=pilot'};fake.open=(url,name)=>{opened.push({url,name});return peer;};globalThis.window=fake;
  globalThis.__syntheticGateway={request:async(action,payload)=>{calls.push({action,payload});return {ticket,expiresAt:Date.now()+90000,sessionExpiresAt:Date.now()+1800000,canManage:true,role:'Owner'}},close(){closed=true}};
  try{
@@ -24,7 +24,9 @@ test('Single Login pilot uses the existing identity only at company gateway; chi
   const m=await import(dataModule(source));assert.equal(m.companySsoEnabled(),true);assert.equal(m.beginCompanySso(()=>idToken),true);
   await new Promise(r=>setImmediate(r));
   assert.equal(calls.length,1);assert.equal(calls[0].payload.idToken,idToken);assert.equal(m.barcodezyCanManage(),true);
-  assert.equal(opened.length,1);assert.match(opened[0].url,/hub=sccustom&auth=sso/);assert.doesNotMatch(opened[0].url,/ticket|synthetic-id-token/);
+  assert.equal(opened.length,0,'login or reload must not open Barcodezy');assert.equal(focuses,0);assert.equal(m.openCompanyBarcode('warm'),false);assert.equal(opened.length,0);
+  assert.equal(m.beginCompanySso(()=>idToken),true);assert.equal(opened.length,0,'repeat login initialization must stay silent');assert.equal(calls.length,1);
+  assert.equal(m.openCompanyBarcode('barcode'),true);assert.equal(opened.length,1);assert.match(opened[0].url,/hub=sccustom&auth=sso&open=barcode/);assert.doesNotMatch(opened[0].url,/ticket|synthetic-id-token/);
   const hello=sent.find(x=>x.value.action==='hello').value;
   function receive(origin,source,data){const e=new Event('message');Object.defineProperties(e,{origin:{value:origin},source:{value:source},data:{value:data}});fake.dispatchEvent(e);}
   receive('https://evil.example',peer,{type:'SCB_HUB_STATUS',nonce:hello.nonce,ready:false});assert.equal(sent.filter(x=>x.value.action==='sso.ticket').length,0);
@@ -32,6 +34,7 @@ test('Single Login pilot uses the existing identity only at company gateway; chi
   let handoff=sent.filter(x=>x.value.action==='sso.ticket');assert.equal(handoff.length,1);assert.equal(handoff[0].value.ticket,ticket);assert.doesNotMatch(JSON.stringify(sent),/synthetic-id-token-only-gateway/);
   receive('https://barcodezyofficial.vercel.app',peer,{type:'SCB_HUB_STATUS',nonce:hello.nonce,ready:true});
   assert.equal(m.barcodezyReady(),true);assert.equal(m.barcodezySsoState(),'ready');
+  const focusBefore=focuses;assert.equal(m.beginCompanySso(()=>idToken),true);assert.equal(focuses,focusBefore,'preload must not focus an existing tab');assert.equal(opened.length,1);
   m.openCompanyBarcode('barcode','batch');assert.equal(opened.length,1);assert.equal(sent.at(-1).value.action,'barcode');
   m.disconnectBarcodezy();assert.equal(sent.at(-1).value.action,'signout');assert.equal(closed,true);assert.equal(m.barcodezyCanManage(),false);
  }finally{globalThis.window=prior;globalThis.__syntheticGateway=priorGateway;}
