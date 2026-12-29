@@ -180,3 +180,10 @@ html[data-theme=dark] .folder-workspace [data-folder-dimensions] path{stroke:#aa
  .folder-workspace:not([data-folder-step="3"]) .folder-pose-strip{grid-column:1;justify-content:flex-start}
  .folder-workspace:not([data-folder-step="3"]) .folder-camera-details{grid-column:2}
 }
+
+/* Keep view controls comfortably readable, and never cover them with the renderer hint. */
+.folder-workspace:not([data-folder-step="3"]) .folder-canvas>p{top:12px;bottom:auto}
+.folder-workspace[data-folder-step="1"] .folder-canvas>p{top:42px}
+.folder-workspace:not([data-folder-step="3"]) .folder-views button{min-height:42px;font-weight:700}
+.folder-workspace:not([data-folder-step="3"]) .folder-pose-strip button{min-height:40px;font-weight:700}
+@media(max-width:480px){.folder-workspace:not([data-folder-step="3"]) .folder-views button{min-height:36px}.folder-workspace:not([data-folder-step="3"]) .folder-pose-strip button{min-height:36px}}

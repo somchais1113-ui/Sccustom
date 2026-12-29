@@ -2,7 +2,7 @@ import {FOLDER_MASTERS,SURFACES,MATERIALS,COLORS,newFolder,cleanFolderDraft,fold
 import {importFolderAsset,getFolderAsset,dataURL} from './folder-assets.js';
 import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-accessible-size-v1';
 import {downloadBlob,downloadText} from './exporter.js';
-import {createFolder3D} from './folder-preview-3d.js?v=folder-gallery-v2';
+import {createFolder3D} from './folder-preview-3d.js?v=folder-gallery-v3';
 import {currentLanguage} from './i18n.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tr=(th,en)=>currentLanguage()==='th'?th:en;
@@ -98,7 +98,7 @@ export function initFolder(root,job,persist,icon){
   root.dataset.folderStep=String(d.step);
   const artwork=d.step===3, is3d=d.face==='3d';
   const stepper=`<nav class="folder-steps" aria-label="Folder workflow">${steps.map((t,i)=>`<button type="button" data-folder-action="step" data-value="${i+1}" aria-current="${d.step===i+1?'step':'false'}" data-complete="${d.step>i+1}"><span class="folder-step-number">${d.step>i+1?'✓':String(i+1).padStart(2,'0')}</span><span>${e(tr(t,['Product','Material','Artwork','Review'][i]))}</span></button>`).join('')}</nav>`;
-  const viewOrder=(d.step===1||artwork)?['outside','inside','label','3d']:['3d','outside','inside','label'];
+  const viewOrder=['outside','inside','label','3d'];
   const views=`<div class="folder-views" aria-label="Preview views">${viewOrder.map(f=>btn('face',f==='3d'?'3D':f==='outside'?'ปกนอก (2D)':f==='inside'?'ปกใน (2D)':'สันแฟ้ม','data-value="'+f+'" aria-pressed="'+(d.face===f)+'"')).join('')}${!artwork?btn('camera-spin','⟳ 360°','aria-label="หมุนดู 360 องศา"'):''}</div>`;
   const mainTools=['Text','Logo','Spine Label','Layers'],toolLabels={Text:'เพิ่มข้อความ (Text)',Logo:'เพิ่มโลโก้ (Logo)','Spine Label':'ป้ายสัน (Spine Label)',Layers:'เลเยอร์ (Layers)',Material:'วัสดุและสี','Upload Artwork':'อัปโหลดอาร์ตเวิร์ก',Pocket:'ซอง / Pocket','Hole & Eyelet':'รูเจาะ / Eyelet',Mechanism:'กลไกแฟ้ม',Dimension:'ขนาด / Bleed'};
   const toolButton=([t,i])=>`<button type="button" data-folder-action="tool" data-value="${t}" aria-pressed="${d.tool===t}">${icon(i,18)||''}<span>${toolLabels[t]}</span></button>`;
@@ -118,7 +118,7 @@ export function initFolder(root,job,persist,icon){
  function onPageScroll(){
   if(!active||!scrollPage()||d.step!==2||d.face!=='3d'||scrollFrame)return;
   scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;if(!active||d.step!==2||d.face!=='3d')return;
-   const groups=[...content.querySelectorAll('[data-preview-context]')],line=innerHeight*.52;
+   const groups=[...content.querySelectorAll('[data-preview-context]')],line=innerHeight*.72;
    const group=groups.filter(el=>el.getBoundingClientRect().top<=line).at(-1);
    if(!group)return;const ctx=group.dataset.previewContext;
    if(ctx===lastContext)return;lastContext=ctx;
@@ -127,6 +127,15 @@ export function initFolder(root,job,persist,icon){
   });
  }
  window.addEventListener('scroll',onPageScroll,{passive:true});
+ root.addEventListener('click',ev=>{
+  const summary=ev.target.closest('[data-preview-context] > summary');
+  if(!summary||d.step!==2||d.face!=='3d')return;
+  const group=summary.parentElement,ctx=group.dataset.previewContext;
+  requestAnimationFrame(()=>{if(!active||!group.isConnected||!group.open||d.step!==2||d.face!=='3d')return;
+   lastContext=ctx;const pose=ctx==='inside'?'inside':'closed';
+   if(d.open!==(pose==='inside'?180:0)){setPose(pose);render();}
+  });
+ });
  const resetVerify=()=>{d.verified=false;};
  const update=()=>{save();render();};
  root.addEventListener('input',ev=>{const el=ev.target,k=el.dataset.folderField;if(el.type!=='number'||!['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed','label.w','label.h','label.bleed'].includes(k)||el.value===''||!el.validity.valid)return;const v=Number(el.value);if(k.startsWith('label.')){d.label[k.split('.')[1]]=v;resetVerify();}else{setFolderDimension(d,k,v);if(d.coverSync&&['front','back'].includes(k)){const other=k==='front'?'back':'front';const peer=content.querySelector('[data-folder-field="'+other+'"]');if(peer)peer.value=String(v);}}const summary=content.querySelector('[data-folder-dimension-summary]');if(summary)summary.textContent=dimensionSummary();void paint();});

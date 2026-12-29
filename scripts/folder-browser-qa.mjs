@@ -100,7 +100,7 @@ try{
  await wait3D();await page.screenshot({path:'folder-qa/options-scroll-top.png'});
  const before=await state();assert.ok(before.max>0);
  const panelBox=await page.locator('[data-folder-options]').boundingBox();
- await page.mouse.move(panelBox.x+30,Math.min(500,panelBox.y+100));await page.mouse.wheel(0,650);
+ await page.mouse.move(panelBox.x+30,Math.min(500,panelBox.y+100));await page.mouse.wheel(0,Math.min(180,Math.floor(before.max/3)));
  await page.waitForFunction(()=>scrollY>0);
  await page.waitForTimeout(300);
  const scrolled=await state();assert.ok(scrolled.page>0);assert.equal(scrolled.inner,0);
