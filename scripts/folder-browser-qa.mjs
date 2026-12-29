@@ -176,5 +176,17 @@ try{
  await adjust('open',90);await snap('component-half-open-3d');
  await adjust('open',0);await adjust('angle',35);await snap('component-closed-outside-3d');
  assert.deepEqual(refErrors,[]);await ref.close();
+ const horsePage=await browser.newPage({viewport:{width:1366,height:850}});
+ horsePage.on('pageerror',err=>refErrors.push(err.message));
+ await horsePage.goto(new URL('horse.html',process.env.FOLDER_QA_URL||'http://127.0.0.1:8765/').href);
+ for(const i of [0,1,2,3,0]){
+  await horsePage.locator('button').nth(i).click();
+  await horsePage.locator(i<2?'main svg':'main canvas').waitFor();
+  await horsePage.locator('button:enabled').first().waitFor();
+  assert.ok(!(await horsePage.locator('p').innerText()).includes('ไม่สำเร็จ'));
+  if(i>=2)assert.ok(await horsePage.locator('canvas').evaluate(c=>c.toDataURL().length>10000));
+  await horsePage.screenshot({path:'folder-qa/horse-'+i+'.png'});
+ }
+ assert.deepEqual(refErrors,[]);await horsePage.close();
  console.log('Folder browser smoke: four viewports, material, notch, hole, byte-identical download, ZIP, reload, sleeve and pen switch.');
 }finally{await browser.close();}
