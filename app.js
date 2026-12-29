@@ -272,9 +272,12 @@ function currentRoleLabel(){
 async function onGoogleIdentity(response){
   if(!['landing','profile'].includes(view)||entryMotionBusy)return;
   try{
+    const priorBarcodeEmail=googleProfile()?.email;
     const account=acceptGoogleIdentityCredential(response?.credential,HUB_CONFIG.googleWebClientId);
     if(!account)return;
-    disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);warmBarcodezy();
+    if(priorBarcodeEmail!==account.email)disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);warmBarcodezy();
+    // Best-effort entry-time company authorization; if Chrome blocks a popup the home Master CTA remains available.
+    if(companyBarcodeEligible()&&!barcodezyReady())openCompanyBarcode('master');
     queueAnalytics('workspace.open');
     // Role validation always runs for the same credential that opened the workspace.
     // Overlap Central Hub verification with the existing branded transition.
