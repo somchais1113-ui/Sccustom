@@ -1,7 +1,9 @@
 import {createCompanyGateway} from './company-gateway-client.js';
 import {COMPANY_SSO_PILOT_URL} from './company-sso-config.js';
 /* First-party Barcodezy warm workspace. No product data, credentials or tokens cross origins. */
-const ORIGIN="https://barcodezyofficial.vercel.app";
+const QA_ORIGIN="https://sccustom-git-feat-company-single-login-pilot-somchai-work.vercel.app";
+const QA_ENGINE_ORIGIN="https://barcodezyofficial-git-feat-company-sso-gate-0db495-somchai-work.vercel.app";
+const ORIGIN=typeof window!=="undefined"&&window.location?.origin===QA_ORIGIN&&!!COMPANY_SSO_PILOT_URL?QA_ENGINE_ORIGIN:"https://barcodezyofficial.vercel.app";
 const NAME="SCBarcodezyCompanyWorkspace";
 const SSO_NAME="SCBarcodezyCompanySsoWorkspace";
 const pilotRequested=typeof window!=="undefined"&&new URLSearchParams(window.location?.search||"").get("barcodeSso")==="pilot";
