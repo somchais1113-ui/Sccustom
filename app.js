@@ -23,7 +23,7 @@ import {departmentCodes, normalizeDepartment, savedDepartmentEntries} from './co
 import {PRODUCT,INKS,NOTICES,newJob,activeVariants,variantInks,ink,position,logoSize,escapeHtml,relFile,CATALOG_BRANDS,productCatalog,productDisplayName,savedProductMasters,saveProductMaster,applyProductToJob,activateJobProduct,proposedFilename,productionMethod,isEngraving,setProductionMethod,PRODUCTION_METHODS,STICKER_HANDLING_OPTIONS,stickerHandling,stickerHandlingLabel,customPantoneId,printInkSummary,variantDisplayName,setJobProductLength,inkAssignmentStatus,sourceInkSlot,setInkCount,initializeLogoInks,artworkNeedsContrast,rasterLogoAsset,rasterLogoMode,RASTER_LOGO_MODES,setCatalogDemoScope} from './data.js';
 import {outlineWithTypeface} from './text-outline.js?v=20261214-sleeve-font01';
 import {artworkFontMenu, artworkFontCss, artworkFontName, outlinedFontPreview, artworkTypeface, isArtworkFont, localArtworkFont, addArtworkFont, restoreArtworkFonts} from './artwork-fonts.js?v=20261214-sleeve-font01';
-import {folderWorkspace,initFolder,disposeFolder,cleanFolderDraft} from './folder-studio.js?v=folder-gallery-v3';
+import {folderWorkspace,initFolder,disposeFolder,cleanFolderDraft} from './folder-studio.js?v=folder-hinge-dimension-v1';
 import {sleeveWorkspace,initSleeve,disposeSleeve,adoptLegacySleeve,cleanSleeveDraft} from './sleeve-studio.js?v=20261215-sleeve-integrated';
 import {prepareRoster,printRoster,rosterNames,rosterSettings,rosterWorkspace} from './engraving-roster.js?v=20261214-sleeve-font01';
 import {getClientId,setClientId,driveConnected,connectDrive,disconnectDrive,saveJobToDrive,listDriveJobs,fetchDriveJob} from './drive-sync.js';

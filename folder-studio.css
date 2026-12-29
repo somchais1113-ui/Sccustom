@@ -187,3 +187,6 @@ html[data-theme=dark] .folder-workspace [data-folder-dimensions] path{stroke:#aa
 .folder-workspace:not([data-folder-step="3"]) .folder-views button{min-height:42px;font-weight:700}
 .folder-workspace:not([data-folder-step="3"]) .folder-pose-strip button{min-height:40px;font-weight:700}
 @media(max-width:480px){.folder-workspace:not([data-folder-step="3"]) .folder-views button{min-height:36px}.folder-workspace:not([data-folder-step="3"]) .folder-pose-strip button{min-height:36px}}
+
+/* Allow the new top dimension line to clear the separate canvas heading. */
+@media(min-width:901px){.folder-layout[data-step="1"][data-preview="2d"] .folder-stage-head{top:10%}}
