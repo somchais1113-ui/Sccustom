@@ -202,7 +202,7 @@ const ROLE_RECENT_MS=15000;
 // Central Hub credential and a matching server-confirmed account.
 function companyBarcodeEligible(){return !guestDemo()&&rememberedEntry()==='google'&&!!restoreHubCredential()&&(String(googleProfile()?.email||'').toLowerCase().endsWith('@dhas.com')||adminAccess());}
 function barcodeMasterControl(){return companyBarcodeEligible()?'<button type="button" class="rail-utility" data-action="barcode-master" title="Barcodezy Master · ข้อมูลภายในบริษัท">'+icon('barcode',19)+' <span>Barcodezy Master <small data-barcode-ready style="display:block;font-size:10px;opacity:.9">'+(barcodezyReady()?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท')+'</small></span></button>':'';}
-window.addEventListener?.('scbarcodezy:status',e=>{document.querySelectorAll('[data-barcode-ready]').forEach(n=>n.textContent=e.detail.ready?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท');});
+window.addEventListener?.('scbarcodezy:status',e=>{document.querySelectorAll('[data-barcode-ready]').forEach(n=>n.textContent=e.detail.ready?'พร้อมใช้งาน':'เชื่อมข้อมูลบริษัท');document.querySelectorAll('[data-barcode-entry-connect]').forEach(n=>n.style.display=e.detail.ready?'none':'flex');});
 function adminAccess(){
   return !guestDemo() && verifiedHubRole==='Admin' && !!verifiedHubEmail &&
     verifiedHubEmail===googleProfile()?.email && !!verifiedHubToken && verifiedHubToken===restoreHubCredential();
