@@ -150,7 +150,7 @@ export async function createFolder3D(canvas,d,assets,viewState=null,reference=nu
  const start=ev=>{spinStart=0;down=[ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);};
  const move=ev=>{if(!down)return;az+=(ev.clientX-down[0])*.012;el=Math.max(-1.2,Math.min(1.2,el+(ev.clientY-down[1])*.012));down=[ev.clientX,ev.clientY];requestDraw();};
  const stop=()=>down=null;
- const wheel=ev=>{ev.preventDefault();zoom=Math.max(.75,Math.min(2.5,zoom*Math.exp(ev.deltaY*.001)));requestDraw();};
+ const wheel=ev=>{if(canvas.closest('.folder-workspace')&&!ev.ctrlKey&&!ev.metaKey)return;ev.preventDefault();zoom=Math.max(.75,Math.min(2.5,zoom*Math.exp(ev.deltaY*.001)));requestDraw();};
  canvas.addEventListener('pointerdown',start);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('wheel',wheel,{passive:false});
  const resize=new ResizeObserver(requestDraw);resize.observe(canvas);document.addEventListener('visibilitychange',visibility);draw();
  return {getView:()=>({az,el,zoom}),resetView(){spinStart=0;az=initialAz;el=.32;zoom=1;requestDraw();},spin(){if(spinStart){spinStart=0;return;}spinAz=az;spinStart=performance.now();requestDraw();},dispose(){
