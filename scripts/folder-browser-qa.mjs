@@ -87,6 +87,30 @@ try{
  assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),/Board 503 ×/);
 
  await click('step','2');await click('material-card','Duraplast');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
+ // Right-side option scrolling is independent of the stage, stepper and footer.
+ // Keep 3D mounted while scrolling; preserve scroll and group state after editing.
+ const opts=page.locator('[data-folder-options]');
+ const state=()=>page.evaluate(()=>{
+  const panel=document.querySelector('[data-folder-options]');
+  const bounds=s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+  return {top:panel.scrollTop,max:panel.scrollHeight-panel.clientHeight,stage:bounds('.folder-stage'),stepper:bounds('.folder-steps'),footer:bounds('.folder-panel-footer'),page:scrollY};
+ });
+ await page.locator('[data-option-group=holes] summary').click();
+ const before=await state();assert.ok(before.max>0);
+ await opts.evaluate(el=>el.scrollTop=0);
+ await opts.hover();await page.mouse.wheel(0,1400);
+ await page.waitForFunction(()=>document.querySelector('[data-folder-options]').scrollTop>0);
+ const scrolled=await state();assert.ok(scrolled.top>0);
+ for(const key of ['stage','stepper','footer','page'])assert.deepEqual(scrolled[key],before[key],key+' stays fixed while options scroll');
+ await click('add-hole');assert.ok(await page.locator('[data-option-group=holes]').evaluate(el=>el.open));
+ assert.ok((await state()).top>0,'Option edits must retain scroll');
+ await page.screenshot({path:'folder-qa/options-scroll-bottom.png'});
+ // Remove test hole; existing regression flow remains unchanged.
+ await click('delete');
+ await opts.evaluate(el=>el.scrollTop=0);await page.locator('[data-option-group=more-colours] summary').click();
+ await click('colour','#77b8df');assert.ok(await page.locator('[data-option-group=more-colours]').evaluate(el=>el.open));
+ await click('colour','#26345f');
+ await page.screenshot({path:'folder-qa/options-scroll-top.png'});
  await click('step','3');await click('tool','Pocket');await click('add-pocket');
  await page.locator('[data-folder-field="obj.w"]').fill('95');await page.locator('[data-folder-field="obj.w"]').press('Tab');
  assert.equal(await page.locator('[data-folder-field="notch.0.d"]').inputValue(),'25');
@@ -141,7 +165,7 @@ try{
  await rc('step','2');await rc('material-card','PP');
  await ref.locator('[data-folder-field="metalEdge"]').check();
  await ref.locator('[data-folder-field="mechanism"]').check();
- await rc('tool','Hole & Eyelet');await rc('add-hole');await rc('tool','Material');
+ await ref.locator('[data-option-group=holes] summary').click();await rc('add-hole');
  await ready();await ref.locator('.folder-material-details').evaluate(el=>el.open=false);
  await ref.screenshot({path:'folder-qa/reference-02-material.png'});
  await rc('step','3');
