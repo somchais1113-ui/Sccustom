@@ -1,4 +1,4 @@
-import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES,folderComponents,componentFaceRect,pocketWelds,spineLabelTextLayout} from './folder-geometry.js?v=folder-component-engine-v1';
+import {folderGeometry,pocketPath,holePosition,folderChecks,SURFACES,folderComponents,componentFaceRect,pocketWelds,spineLabelTextLayout} from './folder-geometry.js?v=folder-accessible-size-v1';
 import {getFolderAsset,dataURL} from './folder-assets.js';
 import {zipFile} from './exporter.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));

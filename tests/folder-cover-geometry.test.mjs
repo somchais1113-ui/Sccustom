@@ -69,3 +69,5 @@ test('zero-hinge reference miter joins inner surfaces without overlapping boards
  }
  assert.equal(folderAssembly(newFolder()).miter,0);
 });
+
+test('new folder defaults to outside 2D while saved draft preserves chosen view',()=>{const d=newFolder();assert.equal(d.face,'outside');assert.equal(cleanFolderDraft({...d,face:'3d'}).face,'3d');assert.equal(cleanFolderDraft({...d,face:'inside'}).face,'inside');});
