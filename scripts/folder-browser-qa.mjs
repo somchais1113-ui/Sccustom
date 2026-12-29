@@ -10,7 +10,10 @@ try{
  await page.goto(process.env.FOLDER_QA_URL||'http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-choice=essential]').click();
  await page.locator('[data-action=entry-guest]').click();
+ const railStyle=pg=>pg.locator('#app > .topbar').evaluate(el=>{const logo=el.querySelector('.sc-custom-logo img'),name=el.querySelector('.rail-studio-name'),footer=el.querySelector('.rail-footer'),nav=el.querySelector('.topnav button');return {background:getComputedStyle(el).backgroundImage,width:el.getBoundingClientRect().width,logoWidth:logo.getBoundingClientRect().width,nameAlign:getComputedStyle(name).textAlign,nameSize:getComputedStyle(name).fontSize,footer:getComputedStyle(footer).backgroundColor,navSize:getComputedStyle(nav).fontSize};});
+ const masterRail=await railStyle(page);
  await page.getByRole('link',{name:'Customize Studio',exact:true}).click();
+ assert.deepEqual(await railStyle(page),masterRail,'Pen sidebar must match home');
  await page.locator('#production-method').selectOption('Folder');
  await page.locator('[data-folder-workspace]').waitFor();
  const action=(k,v)=>page.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();
@@ -18,12 +21,34 @@ try{
  const click=async(k,v)=>{const loc=action(k,v);await reveal(loc);await loc.click();};
  const wait3D=()=>page.locator('[data-folder-canvas] p').filter({hasText:'Reference geometry'}).waitFor({timeout:45000});
  await mkdir('folder-qa',{recursive:true});
- await wait3D();
+ assert.deepEqual(await railStyle(page),masterRail,'Folder sidebar must match home');
+ assert.equal(await action('face','outside').getAttribute('aria-pressed'),'true','New folder starts on flat outside preview');
+ await page.locator('[data-folder-canvas] svg').waitFor();
+ assert.equal(await page.locator('.folder-views button').first().getAttribute('data-value'),'outside');
+ assert.ok(await page.locator('[data-folder-dimensions] text').first().evaluate(el=>Number(getComputedStyle(el).fontWeight)>=700));
+ const custom=action('template','custom');
+ assert.ok(await custom.evaluate(el=>getComputedStyle(el).backgroundColor==='rgb(165, 18, 40)' && Number(getComputedStyle(el).fontWeight)>=700 && el.getBoundingClientRect().height>=48));
+ await page.screenshot({path:'folder-qa/master-sidebar-default-2d.png',fullPage:true});
+ await click('face','3d');await wait3D();
  for(const [id,width] of [['portfolio-19',485],['binder-35',540],['arch-96',650]]){
   await click('template',id);
   assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),new RegExp('Board '+width+' ×'));
  }
  await wait3D();
+ // Closed, partly open and flat poses must render for all reference hinge widths.
+ await mkdir('folder-qa',{recursive:true});
+ for(const id of ['portfolio-19','binder-35','arch-96']){
+  await click('template',id);await wait3D();
+  const seen=new Set();
+  for(const open of [0,90,180]){
+   const field=page.locator('[data-folder-field="open"]');await reveal(field);await field.fill(String(open));await field.press('Tab');await wait3D();
+   const data=await page.locator('[data-folder-3d]').evaluate(c=>c.toDataURL('image/png'));seen.add(data);
+   await page.screenshot({path:'folder-qa/cover-'+id+'-'+open+'.png'});
+  }
+  assert.equal(seen.size,3,'Different opening angles must draw different poses');
+ }
+ const openField=page.locator('[data-folder-field="open"]');await reveal(openField);await openField.fill('0');await openField.press('Tab');await wait3D();
+ await page.locator('.folder-camera-details').evaluate(el=>el.open=false);
  const canvas=page.locator('[data-folder-3d]'),image0=await canvas.evaluate(c=>c.toDataURL('image/png'));
  const box=await canvas.boundingBox();assert.ok(box);
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);
@@ -49,7 +74,18 @@ try{
  await cut.saveAs('folder-qa/step1-dieline.svg');
  assert.match(await readFile('folder-qa/step1-dieline.svg','utf8'),/width="686mm"/);
  await click('template','portfolio-19');
- await click('step','1');await click('template','custom');await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ await click('step','1');await click('template','custom');
+ assert.ok(await page.locator('[data-folder-field="front"]').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16 && Number(getComputedStyle(el).fontWeight)>=700));
+ await page.screenshot({path:'folder-qa/custom-size-selected.png',fullPage:true});await page.locator('[data-folder-field="front"]').fill('240');await page.locator('[data-folder-field="front"]').press('Tab');assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ const sync=page.locator('[data-folder-field="coverSync"]');await sync.uncheck();
+ await page.locator('[data-folder-field="back"]').fill('255');await page.locator('[data-folder-field="back"]').press('Tab');
+ assert.equal(await page.locator('[data-folder-field="front"]').inputValue(),'240');
+ assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),/Board 518 ×/);
+ await page.locator('[data-folder-field="hinge"]').fill('60');await page.locator('[data-folder-field="hinge"]').press('Tab');
+ assert.equal(await page.locator('[data-folder-field="hinge"]').inputValue(),'2');
+ await sync.check();assert.equal(await page.locator('[data-folder-field="back"]').inputValue(),'240');
+ assert.match(await page.locator('[data-folder-dimension-summary]').innerText(),/Board 503 ×/);
+
  await click('step','2');await click('material-card','Duraplast');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'false');await click('inner-pocket');assert.equal(await action('inner-pocket').getAttribute('aria-pressed'),'true');
  await click('step','3');await click('tool','Pocket');await click('add-pocket');
  await page.locator('[data-folder-field="obj.w"]').fill('95');await page.locator('[data-folder-field="obj.w"]').press('Tab');
@@ -72,7 +108,7 @@ try{
   await page.screenshot({path:'folder-qa/viewport-'+width+'.png',fullPage:true});
  }
  await page.setViewportSize({width:1440,height:950});await click('tool','Upload Artwork');await click('select');await page.screenshot({path:'folder-qa/artwork-properties.png',fullPage:true});
- for(const step of ['1','2','4']){await click('step',step);await wait3D();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
+ for(const step of ['1','2','4']){await click('step',step);assert.deepEqual(await railStyle(page),masterRail);if(step==='1'){assert.equal(await action('face','outside').getAttribute('aria-pressed'),'true');await page.locator('[data-folder-canvas] svg').waitFor();}else await wait3D();await page.screenshot({path:'folder-qa/step-'+step+'.png',fullPage:true});}
  await click('step','4');for(const step of ['2','3','4']){
   await click('step',step);
   for(const width of [2048,1440,1024,768,375]){
@@ -86,7 +122,7 @@ try{
  const [zip]=await Promise.all([page.waitForEvent('download'),click('package')]);await zip.saveAs('folder-qa/prepress.zip');
  const zipBytes=await readFile('folder-qa/prepress.zip');assert.ok(zipBytes.includes(original));assert.ok(zipBytes.includes(Buffer.from('NOT PRESS READY')));
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-folder-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
- await page.locator('#production-method').selectOption('Sleeve');await page.locator('[data-sleeve-workspace]').waitFor();await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
+ await page.locator('#production-method').selectOption('Sleeve');await page.locator('[data-sleeve-workspace]').waitFor();assert.deepEqual(await railStyle(page),masterRail,'Sleeve sidebar must match home');await page.locator('#production-method').selectOption('Silkscreen');await page.locator('.order-product-page').waitFor();
  assert.deepEqual(errors,[]);
  // Separate fresh, reference-sized specimen. Screenshots use real interactive controls,
  // without putting demonstration copy or hardware into the production defaults.
@@ -100,7 +136,7 @@ try{
  const act=(k,v)=>ref.locator('[data-folder-action="'+k+'"]'+(v?'[data-value="'+v+'"]':'')).first();
  const rc=async(k,v)=>{const loc=act(k,v);await reveal(loc);await loc.click();};
  const ready=()=>ref.locator('[data-folder-canvas] p').filter({hasText:'Reference geometry'}).waitFor({timeout:45000});
- await rc('template','arch-96');await ready();
+ await rc('template','arch-96');await ref.locator('[data-folder-canvas] svg').waitFor();
  await ref.screenshot({path:'folder-qa/reference-01-product.png'});
  await rc('step','2');await rc('material-card','PP');
  await ref.locator('[data-folder-field="metalEdge"]').check();
@@ -117,6 +153,28 @@ try{
  await ref.locator('[data-folder-canvas] svg image').waitFor();
  await ref.screenshot({path:'folder-qa/reference-03-artwork.png'});
  await rc('step','4');await ready();await ref.screenshot({path:'folder-qa/reference-04-review.png'});
+ // Phase 02: all enabled accessories, true inside/outside proof, label and opened mesh.
+ await rc('step','2');await rc('inner-pocket');assert.equal(await act('inner-pocket').getAttribute('aria-pressed'),'true');
+ await rc('face','inside');await ref.locator('[data-folder-canvas] svg').waitFor();
+ const component=(name)=>ref.locator('[data-folder-canvas] [data-folder-component="'+name+'"]');
+ assert.equal(await component('metal-edge').count(),8);assert.equal(await component('mechanism').count(),1);
+ assert.equal(await component('pocket').count(),1);assert.equal(await component('eyelet').count(),1);
+ assert.equal(await ref.locator('[data-folder-canvas] [data-folder-weld]').count(),3);
+ await ref.screenshot({path:'folder-qa/component-inside-2d.png'});
+ await rc('step','3');await rc('tool','Spine Label');await ref.locator('[data-folder-field="label.enabled"]').check();
+ await ref.locator('[data-folder-field="labelText"]').fill('REFERENCE 2026');await ref.locator('[data-folder-field="labelText"]').press('Tab');
+ const labelFit=await ref.locator('[data-folder-canvas] svg').evaluate(el=>{const a=el.getBoundingClientRect(),b=el.parentElement.getBoundingClientRect();return {h:a.height,bh:b.height,top:a.top,btop:b.top,bottom:a.bottom,bbottom:b.bottom};});
+ assert.ok(labelFit.h<=labelFit.bh+1&&labelFit.top>=labelFit.btop-1&&labelFit.bottom<=labelFit.bbottom+1,JSON.stringify(labelFit));
+ assert.match(await ref.locator('[data-folder-canvas] svg').innerHTML(),/rotate\(-90\)/);
+ await ref.screenshot({path:'folder-qa/component-label-2d.png'});
+ await rc('face','outside');await component('spine-label').waitFor();assert.match(await component('spine-label').textContent(),/REFERENCE 2026/);
+ await ref.screenshot({path:'folder-qa/component-outside-2d.png'});
+ await rc('face','3d');await ready();
+ const adjust=async(key,v)=>{let loc=ref.locator('[data-folder-field="'+key+'"]');await reveal(loc);await loc.fill(String(v));await loc.press('Tab');await ready();};
+ const snap=async name=>{await ref.locator('.folder-camera-details').evaluate(el=>el.open=false);await ref.screenshot({path:'folder-qa/'+name+'.png'});};
+ await adjust('open',180);await adjust('angle',145);await snap('component-open-inside-3d');
+ await adjust('open',90);await snap('component-half-open-3d');
+ await adjust('open',0);await adjust('angle',35);await snap('component-closed-outside-3d');
  assert.deepEqual(refErrors,[]);await ref.close();
  console.log('Folder browser smoke: four viewports, material, notch, hole, byte-identical download, ZIP, reload, sleeve and pen switch.');
 }finally{await browser.close();}
