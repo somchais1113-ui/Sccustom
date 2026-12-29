@@ -1,6 +1,6 @@
 import {FOLDER_MASTERS,SURFACES,MATERIALS,COLORS,newFolder,cleanFolderDraft,folderGeometry,folderChecks,artworkBox,num,round,FOLDER_DIMENSIONS,setFolderDimension,setFolderCoverSync,selectFolderMaster,moveFolderComponentPanel,newFolderHole,newFolderPocket} from './folder-geometry.js?v=folder-accessible-size-v1';
 import {importFolderAsset,getFolderAsset,dataURL} from './folder-assets.js';
-import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-accessible-size-v1';
+import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-hinge-dimension-v1';
 import {downloadBlob,downloadText} from './exporter.js';
 import {createFolder3D} from './folder-preview-3d.js?v=folder-gallery-v3';
 import {currentLanguage} from './i18n.js';
