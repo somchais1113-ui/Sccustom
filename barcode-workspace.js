@@ -1,5 +1,5 @@
 import {createCompanyGateway} from './company-gateway-client.js';
-import {COMPANY_SSO_PILOT_URL} from './company-sso-config.js';
+import {COMPANY_SSO_PILOT_URL,COMPANY_SSO_OWNER_HASH} from './company-sso-config.js';
 /* First-party Barcodezy warm workspace. No product data, credentials or tokens cross origins. */
 const QA_ORIGIN="https://sccustom-git-feat-company-single-login-pilot-somchai-work.vercel.app";
 const QA_ENGINE_ORIGIN="https://barcodezyofficial-git-feat-company-sso-gate-0db495-somchai-work.vercel.app";
@@ -7,7 +7,18 @@ const ORIGIN=typeof window!=="undefined"&&window.location?.origin===QA_ORIGIN&&!
 const NAME="SCBarcodezyCompanyWorkspace";
 const SSO_NAME="SCBarcodezyCompanySsoWorkspace";
 const pilotRequested=typeof window!=="undefined"&&new URLSearchParams(window.location?.search||"").get("barcodeSso")==="pilot";
-export const companySsoEnabled=()=>pilotRequested&&!!COMPANY_SSO_PILOT_URL;
+// Only route the configured Owner into production SSO. This hash is not an authentication credential.
+const production=typeof window!=="undefined"&&window.location?.origin==="https://sccustom.vercel.app"&&/^[a-f0-9]{64}$/.test(COMPANY_SSO_OWNER_HASH);
+const normalizeEmail=email=>String(email||"").trim().toLowerCase();
+let matchedOwner="";
+export async function prepareCompanySsoIdentity(email){
+ const normalized=normalizeEmail(email);
+ if(!production||!normalized.endsWith("@dhas.com")||!globalThis.crypto?.subtle)return false;
+ if(normalized===matchedOwner)return true;
+ try{const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("")===COMPANY_SSO_OWNER_HASH){matchedOwner=normalized;return true;}}catch{}
+ return false;
+}
+export const companySsoEnabled=(email="")=>!!COMPANY_SSO_PILOT_URL&&(production?!!matchedOwner&&normalizeEmail(email)===matchedOwner:pilotRequested&&!COMPANY_SSO_OWNER_HASH);
 let ssoMode=false,ssoCanManage=false,ssoClient=null,ssoGetter=null,ssoTicket=null,ssoFlight=null,ssoEpoch=0,ssoLastDelivery=0,ssoState="idle";
 export const barcodezyCanManage=()=>ssoMode&&ssoCanManage;
 export const barcodezySsoState=()=>ssoState;
@@ -36,8 +47,8 @@ async function issueSsoTicket(){
  }catch(err){if(e===ssoEpoch){ssoCanManage=false;ssoState=err.code==="FORBIDDEN"?"public":"unavailable";status();if(validPeer()&&connected)peer.postMessage({type:"SCB_HUB_COMMAND",action:"sso.denied",nonce,reason:ssoState},ORIGIN);}}})();
  ssoFlight=flight;try{await flight;}finally{if(e===ssoEpoch)ssoFlight=null;}
 }
-export function beginCompanySso(tokenGetter){
- if(!companySsoEnabled()||typeof tokenGetter!=="function")return false;
+export function beginCompanySso(tokenGetter,email=""){
+ if(!companySsoEnabled(email)||typeof tokenGetter!=="function")return false;
  if(!ssoMode){disconnectBarcodezy();ssoMode=true;}
  ssoGetter=tokenGetter;void issueSsoTicket();return openCompanyBarcode("warm");
 }

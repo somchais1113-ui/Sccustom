@@ -20,7 +20,7 @@ test('Single Login pilot uses the existing identity only at company gateway; chi
  globalThis.__syntheticGateway={request:async(action,payload)=>{calls.push({action,payload});return {ticket,expiresAt:Date.now()+90000,sessionExpiresAt:Date.now()+1800000,canManage:true,role:'Owner'}},close(){closed=true}};
  try{
   let source=await readFile(new URL('../barcode-workspace.js',import.meta.url),'utf8');
-  source=source.replace("'./company-gateway-client.js'",JSON.stringify(dataModule("export const createCompanyGateway=()=>globalThis.__syntheticGateway;"))).replace("'./company-sso-config.js'",JSON.stringify(dataModule("export const COMPANY_SSO_PILOT_URL="+JSON.stringify(pinned)+";")));
+  source=source.replace("'./company-gateway-client.js'",JSON.stringify(dataModule("export const createCompanyGateway=()=>globalThis.__syntheticGateway;"))).replace("'./company-sso-config.js'",JSON.stringify(dataModule("export const COMPANY_SSO_PILOT_URL="+JSON.stringify(pinned)+";export const COMPANY_SSO_OWNER_HASH='';")));
   const m=await import(dataModule(source));assert.equal(m.companySsoEnabled(),true);assert.equal(m.beginCompanySso(()=>idToken),true);
   await new Promise(r=>setImmediate(r));
   assert.equal(calls.length,1);assert.equal(calls[0].payload.idToken,idToken);assert.equal(m.barcodezyCanManage(),true);
@@ -35,4 +35,14 @@ test('Single Login pilot uses the existing identity only at company gateway; chi
   m.openCompanyBarcode('barcode','batch');assert.equal(opened.length,1);assert.equal(sent.at(-1).value.action,'barcode');
   m.disconnectBarcodezy();assert.equal(sent.at(-1).value.action,'signout');assert.equal(closed,true);assert.equal(m.barcodezyCanManage(),false);
  }finally{globalThis.window=prior;globalThis.__syntheticGateway=priorGateway;}
+});
+
+test('official production owner routing never accepts guest, another employee or preview query override',async()=>{
+ const prior=globalThis.window;const fake=new EventTarget();fake.location={origin:'https://sccustom.vercel.app',search:'?barcodeSso=pilot'};globalThis.window=fake;
+ const {createHash}=await import('node:crypto');const email='synthetic-owner@dhas.com';const hash=createHash('sha256').update(email).digest('hex');
+ try{
+  let source=await readFile(new URL('../barcode-workspace.js',import.meta.url),'utf8');
+  source=source.replace("'./company-gateway-client.js'",JSON.stringify(dataModule("export const createCompanyGateway=()=>{throw Error('not needed')};"))).replace("'./company-sso-config.js'",JSON.stringify(dataModule("export const COMPANY_SSO_PILOT_URL="+JSON.stringify(pinned)+";export const COMPANY_SSO_OWNER_HASH="+JSON.stringify(hash)+";")));
+  const m=await import(dataModule(source));assert.equal(m.companySsoEnabled(),false);assert.equal(m.companySsoEnabled(email),false);assert.equal(await m.prepareCompanySsoIdentity('another@dhas.com'),false);assert.equal(await m.prepareCompanySsoIdentity(email),true);assert.equal(m.companySsoEnabled(email),true);assert.equal(m.companySsoEnabled('another@dhas.com'),false);assert.equal(m.companySsoEnabled('owner@gmail.com'),false);assert.equal(m.companySsoEnabled(),false);
+ }finally{globalThis.window=prior;}
 });

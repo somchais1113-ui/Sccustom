@@ -2,7 +2,7 @@ import {FOLDER_MASTERS,SURFACES,MATERIALS,COLORS,newFolder,cleanFolderDraft,fold
 import {importFolderAsset,getFolderAsset,dataURL} from './folder-assets.js';
 import {folderSvg,folderPackage,boundsFor} from './folder-export.js?v=folder-accessible-size-v1';
 import {downloadBlob,downloadText} from './exporter.js';
-import {createFolder3D} from './folder-preview-3d.js?v=folder-accessible-size-v1';
+import {createFolder3D} from './folder-preview-3d.js?v=folder-gallery-v3';
 import {currentLanguage} from './i18n.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tr=(th,en)=>currentLanguage()==='th'?th:en;
@@ -24,7 +24,9 @@ export function initFolder(root,job,persist,icon){
  const content=root.querySelector('[data-folder-content]'),status=root.querySelector('[data-folder-status]');
  let active=true,renderId=0,three=null,drag=null,materialTarget=null,zoom=100,cameraView=null,advancedOpen=false,cameraDetailsOpen=false,materialDetailsOpen=false,moreMaterialsOpen=false,labelFit=null;
  const optionStates=new Map();
- cleanup=()=>{active=false;labelFit?.disconnect();three?.dispose?.();};
+ let nextCamera=null,pendingSpin=false,lastContext=null,scrollFrame=0;
+ const scrollPage=()=>d.step!==3&&matchMedia("(min-width:901px)").matches;
+ cleanup=()=>{active=false;labelFit?.disconnect();three?.dispose?.();window.removeEventListener("scroll",onPageScroll);if(scrollFrame)cancelAnimationFrame(scrollFrame);};
  const save=(critical=true)=>{if(critical){job.customerApproved=false;job.ackNotes=false;job.modifiedAt=new Date().toISOString();}if(!persist())status.textContent=tr('บันทึกไม่สำเร็จ กรุณาสำรอง ZIP','Save failed; export a ZIP backup');};
  const face=()=>d.face==='3d'?'outside':d.face;
  const surface=()=>materialTarget||(d.face==='label'?'spine':d.face==='inside'?'inside':'outside');
@@ -43,11 +45,11 @@ export function initFolder(root,job,persist,icon){
    const pocketOn=d.innerPocketEnabled!==false&&d.components.some(x=>x.type==='pocket'&&x.face==='inside');
    const basic=['#26345f','#a32338','#20533e','#171717','#bfc3c7','#ffffff'];
    const swatch=c=>`<button type="button" data-folder-action="colour" data-value="${c}" style="--swatch:${c}" aria-label="${c}" aria-pressed="${s.color===c}">${s.color===c?'✓':''}</button>`;
-   return `<h3 class="folder-panel-title">เลือกวัสดุและสี</h3><h3>วัสดุหุ้มปก</h3><div class="folder-material-cards">${['Paper','PP','Duraplast'].map(card).join('')}</div><details data-option-group="more-materials" class="folder-material-more" ${moreMaterialsOpen||!['Paper','PP','Duraplast'].includes(s.material)?'open':''}><summary>วัสดุเพิ่มเติม</summary><div class="folder-material-cards">${['PVC','Printed Paper','Custom'].map(card).join('')}</div></details>
-   <section class="folder-panel-section"><h3>สีหลักของปก</h3><p class="folder-note">สีอ้างอิง · ${e(s.color.toUpperCase())}</p><div class="folder-swatches">${basic.map(swatch).join('')}</div><details data-option-group="more-colours" class="folder-material-more"><summary>สีเพิ่มเติม / Custom</summary><div class="folder-swatches">${COLORS.filter(c=>!basic.includes(c)).map(swatch).join('')}</div><label class="folder-field">Custom Colour <input data-folder-field="surface.color" type="color" value="${s.color}"></label></details></section>
-   ${d.step===2?`<section class="folder-panel-section"><h3>อุปกรณ์เสริม</h3>${check('ขอบเหล็กกันมุม (Metal Edge)','metalEdge',d.metalEdge)}<button type="button" class="folder-switch-button" data-folder-action="inner-pocket" aria-pressed="${pocketOn}"><span>ซองพลาสติกด้านใน (Inner Pocket)</span><i aria-hidden="true"></i></button>${check('กลไกแฟ้ม (Mechanism)','mechanism',d.mechanism)}</section>`:''}
+   return `<h3 class="folder-panel-title">เลือกวัสดุและสี</h3><section class="folder-option-section" data-preview-context="outside"><h3>วัสดุหุ้มปก</h3><div class="folder-material-cards">${['Paper','PP','Duraplast'].map(card).join('')}</div><details data-option-group="more-materials" class="folder-material-more" ${moreMaterialsOpen||!['Paper','PP','Duraplast'].includes(s.material)?'open':''}><summary>วัสดุเพิ่มเติม</summary><div class="folder-material-cards">${['PVC','Printed Paper','Custom'].map(card).join('')}</div></details></section>
+   <section class="folder-panel-section folder-option-section" data-preview-context="outside"><h3>สีหลักของปก</h3><p class="folder-note">สีอ้างอิง · ${e(s.color.toUpperCase())}</p><div class="folder-swatches">${basic.map(swatch).join('')}</div><details data-option-group="more-colours" class="folder-material-more"><summary>สีเพิ่มเติม / Custom</summary><div class="folder-swatches">${COLORS.filter(c=>!basic.includes(c)).map(swatch).join('')}</div><label class="folder-field">Custom Colour <input data-folder-field="surface.color" type="color" value="${s.color}"></label></details></section>
+   ${d.step===2?`<section class="folder-panel-section folder-option-section" data-preview-context="outside"><h3>อุปกรณ์เสริม</h3>${check('ขอบเหล็กกันมุม (Metal Edge)','metalEdge',d.metalEdge)}<button type="button" class="folder-switch-button" data-folder-action="inner-pocket" aria-pressed="${pocketOn}"><span>ซองพลาสติกด้านใน (Inner Pocket)</span><i aria-hidden="true"></i></button>${check('กลไกแฟ้ม (Mechanism)','mechanism',d.mechanism)}</section>`:''}
    <details data-option-group="material-print" class="folder-advanced folder-material-details" ${materialDetailsOpen?'open':''}><summary>ปรับรายละเอียดวัสดุ / การพิมพ์</summary>${select('Target Surface','materialSurface',surface(),[['outside','Outside Cover'],['inside','Inside Cover'],['spine','Spine']])}${field('Material Code','surface.code',s.code,{type:'text'})}${select('Finish','surface.finish',s.finish,['Matte','Gloss'])}${select('Process','surface.process',s.process,['No Printing','Silkscreen','Stamp Foil','Offset','Digital'])}${check('Spine matches outside','linked',d.linked)}</details>
-   ${d.step===2?`<details class="folder-option-group" data-option-group="pockets"><summary>ซองแฟ้ม / Pocket</summary><div class="folder-option-body">${fields('Pocket',true)}</div></details><details class="folder-option-group" data-option-group="holes"><summary>รูเจาะ / Eyelet</summary><div class="folder-option-body">${fields('Hole & Eyelet',true)}</div></details>`:''}`;
+   ${d.step===2?`<details class="folder-option-group" data-option-group="pockets" data-preview-context="inside"><summary>ซองแฟ้ม / Pocket</summary><div class="folder-option-body">${fields('Pocket',true)}</div></details><details class="folder-option-group" data-option-group="holes" data-preview-context="outside"><summary>รูเจาะ / Eyelet</summary><div class="folder-option-body">${fields('Hole & Eyelet',true)}</div></details>`:''}`;
   }
   if(['Upload Artwork','Logo'].includes(tool)||(d.step===3&&a?.assetId&&tool!=='Layers'))return `<h3 class="folder-panel-title">ปรับแต่งวัตถุ</h3>${a?.assetId?`<section class="folder-panel-section"><h3>จัดวาง (Alignment)</h3><div class="folder-align-grid">${['left','center','right','top','middle','bottom'].map((x,i)=>btn('align',['⇤','↔','⇥','⤒','↕','⤓'][i],'data-value="'+x+'" aria-label="'+x+'" title="'+x+'"')).join('')}</div></section><section class="folder-panel-section"><h3>ขนาดและตำแหน่ง</h3><div class="folder-fields">${field('กว้าง (W) mm','obj.w',a.w,{min:.1})}${field('สูง (H) mm','obj.h',a.h,{min:.1})}${field('ตำแหน่ง X mm','obj.x',a.x,{min:-1500})}${field('ตำแหน่ง Y mm','obj.y',a.y,{min:-1500})}</div>${check('Lock aspect ratio','obj.locked',a.locked)}</section><section class="folder-panel-section"><h3>ความโปร่งใส (Opacity)</h3><div class="folder-opacity"><input type="range" aria-label="Opacity slider" data-folder-field="obj.opacity" min="0" max="100" step="1" value="${a.opacity??100}">${field('%','obj.opacity',a.opacity??100,{min:0,max:100,step:1})}</div></section><section class="folder-panel-section"><h3>จัดลำดับเลเยอร์</h3><div class="folder-fields">${btn('layer-order','ย้ายไปหน้าสุด','data-value="front"')}${btn('layer-order','ย้ายไปหลังสุด','data-value="back"')}</div></section><details class="folder-advanced"><summary>ตัวเลือกอาร์ตเวิร์กเพิ่มเติม</summary>${field('Rotation °','obj.rotation',a.rotation,{min:-360,max:360})}${check('Full cover / check bleed','obj.full',a.full)}<div class="folder-actions">${['original','fit','fill'].map(x=>btn('placement',x,'data-value="'+x+'"')).join('')}</div>${btn('original','Download original')}${btn('delete','Remove')}</details>`: '<p class="folder-note">เลือกอาร์ตเวิร์กบน Canvas หรืออัปโหลดไฟล์เพื่อปรับแต่ง</p>'}<div class="folder-file-list">${d.art[f].map(x=>btn('select',x.name,'data-id="'+e(x.id)+'" aria-pressed="'+(d.selected===x.id)+'"')).join('')}</div>`;
   if(tool==='Text')return `<h3>Text Artwork</h3>${field('ข้อความ / Text','text',d.text[f],{type:'text'})}<p class="folder-note">Review text only; outline fonts in prepress before final output.</p>`;
@@ -59,12 +61,12 @@ export function initFolder(root,job,persist,icon){
   return `<h3>Dimension & Bleed</h3>${check('Show guides','guides',d.guides)}${field('Outside bleed mm','bleed',d.bleed,{max:30})}${field('Outside wrap mm','wrap',d.wrap,{max:100})}${field('Inside bleed mm','innerBleed',d.innerBleed,{max:30})}${field('Inside wrap mm','innerWrap',d.innerWrap,{max:100})}<p>Artwork: ${g.artWidth} × ${g.artHeight} mm</p>`;
  }
  async function paint(){
-  const token=++renderId;labelFit?.disconnect();labelFit=null;if(three?.getView)cameraView=three.getView();three?.dispose?.();three=null;
+  const token=++renderId;labelFit?.disconnect();labelFit=null;if(three?.getView)cameraView=three.getView();if(nextCamera){cameraView=nextCamera;nextCamera=null;}three?.dispose?.();three=null;
   const assets={};for(const f of SURFACES)for(const a of d.art[f]){try{if(!cache.has(a.assetId)){const v=await getFolderAsset(a.assetId);if(v?.preview)cache.set(a.assetId,await dataURL(v.preview));}if(cache.has(a.assetId))assets[a.assetId]=cache.get(a.assetId);}catch{}}
   if(!active||token!==renderId)return;
   const thumb=content.querySelector('[data-folder-thumb]'),item=d.art[face()].find(x=>x.id===d.selected)||d.art[face()].at(-1);if(thumb&&item&&assets[item.assetId]){thumb.src=assets[item.assetId];thumb.hidden=false;}
   const stage=content.querySelector('[data-folder-canvas]');if(!stage)return;
-  if(d.face==='3d'){stage.innerHTML='<canvas data-folder-3d aria-label="Interactive 3D folder"></canvas><p>Loading 3D renderer…</p>';try{const instance=await createFolder3D(stage.querySelector('canvas'),structuredClone(d),assets,cameraView);if(!active||token!==renderId){instance.dispose();return;}three=instance;stage.querySelector('p').textContent='ลากเพื่อหมุน · Scroll เพื่อซูม · Reference geometry';}catch(err){if(active&&token===renderId)stage.querySelector('p').textContent='3D unavailable: '+err.message;}return;}
+  if(d.face==='3d'){stage.innerHTML='<canvas data-folder-3d aria-label="Interactive 3D folder"></canvas><p>Loading 3D renderer…</p>';try{const instance=await createFolder3D(stage.querySelector('canvas'),structuredClone(d),assets,cameraView);if(!active||token!==renderId){instance.dispose();return;}three=instance;stage.querySelector('p').textContent='ลากเพื่อหมุน · Ctrl + Scroll เพื่อซูม · Reference geometry';if(pendingSpin){pendingSpin=false;three.spin();}}catch(err){if(active&&token===renderId)stage.querySelector('p').textContent='3D unavailable: '+err.message;}return;}
   stage.innerHTML=folderSvg(d,face(),assets,d.step===4?'proof':'editor',true);
   const missing=d.art[face()].filter(a=>!assets[a.assetId]);if(missing.length)msg('Original asset missing — re-upload: '+missing.map(a=>a.name).join(', '));
   const svg=stage.querySelector('svg'),obj=selected();if(svg){
@@ -87,6 +89,7 @@ export function initFolder(root,job,persist,icon){
   const oldPanel=content.querySelector('.folder-properties');
   const sameStep=root.dataset.folderStep===String(d.step);
   const scrollTop=sameStep?oldPanel?.scrollTop||0:0;
+  const pageTop=sameStep?window.scrollY:0;
   if(root.dataset.folderStep==='2')for(const group of oldPanel?.querySelectorAll('[data-option-group]')||[])optionStates.set(group.dataset.optionGroup,group.open);
   const oldDetails=content.querySelector('.folder-product-panel .folder-advanced');if(oldDetails&&root.dataset.folderStep==='1')advancedOpen=oldDetails.open;
   const oldCameraDetails=content.querySelector('.folder-camera-details');if(oldCameraDetails)cameraDetailsOpen=oldCameraDetails.open;
@@ -95,18 +98,44 @@ export function initFolder(root,job,persist,icon){
   root.dataset.folderStep=String(d.step);
   const artwork=d.step===3, is3d=d.face==='3d';
   const stepper=`<nav class="folder-steps" aria-label="Folder workflow">${steps.map((t,i)=>`<button type="button" data-folder-action="step" data-value="${i+1}" aria-current="${d.step===i+1?'step':'false'}" data-complete="${d.step>i+1}"><span class="folder-step-number">${d.step>i+1?'✓':String(i+1).padStart(2,'0')}</span><span>${e(tr(t,['Product','Material','Artwork','Review'][i]))}</span></button>`).join('')}</nav>`;
-  const viewOrder=(d.step===1||artwork)?['outside','inside','label','3d']:['3d','outside','inside','label'];
-  const views=`<div class="folder-views" aria-label="Preview views">${viewOrder.map(f=>btn('face',f==='3d'?'3D Preview':f==='outside'?'ปกนอก (2D)':f==='inside'?'ปกใน (2D)':'ป้ายสัน','data-value="'+f+'" aria-pressed="'+(d.face===f)+'"')).join('')}</div>`;
+  const viewOrder=['outside','inside','label','3d'];
+  const views=`<div class="folder-views" aria-label="Preview views">${viewOrder.map(f=>btn('face',f==='3d'?'3D':f==='outside'?'ปกนอก (2D)':f==='inside'?'ปกใน (2D)':'สันแฟ้ม','data-value="'+f+'" aria-pressed="'+(d.face===f)+'"')).join('')}${!artwork?btn('camera-spin','⟳ 360°','aria-label="หมุนดู 360 องศา"'):''}</div>`;
   const mainTools=['Text','Logo','Spine Label','Layers'],toolLabels={Text:'เพิ่มข้อความ (Text)',Logo:'เพิ่มโลโก้ (Logo)','Spine Label':'ป้ายสัน (Spine Label)',Layers:'เลเยอร์ (Layers)',Material:'วัสดุและสี','Upload Artwork':'อัปโหลดอาร์ตเวิร์ก',Pocket:'ซอง / Pocket','Hole & Eyelet':'รูเจาะ / Eyelet',Mechanism:'กลไกแฟ้ม',Dimension:'ขนาด / Bleed'};
   const toolButton=([t,i])=>`<button type="button" data-folder-action="tool" data-value="${t}" aria-pressed="${d.tool===t}">${icon(i,18)||''}<span>${toolLabels[t]}</span></button>`;
   const left=artwork?`<aside class="folder-tools" aria-label="Tools"><h3 class="folder-panel-title">อัปโหลดอาร์ตเวิร์ก</h3>${uploadZone()}<h3>เครื่องมือออกแบบ</h3>${tools.filter(([t])=>mainTools.includes(t)).sort((a,b)=>mainTools.indexOf(a[0])-mainTools.indexOf(b[0])).map(toolButton).join('')}<details class="folder-advanced folder-extra-tools" ${!mainTools.includes(d.tool)&&d.tool!=='Upload Artwork'?'open':''}><summary>เครื่องมือเพิ่มเติม</summary>${tools.filter(([t])=>!mainTools.includes(t)).map(toolButton).join('')}</details></aside>`:'';
-  const cameraTools=is3d?`<div class="folder-stage-bottom"><div class="folder-stage-utilities">${d.step===1?btn('cut','⇩ ดาวน์โหลดไดคัท (.SVG)'):''}</div><div class="folder-spin">${btn('camera-spin','⟳ หมุนดู 360°')}</div><details class="folder-camera-details" ${cameraDetailsOpen?'open':''}><summary aria-label="3D view controls">•••</summary><div class="folder-camera-popover">${btn('camera-reset','⟲ Reset view')}${btn('snapshot','PNG Snapshot')}<div class="folder-fields">${field('Angle °','angle',d.angle,{min:-180,max:180})}${field('Open °','open',d.open,{max:180})}</div></div></details></div>`:`<div class="folder-artwork-controls">${check('แสดงเส้นไดคัท','guides',d.guides)}<div class="folder-actions">${btn('zoom','−','data-value="-25"')}${btn('zoom-reset',zoom+'%')}${btn('zoom','+','data-value="25"')}${d.step===1?btn('cut','⇩ ดาวน์โหลดไดคัท (.SVG)'):''}</div></div>`;
+  const cameraTools=is3d?`<div class="folder-stage-bottom"><div class="folder-stage-utilities">${d.step===1?btn('cut','⇩ ดาวน์โหลดไดคัท (.SVG)'):''}</div><div class="folder-spin folder-pose-strip" aria-label="3D opening views">${[["closed","ปิดแฟ้ม"],["half","เปิดปก"],["inside","กางปกใน"]].map(([v,t])=>btn("camera-pose",t,'data-value="'+v+'" aria-pressed="'+(d.open==={closed:0,half:90,inside:180}[v])+'"')).join("")}${artwork?btn("camera-spin","⟳ 360°"):""}</div><details class="folder-camera-details" ${cameraDetailsOpen?'open':''}><summary aria-label="3D view controls">•••</summary><div class="folder-camera-popover">${btn('camera-reset','⟲ Reset view')}${btn('snapshot','PNG Snapshot')}<div class="folder-fields">${field('Angle °','angle',d.angle,{min:-180,max:180})}${field('Open °','open',d.open,{max:180})}</div></div></details></div>`:`<div class="folder-artwork-controls">${check('แสดงเส้นไดคัท','guides',d.guides)}<div class="folder-actions">${btn('zoom','−','data-value="-25"')}${btn('zoom-reset',zoom+'%')}${btn('zoom','+','data-value="25"')}${d.step===1?btn('cut','⇩ ดาวน์โหลดไดคัท (.SVG)'):''}</div></div>`;
   content.innerHTML=stepper+`<div class="folder-layout folder-product-layout folder-full-workspace" data-step="${d.step}" data-preview="${is3d?'3d':'2d'}">${left}<section class="folder-stage folder-product-stage">${views}<div class="folder-stage-head ${is3d?'folder-stage-dimensions-3d':''}">${is3d?'':'<strong>2D Technical Canvas</strong>'}<span data-folder-dimension-summary>${dimensionSummary()}</span></div><div data-folder-canvas class="folder-canvas folder-product-canvas"></div>${cameraTools}</section><aside class="folder-product-panel" aria-label="Properties"><div class="folder-properties" ${d.step===2?'data-folder-options aria-label="Material and component options"':''}>${fields()}</div><footer class="folder-product-next folder-panel-footer">${d.step>1?btn('step','← ย้อนกลับ','data-value="'+(d.step-1)+'"'):''}${d.step<4?btn('step','ต่อไป / Next →','data-value="'+(d.step+1)+'" class="folder-primary"'):btn('package','ส่งออกไฟล์ / ZIP →','class="folder-primary"')}</footer></aside></div>`;
   const panel=content.querySelector('.folder-properties');
   if(d.step===2)for(const group of panel.querySelectorAll('[data-option-group]'))if(optionStates.has(group.dataset.optionGroup))group.open=optionStates.get(group.dataset.optionGroup);
   if(sameStep&&panel)panel.scrollTop=scrollTop;
+  if(scrollPage()||!sameStep)window.scrollTo({top:pageTop,behavior:'instant'});
   void paint();
  }
+ function setPose(pose){
+  d.face='3d';d.open={closed:0,half:90,inside:180}[pose];
+  nextCamera=pose==='closed'?{az:(d.angle+10)*Math.PI/180,el:.32,zoom:1}:{az:Math.PI,el:pose==='inside'?.12:.38,zoom:1};
+ }
+ function onPageScroll(){
+  if(!active||!scrollPage()||d.step!==2||d.face!=='3d'||scrollFrame)return;
+  scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;if(!active||d.step!==2||d.face!=='3d')return;
+   const groups=[...content.querySelectorAll('[data-preview-context]')],line=innerHeight*.72;
+   const group=groups.filter(el=>el.getBoundingClientRect().top<=line).at(-1);
+   if(!group)return;const ctx=group.dataset.previewContext;
+   if(ctx===lastContext)return;lastContext=ctx;
+   if(ctx==='inside'&&d.open!==180){setPose('inside');render();}
+   else if(ctx==='outside'&&d.open!==0){setPose('closed');render();}
+  });
+ }
+ window.addEventListener('scroll',onPageScroll,{passive:true});
+ root.addEventListener('click',ev=>{
+  const summary=ev.target.closest('[data-preview-context] > summary');
+  if(!summary||d.step!==2||d.face!=='3d')return;
+  const group=summary.parentElement,ctx=group.dataset.previewContext;
+  requestAnimationFrame(()=>{if(!active||!group.isConnected||!group.open||d.step!==2||d.face!=='3d')return;
+   lastContext=ctx;const pose=ctx==='inside'?'inside':'closed';
+   if(d.open!==(pose==='inside'?180:0)){setPose(pose);render();}
+  });
+ });
  const resetVerify=()=>{d.verified=false;};
  const update=()=>{save();render();};
  root.addEventListener('input',ev=>{const el=ev.target,k=el.dataset.folderField;if(el.type!=='number'||!['front','back','height','spine','hinge','wrap','bleed','innerWrap','innerBleed','label.w','label.h','label.bleed'].includes(k)||el.value===''||!el.validity.valid)return;const v=Number(el.value);if(k.startsWith('label.')){d.label[k.split('.')[1]]=v;resetVerify();}else{setFolderDimension(d,k,v);if(d.coverSync&&['front','back'].includes(k)){const other=k==='front'?'back':'front';const peer=content.querySelector('[data-folder-field="'+other+'"]');if(peer)peer.value=String(v);}}const summary=content.querySelector('[data-folder-dimension-summary]');if(summary)summary.textContent=dimensionSummary();void paint();});
@@ -133,9 +162,9 @@ export function initFolder(root,job,persist,icon){
  root.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-folder-action]');if(!b)return;const action=b.dataset.folderAction,a=selected(),f=face(),g=folderGeometry(d,f);
   try{
-   if(action==='step'){const next=+b.dataset.value;if(next!==d.step){d.step=next;materialTarget=null;d.face=(next===1||next===3)?'outside':'3d';d.selected=next===3?(d.art.outside.at(-1)?.id||''):'';if(next===2)d.tool='Material';if(next===3)d.tool='Upload Artwork';}}
+   if(action==='step'){const next=+b.dataset.value;if(next!==d.step){d.step=next;materialTarget=null;lastContext=null;d.face=(next===1||next===3)?'outside':'3d';d.selected=next===3?(d.art.outside.at(-1)?.id||''):'';if(next===2)d.tool='Material';if(next===3)d.tool='Upload Artwork';}}
    else if(action==='template'){selectFolderMaster(d,b.dataset.value);}
-   else if(action==='face'){d.face=b.dataset.value;materialTarget=null;d.selected='';}
+   else if(action==='face'){d.face=b.dataset.value;materialTarget=null;d.selected='';save(false);render();return;}
    else if(action==='tool'){d.tool=b.dataset.value;if(d.step!==2)d.step=3;if(d.step===2&&d.tool==='Pocket')d.face='inside';if(d.step===2&&d.tool==='Material')d.face='3d';if(d.tool==='Spine Label')d.face='label';else if(['Pocket','Hole & Eyelet','Mechanism'].includes(d.tool)&&!['outside','inside'].includes(d.face))d.face='outside';d.selected=['Upload Artwork','Logo'].includes(d.tool)?(d.art[face()].at(-1)?.id||''):'';}
    else if(action==='material-card'){const m=b.dataset.value;if(MATERIALS.includes(m)){d.surfaces[surface()].material=m;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}}
    else if(action==='colour'){d.surfaces[surface()].color=b.dataset.value;if(d.linked&&surface()==='outside')d.surfaces.spine={...d.surfaces.outside};resetVerify();}
@@ -154,7 +183,8 @@ export function initFolder(root,job,persist,icon){
    else if(action==='remove-notch'&&a?.notches){a.notches.splice(+b.dataset.index,1);resetVerify();}
    else if(action==='duplicate'&&a){const c=structuredClone(a);c.id=crypto.randomUUID();c.y+=5;(a.assetId?d.art[f]:d.components).push(c);d.selected=c.id;if(c.type)resetVerify();}
    else if(action==='delete'&&a){if(a.assetId)d.art[f]=d.art[f].filter(x=>x.id!==a.id);else {d.components=d.components.filter(x=>x.id!==a.id);resetVerify();}d.selected='';}
-   else if(action==='camera-spin'){three?.spin?.();return;}
+   else if(action==='camera-pose'){setPose(b.dataset.value);save(false);render();return;}
+   else if(action==='camera-spin'){if(d.face==='3d'&&three){three.spin();return;}pendingSpin=true;d.face='3d';save(false);render();return;}
    else if(action==='camera-reset'){cameraView=null;three?.resetView?.();return;}
    else if(action==='snapshot'){if(!three)throw Error('3D renderer is not ready');const canvas=root.querySelector('[data-folder-3d]');const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));if(!blob)throw Error('Snapshot failed');downloadBlob(blob,'folder-3d-preview.png');return;}
    else if(action==='original'&&a?.assetId){const asset=await getFolderAsset(a.assetId);if(!asset)throw Error('Original missing');downloadBlob(asset.original,a.name);return;}
