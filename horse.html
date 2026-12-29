@@ -1,0 +1,33 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Horse F4 · SCCUSTOM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2f6;font:17px system-ui;color:#192334}header,footer{padding:18px 5%;background:white}header{border-top:6px solid #981229}b{color:#971830}h1{font-size:clamp(23px,4vw,34px);margin:4px 0}nav{text-align:center;padding:14px}button{background:white;border:1px solid #ccc;padding:10px 16px;border-radius:10px;font:600 16px system-ui;cursor:pointer;margin:3px}button[aria-pressed=true]{background:#99112a;color:white}main{height:56vh;display:grid;place-items:center}canvas,svg{display:block;width:100%;height:100%;min-height:0;touch-action:none}svg{max-width:95%;max-height:94%;filter:drop-shadow(0 8px 7px #10203526)}footer{margin-top:18px;line-height:1.7}p{margin:0;text-align:center}
+</style>
+<header><b>SCCUSTOM　 /　 ตัวอย่างอ้างอิง 01</b><h1>Horse · Lever Arch F4</h1>สีดำ　/　สัน 3 นิ้ว　/　287 × 350 มม. ตามหน้าร้าน</header>
+<nav><button>ปกนอก 2D</button><button>ปกใน 2D</button><button>3D ปิด</button><button>3D เปิด</button></nav>
+<main></main><p role="status"></p>
+<footer><b>สำหรับเทียบรูปทรงเท่านั้น</b> · B2S 6000064<br>ตำแหน่งช่องล็อก รูสันและกลไกเป็นค่าประมาณจากภาพ ยังไม่ได้วัดชิ้นงานจริง ตัวอย่างนี้แยกจากงานลูกค้าและส่งผลิตไม่ได้</footer>
+<script type="module">
+import {horse} from './reference/model.js';
+import {createFolder3D} from './folder-preview-3d.js?v=horse1';
+const stage=document.querySelector('main'),status=document.querySelector('p'),buttons=[...document.querySelectorAll('button')];
+let active,ref;
+async function show(i){
+ buttons.forEach((b,j)=>{b.disabled=true;b.setAttribute('aria-pressed',i===j)});
+ active?.dispose();active=null;
+ try{
+  ref??=horse(await (await fetch('./reference/horse.json')).json());
+  if(i<2){
+   stage.innerHTML=ref.svg(i?'inside':'outside');
+   status.textContent=i?'ช่องล็อกด้านซ้าย · ฐานกลไกด้านขวา':'ปกหลัง　 /　 สัน　 /　 ปกหน้า';
+  }else{
+   status.textContent='กำลังโหลด 3D…';
+   const c=document.createElement('canvas');stage.replaceChildren(c);
+   ref.d.open=i===2?0:180;
+   active=await createFolder3D(c,ref.d,{}, {az:i===2?1.03:Math.PI+.18,el:.21,zoom:.88},ref);
+   status.textContent='ลากเพื่อหมุน · เลื่อนเพื่อซูม';
+  }
+ }catch(e){console.error(e);stage.replaceChildren();status.textContent='โหลดภาพไม่สำเร็จ ลองเลือกปกนอก 2D อีกครั้ง'}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0);
+</script></html>

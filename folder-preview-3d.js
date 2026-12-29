@@ -1,12 +1,12 @@
 import {folderGeometry,folderAssembly,folderComponents,pocketPoints,pocketWelds} from './folder-geometry.js?v=folder-accessible-size-v1';
 import {folderSvg} from './folder-export.js?v=folder-component-engine-v1';
 const url='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
-async function texture(THREE,d,face,assets,panel){
- const g=folderGeometry(d,face),svg=folderSvg(d,face,assets,'surface').replace(/width="[^"]+mm" height="[^"]+mm" viewBox="[^"]+"/,`width="${Math.max(1,Math.round(panel.w*3))}" height="${Math.round(g.height*3)}" viewBox="${panel.x} 0 ${panel.w} ${g.height}"`);
+async function texture(THREE,d,face,assets,panel,reference){
+ const g=folderGeometry(d,face),svg=(reference?reference.svg(face,true):folderSvg(d,face,assets,'surface')).replace(/width="[^"]+mm" height="[^"]+mm" viewBox="[^"]+"/,`width="${Math.max(1,Math.round(panel.w*3))}" height="${Math.round(g.height*3)}" viewBox="${panel.x} 0 ${panel.w} ${g.height}"`);
  const src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(Error('Artwork texture unavailable'));i.src=src;});const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;}finally{URL.revokeObjectURL(src);}
 }
 function uvMap(THREE,geo,w,h,mirror=false){const a=geo.attributes.position,uv=[];for(let i=0;i<a.count;i++){const u=a.getX(i)/w+.5;uv.push(mirror?1-u:u,a.getY(i)/h+.5);}geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));}
-export async function createFolder3D(canvas,d,assets,viewState=null){
+export async function createFolder3D(canvas,d,assets,viewState=null,reference=null){
  const THREE=await import(url),g=folderGeometry(d),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100);
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMappingExposure=1.15;renderer.setClearColor(0xe9ecf1,0);scene.add(new THREE.HemisphereLight(0xffffff,0x9aa7b7,1.5));
  const light=new THREE.DirectionalLight(0xffffff,2.6);light.position.set(2,3,4);scene.add(light);const rim=new THREE.DirectionalLight(0xe3efff,1.4);rim.position.set(-3,2,-2);scene.add(rim);
@@ -18,12 +18,12 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
  }
  const pmrem=new THREE.PMREMGenerator(renderer),env=pmrem.fromScene(envScene,.035);scene.environment=env.texture;pmrem.dispose();envCards.forEach(c=>{c.geometry.dispose();c.material.dispose();});
  const group=new THREE.Group();scene.add(group);const assembly=folderAssembly(d),scale=1/Math.max(g.width,g.height),H=g.height*scale;
- const innerG=folderGeometry(d,'inside'),components=folderComponents(d);
+ const innerG=folderGeometry(d,'inside'),components=reference?.model??folderComponents(d);
  const grain=document.createElement('canvas');grain.width=grain.height=128;const ctx=grain.getContext('2d'),im=ctx.createImageData(128,128);let seed=193;for(let i=0;i<im.data.length;i+=4){seed=(seed*1664525+1013904223)>>>0;const x=100+(seed%56);im.data.set([x,x,x,255],i);}ctx.putImageData(im,0,0);
  const bump=new THREE.CanvasTexture(grain);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(18,18);
  const make=async part=>{
   const {id}=part,p=[...g.panels,...g.hinges].find(p=>p.id===id),q=[...innerG.panels,...innerG.hinges].find(p=>p.id===id),w=p.w*scale,depth=part.thickness*scale,isHinge=id.endsWith('-hinge');
-  const outside=await texture(THREE,d,'outside',assets,p),inside=await texture(THREE,d,'inside',assets,q);
+  const outside=await texture(THREE,d,'outside',assets,p,reference),inside=await texture(THREE,d,'inside',assets,q,reference);
   const surface=id==='spine'?d.surfaces.spine:d.surfaces.outside;
   const base=new THREE.MeshStandardMaterial({color:new THREE.Color(surface.color).lerp(new THREE.Color(0x333333),.18),roughness:.68}),mat=(map,s)=>new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:s.finish==='Gloss'?.24:.76,bumpMap:['Duraplast','PP','PVC'].includes(s.material)?bump:null,bumpScale:['Duraplast','PP'].includes(s.material)?.25*scale:s.material==='PVC'?.06*scale:0});
   const outer=mat(outside,surface),inner=mat(inside,d.surfaces.inside);outer.envMapIntensity=.65;inner.envMapIntensity=.5;
@@ -34,6 +34,14 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
   if(l)shape.quadraticCurveTo(-w/2,H/2,-w/2,H/2-l);shape.lineTo(-w/2,-H/2+l);if(l)shape.quadraticCurveTo(-w/2,-H/2,-w/2+l,-H/2);shape.closePath();
   const holes=components.holes.filter(c=>c.valid&&c.panel===id);
   for(const h of holes){const path=new THREE.Path();path.absarc((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,h.d/2*scale,0,2*Math.PI,true);shape.holes.push(path);}
+  const slots=id==='front'?(components.slots||[]):[];
+  const slotPath=(slot,path,pad)=>{
+   const x=(slot.x-p.w/2)*scale,y=(g.height/2-slot.y)*scale,a=(slot.w-slot.h)*scale/2,b=(slot.h/2+pad)*scale;
+   path.absarc(x+a,y,b,Math.PI/2,-Math.PI/2,true);
+   path.absarc(x-a,y,b,-Math.PI/2,Math.PI/2,true);
+   path.closePath();return path;
+  };
+  for(const slot of slots)shape.holes.push(slotPath(slot,new THREE.Path(),0));
   const mesh=new THREE.Group();
   const edge=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:32});
   // Caps are covered by independent front/back surface meshes; physical cutouts pass through all meshes.
@@ -79,6 +87,12 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
    for(const z of [-h.rim*.15*scale,depth+h.rim*.15*scale]){const item=new THREE.Mesh(ring,m);item.position.set((h.x-p.w/2)*scale,(g.height/2-h.y)*scale,z);mesh.add(item);}
   }
   const metallic=new THREE.MeshStandardMaterial({color:0xbfc5cc,metalness:.85,roughness:.3});
+  for(const slot of slots){
+   const rim=slotPath(slot,new THREE.Shape(),2);
+   rim.holes.push(slotPath(slot,new THREE.Path(),0));
+   const geo=new THREE.ExtrudeGeometry(rim,{depth:scale,bevelEnabled:false});
+   for(const z of [-scale,depth]){const band=new THREE.Mesh(geo,metallic);band.position.z=z;mesh.add(band);}
+  }
   for(const c of components.edges.filter(c=>c.panel===id)){
    const corner=new THREE.Mesh(new THREE.BoxGeometry(c.w*scale,c.h*scale,depth+c.thickness*scale),metallic);
    corner.position.set((c.x+c.w/2-p.w/2)*scale,(g.height/2-c.y-c.h/2)*scale,depth/2);mesh.add(corner);
@@ -101,7 +115,7 @@ export async function createFolder3D(canvas,d,assets,viewState=null){
    const r=spec.radius*scale,t=spec.tube*scale;
    for(const y of spec.rings){const ring=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,64),metallic);ring.rotation.x=Math.PI/2;ring.position.set(cx,(g.height/2-y)*scale,-(spec.plate+spec.radius)*scale);mesh.add(ring);}
    if(spec.lever){const lever=new THREE.Mesh(new THREE.BoxGeometry(spec.w*.65*scale,spec.tube*3*scale,spec.tube*2*scale),metallic);lever.rotation.z=-.25;lever.position.set(cx,cy,-(spec.plate+spec.tube)*scale);mesh.add(lever);}
-  }else if(!components.edges.some(c=>c.panel===id))metallic.dispose();
+  }else if(!slots.length&&!components.edges.some(c=>c.panel===id))metallic.dispose();
   // Keep the outside plane at local z=0, including existing attached components.
   const pivot=new THREE.Group();mesh.position.z=-depth;pivot.add(mesh);pivot.position.set(part.x*scale,0,part.z*scale);pivot.rotation.y=part.rotationY;return pivot;
  };

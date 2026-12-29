@@ -1,0 +1,460 @@
+{
+ "spec": [
+  {
+   "product_id": "B2S-6000064",
+   "field": "seller",
+   "value": "B2S",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "retailer_code",
+   "value": "6000064",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "brand",
+   "value": "Horse",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "type",
+   "value": "Lever Arch",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "format",
+   "value": "F4",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "color",
+   "value": "black",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "spine_nominal",
+   "value": "3",
+   "unit": "inch",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "listed_size",
+   "value": "28.7 x 35",
+   "unit": "cm",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "capacity",
+   "value": "500",
+   "unit": "sheets",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "pack",
+   "value": "6",
+   "unit": "folders",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "price_snapshot",
+   "value": "437",
+   "unit": "THB/pack",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "cover",
+   "value": "ปกแข็งลายเส้นใย",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "spine_wrap",
+   "value": "พลาสติก",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "lock",
+   "value": "Art Lock ป้องกันแฟ้มเปิด",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "clip",
+   "value": "โลหะ",
+   "unit": null,
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "finger_ring",
+   "value": "1",
+   "unit": "present",
+   "evidence": "listing"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "eco",
+   "value": "ร้านระบุว่าเป็นมิตรต่อสิ่งแวดล้อม ไม่มีหลักฐานรับรองในภาพ",
+   "unit": null,
+   "evidence": "claim"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "spine_nominal_mm",
+   "value": "76.2",
+   "unit": "mm",
+   "evidence": "3 x 25.4"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "listed_size_mm",
+   "value": "287 x 350",
+   "unit": "mm",
+   "evidence": "cm x 10"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "field": "unit_average",
+   "value": "72.83",
+   "unit": "THB",
+   "evidence": "437 / 6 rounded"
+  }
+ ],
+ "parts": [
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "detail",
+   "part": "arches",
+   "description_th": "โค้งโลหะสีเงิน 2 ชุด เห็นแนวประกบ",
+   "x1": 120,
+   "y1": 115,
+   "x2": 647,
+   "y2": 670
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "detail",
+   "part": "base",
+   "description_th": "ฐานโลหะแผ่นยาว มีจุดยึด",
+   "x1": 126,
+   "y1": 385,
+   "x2": 578,
+   "y2": 719
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "detail",
+   "part": "lever",
+   "description_th": "แขนโยกปลายงอ ยื่นออกข้างฐาน",
+   "x1": 355,
+   "y1": 434,
+   "x2": 769,
+   "y2": 700
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "detail",
+   "part": "pressure_bar",
+   "description_th": "ชิ้นยาวพาดระหว่างห่วง ลักษณะคล้ายแถบกด",
+   "x1": 207,
+   "y1": 320,
+   "x2": 740,
+   "y2": 634
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "lining",
+   "description_th": "พื้นอ่อนลายซ้ำ มีกรอบเข้มรอบปก",
+   "x1": 71,
+   "y1": 400,
+   "x2": 756,
+   "y2": 775
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "index",
+   "description_th": "ฝั่งซ้ายมีเส้นเขียนรายการและตารางด้านล่าง",
+   "x1": 115,
+   "y1": 430,
+   "x2": 310,
+   "y2": 744
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "reference",
+   "description_th": "ฝั่งขวามีตารางอ้างอิง",
+   "x1": 498,
+   "y1": 432,
+   "x2": 721,
+   "y2": 744
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "mechanism",
+   "description_th": "ด้านขวาของสันเมื่อมองด้านใน",
+   "x1": 460,
+   "y1": 519,
+   "x2": 520,
+   "y2": 689
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "slot_top",
+   "description_th": "ช่องรีบน ฝั่งซ้าย",
+   "x1": 319,
+   "y1": 537,
+   "x2": 355,
+   "y2": 547
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "slot_bottom",
+   "description_th": "ช่องรีล่าง ฝั่งซ้าย",
+   "x1": 319,
+   "y1": 623,
+   "x2": 355,
+   "y2": 633
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "part": "finger",
+   "description_th": "รูกลมช่วงล่างของสัน",
+   "x1": 399,
+   "y1": 662,
+   "x2": 429,
+   "y2": 692
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "front",
+   "description_th": "ปกหน้าดำเทามีลายกระจาย",
+   "x1": 269,
+   "y1": 260,
+   "x2": 644,
+   "y2": 944
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "spine",
+   "description_th": "สันดำผิวเรียบกว่าปก",
+   "x1": 180,
+   "y1": 287,
+   "x2": 269,
+   "y2": 944
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "label",
+   "description_th": "ป้ายแนวตั้งแดงขาว ตัวเลขบาร์โค้ดอ่านไม่ได้",
+   "x1": 184,
+   "y1": 316,
+   "x2": 254,
+   "y2": 665
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "finger",
+   "description_th": "วงขอบสีเงินใต้ป้าย",
+   "x1": 201,
+   "y1": 735,
+   "x2": 237,
+   "y2": 792
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "slot_top",
+   "description_th": "ช่องรีแนวนอนขอบสีเงินใกล้สัน",
+   "x1": 283,
+   "y1": 522,
+   "x2": 343,
+   "y2": 553
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "slot_bottom",
+   "description_th": "ช่องรีแนวนอนขอบสีเงินใกล้สัน",
+   "x1": 284,
+   "y1": 668,
+   "x2": 345,
+   "y2": 701
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "part": "edge",
+   "description_th": "แถบสีเงินบางส่วนที่ขอบล่าง วัสดุยังไม่ยืนยัน",
+   "x1": 384,
+   "y1": 864,
+   "x2": 643,
+   "y2": 925
+  }
+ ],
+ "views": [
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "detail",
+   "width_px": 1982,
+   "height_px": 1320
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "inside",
+   "width_px": 1924,
+   "height_px": 1468
+  },
+  {
+   "product_id": "B2S-6000064",
+   "view_id": "outside",
+   "width_px": 1942,
+   "height_px": 1456
+  }
+ ],
+ "measure": [
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ปกหน้า กว้าง×สูง",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ปกหลัง กว้าง×สูง",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ความหนาแผ่นปก",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "สันระหว่างแนวพับ",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ร่องพับซ้ายและขวาแยกกัน",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ช่องล็อกแต่ละช่อง กว้าง×สูงและรัศมี",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ศูนย์ช่องล็อกบนและล่างจากแนวพับและขอบบน",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "รูสัน ศูนย์กลางและเส้นผ่านศูนย์กลางเจาะ",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "วงขอบรูสัน เส้นผ่านศูนย์กลางนอก",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ฐานกลไก กว้าง×ยาวและตำแหน่ง",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "พิกัดหมุดยึดทุกจุด",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ระยะศูนย์ห่วงถึงศูนย์ห่วง",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ความสูงห่วงและหน้าตัดลวด",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ระยะกวาดคันโยก",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "ป้ายสัน ขนาดและตำแหน่ง",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  },
+  {
+   "product_id": "B2S-6000064",
+   "measurement": "แถบขอบล่าง จุดเริ่มและความยาว",
+   "unit": "mm",
+   "value": null,
+   "status": "pending"
+  }
+ ]
+}
