@@ -3,7 +3,7 @@ import {executiveDashboard,reportDates,demoReportDates,reportPeriod,executiveCsv
 import {queueAnalytics,resetAnalyticsSession,getAnalyticsJobKey,analyticsSnapshot,flushAnalytics,loadAnalyticsReport,saveReportBU,checkAnalyticsIdentity} from './analytics-client.js?v=20261228-single-login01';
 import {mountPrivacy} from './privacy-consent.js?v=analytics-rollout-02';
 import {designToolsPage,bindDesignTools} from './design-tools.js?v=20261229-barcode-master01';
-import {barcodezyReady,guestBarcodeUrl,openCompanyBarcode,disconnectBarcodezy,warmBarcodezy,companySsoEnabled as isCompanySsoEnabled,prepareCompanySsoIdentity,barcodezyCanManage,barcodezySsoState,beginCompanySso} from './barcode-workspace.js?v=20261229-sso-prod01';
+import {barcodezyReady,guestBarcodeUrl,openCompanyBarcode,disconnectBarcodezy,warmBarcodezy,companySsoEnabled as isCompanySsoEnabled,prepareCompanySsoIdentity,barcodezyCanManage,barcodezySsoState,beginCompanySso} from './barcode-workspace.js?v=20261229-sso-no-autotab01';
 import {utilityPage,bindUtility} from './utility-pages.js';
 import {syncWorkspaceDock} from './workspace-dock.js?v=20261222-live-ink';
 import {penPlacement,hasFreePlacement,containedPhoto,photoStyle,photoFrame,imagePhotoFrame,dragPenPlacement,artworkCentre,detectPhotoArea} from './pen-area.js';
@@ -279,7 +279,7 @@ async function onGoogleIdentity(response){
     const account=acceptGoogleIdentityCredential(response?.credential,HUB_CONFIG.googleWebClientId);
     if(!account)return;
     if(priorBarcodeEmail!==account.email)disconnectBarcodezy();resetVerifiedRole();resetAnalyticsSession();setEntry('google');switchDemoWorkspace(false);warmBarcodezy();
-    // Best-effort entry-time company authorization; if Chrome blocks a popup the home Master CTA remains available.
+    // Authorize the Owner silently at entry; open Barcodezy only from an explicit tool click.
     await prepareCompanySsoIdentity(account.email);beginBarcodeAfterLogin();
     queueAnalytics('workspace.open');
     // Role validation always runs for the same credential that opened the workspace.
